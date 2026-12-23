@@ -1,0 +1,20 @@
+[Unit]
+Description=Mot moi: gom Zalo va mail ve mot cho
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/mot-moi
+Environment=NODE_ENV=production MM_PORT=8787 MM_DATA=%h/mot-moi-data MM_BOT=%h/zalo-tg
+ExecStart=/usr/local/bin/node --no-warnings server.mjs
+Restart=on-failure
+RestartSec=10
+UMask=0077
+# Nhuong may cho bot zalo-tg
+Nice=10
+CPUWeight=20
+# Doc anh va nghe tieng chay o tien trinh con, qua muc thi chi tien trinh do bi dung
+MemoryMax=2200M
+OOMPolicy=continue
+
+[Install]
+WantedBy=default.target

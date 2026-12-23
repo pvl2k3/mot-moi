@@ -1,0 +1,13 @@
+node_modules/
+/data/
+/hinh*/
+*.tgz
+*.log
+.env
+.env.*
+!.env.example
+khoa.bin
+motmoi.db*
+mien.txt
+# địa chỉ máy chủ của từng người (Mo app Mot moi.bat ghi ra)
+cai-dat/may-chu.cmd

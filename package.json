@@ -1,0 +1,34 @@
+{
+  "name": "mot-moi",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:pvl2k3/mot-moi",
+  "type": "module",
+  "description": "Một mối: gom Zalo và mail về một chỗ, có trợ lý AI",
+  "engines": {
+    "node": ">=22.16 <23 || >=23.8"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "imapflow": "^2.15.1",
+    "libopus-wasm": "0.5.2",
+    "mailparser": "^3.15.7",
+    "nodemailer": "^10.6.10",
+    "onnxruntime-node": "^1.31.1",
+    "pdfjs-dist": "6.5.438",
+    "qrcode-generator": "^2.0.4",
+    "teleproto": "^1.228.5",
+    "tesseract.js": "^7.0.0",
+    "unpdf": "^3.1.0",
+    "ws": "8.23.4",
+    "zca-js": "^2.4.0"
+  },
+  "devDependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1"
+  }
+}

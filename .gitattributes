@@ -1,0 +1,11 @@
+* text=auto eol=lf
+# Luu san CRLF: tep .bat xuong dong kieu LF thi cmd cua Windows de chay sai, ke ca khi tai tung tep
+*.bat -text
+*.exe binary
+*.ico binary
+*.png binary
+*.wav binary
+*.woff2 binary
+*.xlsx binary
+*.docx binary
+*.pdf binary
