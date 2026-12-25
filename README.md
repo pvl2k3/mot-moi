@@ -221,7 +221,7 @@ systemctl --user daemon-reload && systemctl --user restart mot-moi
 
 ### Messenger đi qua máy tính
 
-Facebook hay đăng xuất phiên chạy từ máy chủ thuê. Có máy tính Windows ở nhà hoặc công ty hay mở thì cho Messenger đi ra mạng từ máy đó. Máy tính tắt thì Messenger trong app tạm dừng và báo rõ, mở lên thì tự nối lại. Cần khoá SSH không đặt mật khẩu và ssh bản 8.5 trở lên, máy cũ thì cập nhật Windows. Tải mã nguồn về máy tính (**Code**, **Download ZIP**), giải nén, mở PowerShell trong thư mục đó, thay ba chỗ viết hoa rồi chạy:
+Facebook hay đăng xuất phiên chạy từ máy chủ thuê. Có máy tính Windows ở nhà hoặc công ty hay mở thì cho Messenger đi ra mạng từ máy đó. Máy tính tắt thì Messenger trong app tạm dừng và báo rõ, mở lên thì tự nối lại. Cần khoá SSH không đặt mật khẩu và ssh bản 8.5 trở lên, máy cũ thì cập nhật Windows. Tài khoản chạy app trên máy chủ phải vào được bằng SSH, như khi cài theo trang này. Tải mã nguồn về máy tính (**Code**, **Download ZIP**), giải nén, mở PowerShell trong thư mục đó, thay ba chỗ viết hoa rồi chạy:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File cai-dat\mess-pc\cai.ps1 -May motmoi@DIA_CHI_MAY_CHU -Khoa C:\Users\TEN\.ssh\TEN_KHOA
@@ -233,7 +233,7 @@ Gỡ: chạy `go.ps1` trong thư mục `mot-moi-messenger` ở thư mục ngư�
 
 ### WeChat
 
-WeChat dễ khoá nick đăng nhập từ máy chủ thuê, nên phần nối chạy trên máy tính Windows ở nhà hoặc công ty của bạn, máy chủ hỏi nó qua đường hầm SSH. Máy tính đó tắt thì WeChat trong app tạm ngưng. Cần Windows 10 hoặc 11 bản 64 bit, và vào được máy chủ bằng khoá SSH không đặt mật khẩu.
+WeChat dễ khoá nick đăng nhập từ máy chủ thuê, nên phần nối chạy trên máy tính Windows ở nhà hoặc công ty của bạn, máy chủ hỏi nó qua đường hầm SSH. Máy tính đó tắt thì WeChat trong app tạm ngưng. Cần Windows 10 hoặc 11 bản 64 bit, và vào được máy chủ bằng khoá SSH không đặt mật khẩu, đúng tài khoản đang chạy app.
 
 1. Tải mã nguồn về máy tính (**Code**, **Download ZIP**), giải nén, mở PowerShell trong thư mục đó, thay ba chỗ viết hoa rồi chạy:
 
