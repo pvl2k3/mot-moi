@@ -44,6 +44,9 @@ var mangGia *MangGia
 
 func moMang() (Mang, error) {
 	mangGia = &MangGia{tep: map[string][]byte{}, cu: map[string][]*bridgev2.BackfillMessage{}}
+	if duongPC != "" {
+		mangGia.ghi("đường %s", duongPC)
+	}
 	return mangGia, nil
 }
 
@@ -521,3 +524,10 @@ func init() {
 
 // anhGia: ảnh PNG 320x200, màu theo tên, để nhìn hình chụp còn phân biệt được.
 func anhGia(ten string) []byte { return vePNG(strings.TrimSpace(ten)) }
+
+func voiMay(ctx context.Context, m map[string]string) context.Context {
+	if b := docMay(m); b != nil {
+		mangGia.ghi("trình duyệt %s trên %s", b.Name, b.OS)
+	}
+	return ctx
+}

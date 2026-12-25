@@ -1,6 +1,6 @@
 /* Gửi tin, ảnh, tệp đang có trong app sang nơi khác mà không phải tải về rồi tải lên lại. Zalo, Telegram, Messenger, WeChat thì chuyển thẳng, giữ đúng loại của tin gốc. Mail thì mở thư mới có sẵn tệp đính kèm, vì thư còn cần tiêu đề. */
 import { $, D, DD, S, ST, VELAI, acc, api, av, chuTk, dauTk, dlg, esc, ic, lam, toast } from './chung.js';
-import { anMenu, guiDuoc, xetTep } from './chat.js';
+import { anMenu, guiDuoc, xepCum, xetTep } from './chat.js';
 import { CN, thoiChon } from './nhanh.js';
 import { DAI } from './tach.js';
 import { chonHop, dungDc, hopGui, soanTep } from './thu.js';
@@ -12,11 +12,13 @@ export const chuyenDuoc = m => coChuyen() && !m.del && !['poll', 'note', 'other'
 let CT = null, seq = 0; const laThu = k => k.startsWith('mail:'), enc = encodeURIComponent;
 /** Tên tệp của một món nếu tin chứa nó đang nằm trên màn hình */
 const tenMon = k => { const [r, i = 0] = String(k).split('/'), m = S.tin?.find(m => m.r === Number(r)); return !m ? '' : m.kind === 'mail' ? m.x.files?.[i]?.name || '' : m.kind === 'file' ? m.x.name || '' : ''; };
+/** Hình nhỏ của các ảnh sắp chuyển, để thấy đủ hay thiếu tấm nào trước khi bấm Gửi */
+const HIEN = 6, anhCua = rs => rs.map(k => S.tin?.find(m => m.r === Number(k))).filter(m => m?.kind === 'photo' && !m.del), hinhNho = L => (L.length ? `<div class="ctanh">${L.slice(0, HIEN).map(m => `<img src="/v/${m.r}${m.x.pid ? `?${m.x.pid}` : ''}" width="48" height="48" alt="">`).join('')}${L.length > HIEN ? `<span>+${L.length - HIEN}</span>` : ''}</div>` : '');
 /** rs: số của tin, "số/thứ tự" cho tệp trong thư, "k…" cho tệp đã đưa cho trợ lý. ten: tên tệp để ghi lên đầu bảng. Bấm từ khung xem ảnh, xem PDF thì gửi xong hay đóng bảng đều quay lại đúng chỗ đang xem. */
 export const chuyenTiep = (rs, { ten = '', moi = null } = {}) => {
-  const thoi = t => { moi?.dong(); toast(t); }, xem = D.open && VELAI[D.className]?.(), ve = xem?.ve; ten ||= xem?.ten || ''; const L = guiDuoc(), H = hopGui(), A = [...L, ...H]; if (!ST.set.gui) return thoi('Đang tắt gửi tin từ app. Vào Cài đặt, mục Gửi tin từ app để bật.'); if (!A.length) return thoi('Cần một tài khoản đang nối để chuyển tiếp.'); anMenu(); ten ||= rs.length === 1 ? tenMon(rs[0]) : '';
+  const thoi = t => { moi?.dong(); toast(t); }, xem = D.open && VELAI[D.className]?.(), ve = xem?.ve; ten ||= xem?.ten || ''; const L = guiDuoc(), H = hopGui(), A = [...L, ...H]; if (!ST.set.gui) return thoi('Đang tắt gửi tin từ app. Vào Cài đặt, mục Gửi tin từ app để bật.'); if (!A.length) return thoi('Cần một tài khoản đang nối để chuyển tiếp.'); anMenu(); ten ||= rs.length === 1 ? tenMon(rs[0]) : ''; const anh = moi ? [] : anhCua(rs);
   CT = { r: rs, moi, acc: A.length > 1 ? null : A[0], chon: new Map(), nhieu: A.length > 1 }; const chip = (v, h, t) => `<button class="b" data-a="ctacc" data-v="${v}" aria-pressed="${v === (CT.acc?.id || '')}" title="${esc(t)}">${h}</button>`;
-  dlg(moi ? moi.tep.length > 1 ? `Gửi ${moi.tep.length} tệp` : moi.tep.length ? 'Gửi tệp' : 'Gửi đoạn chữ' : rs.length > 1 ? `Chuyển tiếp ${rs.length} mục` : 'Chuyển tiếp', `${ten ? `<p class="ctten sm dim">${ic('file')}<span>${esc(ten)}</span></p>` : ''}<div class="find">${ic('tim')}<input id="ctq" type="search" autocomplete="off"></div>${CT.nhieu ? `<div class="scroll" id="ctacc">${chip('', 'Tất cả', 'Mọi tài khoản')}${A.map(x => chip(x.id, `${dauTk(x)}${esc(chuTk(x))}`, x.name)).join('')}</div>` : ''}<div id="ctds"></div><textarea id="ctchu" rows="1" maxlength="${DAI}" aria-label="Tin nhắn đi kèm" placeholder="Nhập tin nhắn đi kèm">${esc(moi?.chu || '')}</textarea><div class="row"><span class="grow sm dim" id="ctbang" role="status"></span><button class="b p" data-a="ctgui" disabled>Gửi</button></div>`, 'ctd');
+  dlg(moi ? moi.tep.length > 1 ? `Gửi ${moi.tep.length} tệp` : moi.tep.length ? 'Gửi tệp' : 'Gửi đoạn chữ' : rs.length > 1 ? `Chuyển tiếp ${rs.length} ${anh.length === rs.length ? 'ảnh' : 'mục'}` : 'Chuyển tiếp', `${hinhNho(anh)}${ten ? `<p class="ctten sm dim">${ic('file')}<span>${esc(ten)}</span></p>` : ''}<div class="find">${ic('tim')}<input id="ctq" type="search" autocomplete="off"></div>${CT.nhieu ? `<div class="scroll" id="ctacc">${chip('', 'Tất cả', 'Mọi tài khoản')}${A.map(x => chip(x.id, `${dauTk(x)}${esc(chuTk(x))}`, x.name)).join('')}</div>` : ''}<div id="ctds"></div><textarea id="ctchu" rows="1" maxlength="${DAI}" aria-label="Tin nhắn đi kèm" placeholder="Nhập tin nhắn đi kèm">${esc(moi?.chu || '')}</textarea><div class="row"><span class="grow sm dim" id="ctbang" role="status"></span><button class="b p" data-a="ctgui" disabled>Gửi</button></div>`, 'ctd');
   DD.hoi = () => (CT?.chon.size > 0 ? 'Người đã chọn chưa gửi tới.' : ($('#ctchu')?.value.trim() || '') !== (moi?.chu || '').trim() && 'Tin nhắn đi kèm chưa gửi.'); DD.dong = () => { CT = null; moi?.dong(); ve?.(); }; doiO(); if (matchMedia('(pointer:fine)').matches) $('#ctq').focus(); nap('');
 };
 const doiO = () => { const a = CT.acc, t = a?.kind === 'mail' ? 'Tìm người nhận thư, hoặc gõ địa chỉ mail' : hopGui().length && !a ? 'Tìm người, nhóm, địa chỉ mail' : 'Tìm người hoặc nhóm', e = $('#ctq'); e.placeholder = t; e.setAttribute('aria-label', t); $('#ctbang').textContent = a ? `Gửi bằng ${a.name}` : ''; };
@@ -49,7 +51,7 @@ const gui = async (thuMoi = false) => {
 };
 document.addEventListener('input', e => { if (e.target.id !== 'ctq' || !CT) return; clearTimeout(CT.t); CT.t = setTimeout(() => CT && nap(e.target.value), 220); });
 export const ACT = {
-  chuyentiep: x => chuyenTiep(x.split(' ').map(k => (/^\d+$/.test(k) ? Number(k) : k))), cnchuyen: () => chuyenTiep([...CN.values()].sort((a, b) => a.ts - b.ts).map(m => m.r)), ctgui: () => gui(), ctthu: () => gui(true),
+  chuyentiep: x => chuyenTiep(x.split(' ').map(k => (/^\d+$/.test(k) ? Number(k) : k))), cnchuyen: () => { const T = xepCum(S.tin).map(m => m.r); return chuyenTiep([...CN.keys()].sort((a, b) => T.indexOf(a) - T.indexOf(b))); }, ctgui: () => gui(), ctthu: () => gui(true),
   ctacc: x => { CT.acc = x ? acc(x) : null; if (CT.acc?.kind === 'mail') CT.hop = x; for (const b of document.querySelectorAll('#ctacc .b')) b.setAttribute('aria-pressed', b.dataset.v === x); doiO(); return nap($('#ctq').value); },
 };
 export const CCT = { ctchon: e => { const { v, n } = e.dataset; if (e.checked) CT.chon.set(v, n); else CT.chon.delete(v); if (CT.chon.size > 20) { CT.chon.delete(v); e.checked = false; toast('Mỗi lần chuyển tiếp tối đa 20 nơi.'); } capNut(); } };

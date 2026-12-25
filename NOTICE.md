@@ -56,7 +56,7 @@ Không nằm trong mã nguồn mà ở nhánh `mau-doc-anh`, tệp `mau-doc-anh.
 
 ## Nối Messenger
 
-`mess/cau-mess-amd64` và `mess/cau-mess-arm64` là một chương trình riêng, giấy phép AGPL-3.0, dùng [mautrix-meta](https://github.com/mautrix/meta) (AGPL-3.0, Copyright (c) Tulir Asokan và những người đóng góp), [mautrix-go](https://github.com/mautrix/go) và [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), [go-sqlite3](https://github.com/ncruces/go-sqlite3) (MIT, Copyright (c) 2023 Nuno Cruces) và các thư viện ghi trong `go.mod`. Mã nguồn đầy đủ của nó, kèm nguyên văn giấy phép và cách dựng, nằm trong [`mess/nguon`](mess/nguon). Dựng lại bằng Go 1.27.5 theo lệnh trong đó thì ra đúng từng byte hai tệp trên. App chỉ mở nó thành tiến trình riêng và trao đổi qua stdin, stdout.
+`mess/cau-mess-amd64` và `mess/cau-mess-arm64` là một chương trình riêng, giấy phép AGPL-3.0, dùng [mautrix-meta](https://github.com/mautrix/meta) (AGPL-3.0, Copyright (c) Tulir Asokan và những người đóng góp, bản có sửa, phần sửa ghi trong `mautrix-meta.diff`), [mautrix-go](https://github.com/mautrix/go) và [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), [go-sqlite3](https://github.com/ncruces/go-sqlite3) (MIT, Copyright (c) 2023 Nuno Cruces) và các thư viện ghi trong `go.mod`. Mã nguồn đầy đủ của nó, kèm nguyên văn giấy phép và cách dựng, nằm trong [`mess/nguon`](mess/nguon). Dựng lại bằng Go 1.27.5 theo lệnh trong đó thì ra đúng từng byte hai tệp trên. App chỉ mở nó thành tiến trình riêng và trao đổi qua stdin, stdout.
 
 ## Nối WeChat
 

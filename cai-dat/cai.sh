@@ -26,6 +26,8 @@ mkdir -p -m 700 "$HOME/mot-moi-data"; mkdir -p "$HOME/.config/systemd/user"
 mv "$T" "$D"; trap - EXIT; chmod 700 "$D"; cd "$D"
 [ -d "$BOT" ] || BOT=
 sed -e "s#^ExecStart=/usr/local/bin/node#ExecStart=$NODE#" -e "s#MM_BOT=%h/zalo-tg#MM_BOT=$BOT#" "$D/cai-dat/mot-moi.service" > "$HOME/.config/systemd/user/mot-moi.service"
+# May it RAM thi van cho day bot bo nho ra dia: app cham vai giay con hon bi dung ngang
+[ "$(awk '/^MemTotal/{print $2}' /proc/meminfo)" -ge 3500000 ] || sed -i "/^MemorySwapMax=/d;/^# Khong day bo nho cua app ra dia/d" "$HOME/.config/systemd/user/mot-moi.service"
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 # Khong co dong nay thi app tat khi ban thoat khoi may chu
 [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ] || loginctl enable-linger "$(id -un)" 2>/dev/null || echo "CHU Y: chua giu duoc app chay khi thoat may chu. Chay mot lan: sudo loginctl enable-linger $(id -un)"

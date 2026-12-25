@@ -26,7 +26,7 @@ import (
 	"maunium.net/go/mautrix/mediaproxy"
 )
 
-const phienBan = "1"
+const phienBan = "2"
 
 var choHopLe = regexp.MustCompile(`^f[1-9]$`)
 
@@ -37,6 +37,8 @@ type Lenh struct {
 	Conv    string            `json:"conv"`
 	Dir     string            `json:"dir"`
 	Khoa    string            `json:"khoa"`
+	PC      string            `json:"pc"`  // đường ra qua máy tính của chủ tài khoản, trống là đi thẳng
+	May     map[string]string `json:"may"` // trình duyệt đã đăng nhập, lấy từ phần chủ tài khoản dán
 	Cookies map[string]string `json:"cookies"`
 	Truong  map[string]string `json:"truong"`
 	Mid     string            `json:"mid"`
@@ -241,7 +243,11 @@ func chay() int {
 				}
 				switch {
 				case q.Lenh == "mo" && c == nil:
-					mang, err := moMang()
+					err := datDuong(q.PC)
+					var mang Mang
+					if err == nil {
+						mang, err = moMang()
+					}
 					if err == nil {
 						c, err = moCau(context.WithoutCancel(ctx), ong, q.Dir, q.Khoa, mang, log)
 					}

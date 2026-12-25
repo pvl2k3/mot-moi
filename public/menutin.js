@@ -4,12 +4,12 @@ import { D, H, NHAN, S, ST, acc, anToast, api, bieu, chep, dlg, dmy, esc, hm, ic
 import { tvCo } from './cot.js';
 import { anMenu, bang, chuotChu, chuotPhai, menu } from './chuot.js';
 import { dangXem } from './anh.js';
-import { GHIMDUOC, chuCua, duocGui, guiDuoc, hangCx, hoiDuoc, layTin, suaDuoc } from './chat.js';
+import { GHIMDUOC, chuCua, cuoiCum, duocGui, guiDuoc, hangCx, hoiDuoc, layTin, suaDuoc } from './chat.js';
 import { TIENG, dich, sangGi } from './dich.js';
 import { menuGhi } from './ghiam.js';
 import { ghimCua, menuHT } from './hoithoai.js';
 import { themKem } from './kemhoi.js';
-import { chonTin } from './nhanh.js';
+import { chonCum } from './nhanh.js';
 import { menuTV } from './nhom.js';
 import { mucMenu, taiNhieu } from './suu.js';
 import { CHIA, coMay, hoiCho } from './taive.js';
@@ -47,9 +47,11 @@ const luuBo = async L => {
 };
 /** Cất tin vào Cloud của tôi, hoặc Tin nhắn đã lưu của Telegram: cùng tài khoản nếu có, không thì tài khoản Zalo đầu tiên đang nối */
 const mayCua = c => { const l = guiDuoc().filter(a => a.may); return l.find(a => a.id === c?.acc) || l.find(a => a.kind === 'zalo'); };
-const luuMay = async r => { const a = mayCua((await layTin(r)).c); if (!a) return; await api('chuyen', { r: [Number(r)], toi: [a.may], chu: '' }); toast(`Đang lưu vào ${a.kind === 'tele' ? 'Tin nhắn đã lưu của Telegram' : a.kind === 'wx' ? 'Truyền tệp của WeChat' : 'Cloud của tôi'}.`, null, 6000, ['Mở xem', () => { if (D.open) D.close(); moTin(a.may); }]); };
+const TENMAY = { tele: 'Tin nhắn đã lưu', wx: 'Truyền tệp của WeChat' }, tenMay = a => TENMAY[a.kind] || 'Cloud của tôi';
+/** x: "r", "r1 r2" là cả cụm, "r|r1 r2" là đang trỏ vào một ảnh của cụm nên hỏi lưu ảnh đó hay cả cụm */
+const luuMay = async x => { const [mot, cum] = x.split('|'), L = mot.split(' '), a = mayCua((await layTin(L[0])).c); if (!a) return; if (cum) return dlg('Lưu ảnh nào?', `<p>Ảnh được gửi vào ${tenMay(a)}.</p><div class="row wrap"><button class="b p" data-a="luumay2" data-v="${cum}">Cả ${cum.split(' ').length} ảnh</button><button class="b" data-a="luumay2" data-v="${mot}">Chỉ ảnh này</button><button class="b" data-a="dong">Thôi</button></div>`); await api('chuyen', { r: L.map(Number), toi: [a.may], chu: '' }); toast(`Đang lưu ${L.length > 1 ? `${L.length} ảnh ` : ''}vào ${tenMay(a)}.`, null, 6000, ['Mở xem', () => { if (D.open) D.close(); moTin(a.may); }]); };
 /** Đưa tin sang ô hỏi trợ lý: tệp thì đính kèm, chữ thì chép vào, người dùng gõ tiếp câu hỏi */
-const hoiVe = async (r, k) => { const { m, c } = await layTin(r), ai = m.self ? 'mình' : m.who || c.name, luc = `${hm(m.ts)} ngày ${dmy(m.ts)}`, f = k ? await layFile(k) : null; if (D.open) D.close(); S.soanHoi = f ? `Tệp này ${ai} gửi trong ${c.name} lúc ${luc}. ` : `Tin của ${ai} trong ${c.name} lúc ${luc}: "${bieu(chuCua(m)).replace(/\s+/g, ' ').slice(0, 500)}". `; if (f) themKem([f]); H.go('troly'); };
+const hoiVe = async (r, ...K) => { const { m, c } = await layTin(r), ai = m.self ? 'mình' : m.who || c.name, luc = `${hm(m.ts)} ngày ${dmy(m.ts)}`, f = []; for (const k of K) f.push(await layFile(k)); if (D.open) D.close(); S.soanHoi = f.length ? `${f.length > 1 ? `${f.length} ảnh` : 'Tệp'} này ${ai} gửi trong ${c.name} lúc ${luc}. ` : `Tin của ${ai} trong ${c.name} lúc ${luc}: "${bieu(chuCua(m)).replace(/\s+/g, ' ').slice(0, 500)}". `; if (f.length) themKem(f); H.go('troly'); };
 /** Bên trong khung nội dung của thư: chữ đang bôi, liên kết, ảnh rồi tới việc của cả thư. Khung là trang riêng nên docthu.js gọi vào đây, kèm chỗ con trỏ đã đổi sang trang ngoài. */
 H.phaiThu = (e, d, r, x, y) => {
   const t = String(d.getSelection() || '').trim(), a = e.target.closest?.('a[href]'), u = a?.getAttribute('href') || '', web = /^https?:/i.test(u), g = e.target.closest?.('img'), hinh = g?.naturalWidth > 40 && g, m = S.tin.find(m => m.r === r); if (!m) return false;
@@ -63,22 +65,25 @@ H.phaiThu = (e, d, r, x, y) => {
 const aiDuoc = c => !!(ST.ai?.co && c?.ai && c.aai);
 
 /* ---------- menu của một tin ---------- */
-/** k: "r/i" của tệp đang trỏ vào. kieu: loại của tệp đó. them: mục riêng của nơi mở menu. xem: đang ở trong khung xem ảnh, PDF. ngoai: mở từ chỗ khác khung chat. */
-const mucTin = (m, c, trong, { k, kieu, them = [], xem = null, link = null, ngoai = false, bo = null } = {}) => {
-  const { r } = m, mail = c.type === 2, dg = duocGui(c), tep = mail && k ? (HINH.test(m.x.files?.[k.split('/')[1]]?.name || '') ? 'photo' : 'file') : kieu || (kemTep.has(m.kind) ? m.kind : ''), K = k || `${r}/0`, anh = tep === 'photo' && !m.del, chu = !mail && chuCua(m), tenTep = m.kind === 'file' && chu && chu === m.x.name, z = m.g && dg && !mail, vai = c.id === S.conv ? S.vai : c.vai || 0, quyen = c.type === 1 && vai > 0 && !c.tg && !c.ms && !c.wx;
-  const chuyen = chuyenDuoc(m), may = chuyen && mayCua(c), coAnh = anh && ST.soi?.coAnh, dau = !xem || laTin(String(r)), tepDuoc = tep && !m.del;
+/** k: "r/i" của tệp đang trỏ vào. kieu: loại của tệp đó. them: mục riêng của nơi mở menu. xem: đang ở trong khung xem ảnh, PDF. ngoai: mở từ chỗ khác khung chat.
+    bo: các ảnh cùng cụm với ảnh đang trỏ vào. ca: mở từ thanh nút cạnh cụm nên mục nào cũng tính cho cả cụm; không có ca thì mục nào cũng ghi rõ là ảnh này hay cả cụm. */
+const mucTin = (m, c, trong, { k, kieu, them = [], xem = null, link = null, ngoai = false, bo = null, ca = false } = {}) => {
+  const C = trong && !xem && m.kind === 'photo' && bo?.length > 1 ? bo.map(r => S.tin.find(t => t.r === Number(r))).filter(t => t && !t.del) : [], N = C.length, cum = N > 1, ds = l => l.map(t => t.r).join(' '), RS = ds(C), Cg = C.filter(t => t.g); ca &&= cum;
+  const mc = (ca && C.find(t => t.text)) || m, rc = mc.r, sao = ca ? C.some(t => t.sao) : m.sao, ghimR = ca ? C.map(t => ghimCua(t.r)).find(Boolean) : ghimCua(m.r), xoaV = !cum ? m.r : ca ? ds(Cg) : Cg.length > 1 && m.g ? `${m.r}|${ds(Cg)}` : m.r;
+  const { r } = m, mail = c.type === 2, dg = duocGui(c), tep = mail && k ? (HINH.test(m.x.files?.[k.split('/')[1]]?.name || '') ? 'photo' : 'file') : kieu || (kemTep.has(m.kind) ? m.kind : ''), K = k || `${r}/0`, anh = tep === 'photo' && !m.del, chu = !mail && chuCua(mc), tenTep = m.kind === 'file' && chu && chu === m.x.name, z = m.g && dg && !mail, vai = c.id === S.conv ? S.vai : c.vai || 0, quyen = c.type === 1 && vai > 0 && !c.tg && !c.ms && !c.wx;
+  const chuyen = chuyenDuoc(m), may = chuyen && mayCua(c), coAnh = anh && ST.soi?.coAnh, dau = !xem || laTin(String(r)), tepDuoc = tep && !m.del, KM = ca ? C.map(t => `${t.r}/0`).find(coMay) : tepDuoc && coMay(K) && K, motAnh = anh && !ca;
   return [...them, them.length && '-',
     mail && dg && ['thtl', 'traloi', 'Trả lời', r], mail && dg && ['thtca', 'traloihet', 'Trả lời tất cả', r], mail && dg && ['thct', 'chuyen', 'Chuyển tiếp thư', r],
-    mail && k && !m.del && coChuyen() && ['chuyentiep', 'chuyen', 'Chuyển tiếp tệp này', k], hoiDuoc(m, c) && ['traloi', 'traloi', 'Trả lời', r], chuyen && ['chuyentiep', 'chuyen', 'Chuyển tiếp', r], may && may.may !== c.id && ['luumay', 'may', may.kind === 'tele' ? 'Lưu vào Tin nhắn đã lưu' : may.kind === 'wx' ? 'Lưu vào Truyền tệp của WeChat' : 'Lưu vào Cloud của tôi', r], suaDuoc(m, c) && ['suatin', 'but', m.kind === 'text' ? 'Sửa tin' : 'Sửa lời nhắn', r], '-',
-    chu && ['chepchu', 'chep', tenTep ? 'Sao chép tên tệp' : anh ? 'Sao chép lời nhắn' : 'Sao chép chữ', r], chu && !tenTep && chamTay && ['doanchu', 'chuanh', 'Chọn một đoạn chữ', r], link && ['cheplink', 'lien', 'Sao chép link', link], anh && ['chepanh', 'chep', 'Sao chép ảnh', K], tepDuoc && ['tai1', 'tai', anh ? 'Lưu ảnh về máy' : 'Lưu về máy', K], !xem && trong && anh && bo?.length > 1 && ['taibo', 'tai', `Lưu cả ${bo.length} ảnh`, bo.join(' ')], tepDuoc && coMay(K) && ['tepmuc1', 'muc', 'Mở thư mục', K], tepDuoc && coChia && ['chiase', 'chiase', 'Chia sẻ sang app khác', K], '-',
-    anh && !mail && dg && ['vetin', 'but', 'Vẽ lên ảnh rồi gửi', K], ...(xem ? xem.anh ? [['anhchu', 'chuanh', xem.che === 'chu' ? 'Thôi chọn chữ' : 'Chọn chữ trong ảnh'], xem.dong && ['anhchep', 'chep', 'Sao chép hết chữ trong ảnh'], ['anhdich', 'dich', xem.che === 'dich' ? 'Thôi dịch chữ' : 'Dịch chữ trong ảnh']] : [] : [coAnh && !mail && ['chuanh', 'chuanh', 'Chọn chữ trong ảnh', r], coAnh && !mail && ['dichanh', 'dich', 'Dịch chữ trong ảnh', r]]),
-    chu && !tenTep && m.kind !== 'call' && (trong && S.dich.has(m.r) ? ['andich', 'dich', 'Ẩn bản dịch', r] : ['dichtin', 'dich', anh ? 'Dịch lời nhắn' : 'Dịch', r]), m.kind === 'voice' && !m.chu && ST.soi?.coTieng && ['thoaichu', 'mic', 'Chuyển thành chữ', r], !m.del && aiDuoc(c) && (chu || (tepDuoc && tep !== 'video')) && ['hoive', 'hoi', 'Hỏi trợ lý về tin này', tepDuoc && tep !== 'video' ? `${r} ${K}` : r], '-',
-    trong && c.qr && !mail && dg && (ghimCua(m.r) ? ['ghimbo', 'ghim', 'Bỏ ghim ở đầu', ghimCua(m.r)] : m.g && !m.del && GHIMDUOC.has(m.kind) && ['ghimt', 'ghim', 'Ghim lên đầu', r]), dau && ['danhdau', 'dau', m.sao ? 'Bỏ đánh dấu' : 'Đánh dấu', r], ['nhactin', 'gio', `Nhắc ${ST.set.goi} việc này`, r], trong && !xem && !ngoai && !mail && ['chontin', 'chonn', 'Chọn nhiều tin', r], ['chitiet', 'ttin', 'Xem chi tiết', r],
+    mail && k && !m.del && coChuyen() && ['chuyentiep', 'chuyen', 'Chuyển tiếp tệp này', k], hoiDuoc(m, c) && ['traloi', 'traloi', 'Trả lời', r], chuyen && cum && ['chuyentiep', 'chuyen', `Chuyển tiếp cả ${N} ảnh`, RS], chuyen && !ca && ['chuyentiep', 'chuyen', cum ? 'Chỉ chuyển tiếp ảnh này' : 'Chuyển tiếp', r], may && may.may !== c.id && ['luumay', 'may', `Lưu ${ca ? `cả ${N} ảnh ` : ''}vào ${tenMay(may)}`, ca ? RS : cum ? `${r}|${RS}` : r], suaDuoc(mc, c) && ['suatin', 'but', m.kind === 'text' ? 'Sửa tin' : 'Sửa lời nhắn', rc], '-',
+    chu && ['chepchu', 'chep', tenTep ? 'Sao chép tên tệp' : anh ? 'Sao chép lời nhắn' : 'Sao chép chữ', rc], chu && !tenTep && chamTay && ['doanchu', 'chuanh', 'Chọn một đoạn chữ', rc], link && ['cheplink', 'lien', 'Sao chép link', link], motAnh && ['chepanh', 'chep', cum ? 'Sao chép ảnh này' : 'Sao chép ảnh', K], tepDuoc && !ca && ['tai1', 'tai', !anh ? 'Lưu về máy' : cum ? 'Lưu ảnh này về máy' : 'Lưu ảnh về máy', K], cum && ['taibo', 'tai', `Lưu cả ${N} ảnh về máy`, RS], KM && ['tepmuc1', 'muc', 'Mở thư mục', KM], tepDuoc && !ca && coChia && ['chiase', 'chiase', 'Chia sẻ sang app khác', K], '-',
+    motAnh && !mail && dg && ['vetin', 'but', 'Vẽ lên ảnh rồi gửi', K], ...(xem ? xem.anh ? [['anhchu', 'chuanh', xem.che === 'chu' ? 'Thôi chọn chữ' : 'Chọn chữ trong ảnh'], xem.dong && ['anhchep', 'chep', 'Sao chép hết chữ trong ảnh'], ['anhdich', 'dich', xem.che === 'dich' ? 'Thôi dịch chữ' : 'Dịch chữ trong ảnh']] : [] : [coAnh && !mail && !ca && ['chuanh', 'chuanh', 'Chọn chữ trong ảnh', r], coAnh && !mail && !ca && ['dichanh', 'dich', 'Dịch chữ trong ảnh', r]]),
+    chu && !tenTep && m.kind !== 'call' && (trong && S.dich.has(rc) ? ['andich', 'dich', 'Ẩn bản dịch', rc] : ['dichtin', 'dich', anh ? 'Dịch lời nhắn' : 'Dịch', rc]), m.kind === 'voice' && !m.chu && ST.soi?.coTieng && ['thoaichu', 'mic', 'Chuyển thành chữ', r], !m.del && aiDuoc(c) && (chu || (tepDuoc && tep !== 'video')) && ['hoive', 'hoi', ca && N <= 10 ? `Hỏi trợ lý về ${N} ảnh này` : anh ? 'Hỏi trợ lý về ảnh này' : 'Hỏi trợ lý về tin này', ca && N <= 10 ? `${r} ${C.map(t => `${t.r}/0`).join(' ')}` : tepDuoc && tep !== 'video' ? `${r} ${K}` : r], '-',
+    trong && c.qr && !mail && dg && (ghimR ? ['ghimbo', 'ghim', 'Bỏ ghim ở đầu', ghimR] : m.g && !m.del && GHIMDUOC.has(m.kind) && ['ghimt', 'ghim', 'Ghim lên đầu', r]), dau && ['danhdau', 'dau', sao ? 'Bỏ đánh dấu' : 'Đánh dấu', ca ? RS : r], ['nhactin', 'gio', `Nhắc ${ST.set.goi} việc này`, r], trong && !xem && !ngoai && !mail && ['chontin', 'chonn', 'Chọn nhiều tin', cum ? RS : r], ['chitiet', 'ttin', 'Xem chi tiết', r],
     m.tele && ['motele', 'tele', 'Mở trong Telegram', m.tele], (!trong || xem || ngoai) && ['mo', 'zalo', mail ? 'Xem trong thư' : 'Xem trong cuộc trò chuyện', `${c.id}~${r}`], c.type === 1 && !m.self && m.u && c.id === S.conv && !xem && !(c.wx && tvCo(m.u)?.nhan === false) && ['tvnhan', 'nguoi', `Nhắn riêng ${m.who || 'người này'}`, m.u], '-',
-    z && !c.ms && !c.wx && !m.del && !(c.tg && c.type === 1 && /:-100\d+$/.test(c.id)) && ['xoaminh', 'xoa', 'Xoá ở phía tôi', r, 'do'], z && quyen && !m.self && !m.del && ['xoachung', 'xoa', 'Xoá với cả nhóm', r, 'do'], m.self && m.g && dg && !mail && !m.del && ['thuhoi', 'thuhoi', 'Thu hồi với mọi người', r, 'do'], ...menuGhi(m)];
+    z && !c.ms && !c.wx && !m.del && !(c.tg && c.type === 1 && /:-100\d+$/.test(c.id)) && ['xoaminh', 'xoa', ca ? `Xoá cả ${Cg.length} ảnh ở phía tôi` : 'Xoá ở phía tôi', xoaV, 'do'], z && quyen && !m.self && !m.del && ['xoachung', 'xoa', ca ? `Xoá cả ${Cg.length} ảnh với cả nhóm` : 'Xoá với cả nhóm', xoaV, 'do'], m.self && m.g && dg && !mail && !m.del && ['thuhoi', 'thuhoi', ca ? `Thu hồi cả ${Cg.length} ảnh với mọi người` : 'Thu hồi với mọi người', xoaV, 'do'], ...menuGhi(m)];
 };
 /** Mở menu cho tin r. Tin không nằm trong khung chat đang mở thì hỏi máy chủ trước. */
-export const moMenuTin = async (r, x, y, o = {}) => { const { m, c, trong } = await layTin(r); menu(mucTin(m, c, trong, o), x, y, hangCx(m, c)); };
+export const moMenuTin = async (r, x, y, o = {}) => { const { m, c, trong } = await layTin(r); menu(mucTin(m, c, trong, o), x, y, hangCx(o.ca && trong ? S.tin.find(t => t.r === Number(cuoiCum(o.bo))) : m, c)); };
 const tinO = (r, x, y, o) => lam(moMenuTin)(r, x, y, o);
 
 /* ---------- đăng ký ---------- */
@@ -100,7 +105,7 @@ chuotPhai('.xk', (e, { x, y, e: ev, giu }) => {
 chuotPhai('.pk', (e, { x, y }) => { const V = pdfXem(); if (!V) return false; const them = [['pdftim', 'tim', 'Tìm trong tệp'], ['pdfxoay', 'xoay', 'Xoay trang'], ['pdfvua', 'thu', 'Vừa màn hình']]; if (laTin(String(V.r))) return tinO(V.r, x, y, { k: `${V.r}/${V.i}`, kieu: 'file', xem: { anh: false }, them }); menu([...them, '-', ['tai1', 'tai', 'Lưu về máy', `${V.r}/${V.i}`], coMay(`${V.r}/${V.i}`) && ['tepmuc1', 'muc', 'Mở thư mục', `${V.r}/${V.i}`]], x, y); });
 // Tin trong khung chat. Một khung nhiều ảnh thì tính đúng tấm đang trỏ vào.
 chuotPhai('#cuon .t[data-r]', (t, { x, y, e }) => {
-  const d = e.target, tep = d.closest?.('.tepth [data-v]')?.dataset.v; if (!d.closest?.('.hang,.tepth,.thu1,.thgon,.cn')) return false; const L = t.dataset.r.split(' '), r = d.closest?.('.pics [data-v]')?.dataset.v || L.at(-1); if (S.chon) return chonTin(r);
+  const d = e.target, tep = d.closest?.('.tepth [data-v]')?.dataset.v; if (!d.closest?.('.hang,.tepth,.thu1,.thgon,.cn')) return false; const L = t.dataset.r.split(' '), r = d.closest?.('.pics [data-v]')?.dataset.v || L.at(-1); if (S.chon) return chonCum(L, d.closest?.('.pics [data-v]')?.dataset.v);
   if (tep && /^\d+\/\d+$/.test(tep)) return tinO(tep.split('/')[0], x, y, { k: tep, kieu: 'file' }); return tinO(r, x, y, { bo: L });
 });
 chuotPhai('#cuon .t.cho', (t, { x, y }) => { const L = mucNut(t); if (!L.length) return false; menu([...L, '-', chepDong(t.querySelector('.hang') || t)], x, y); });
@@ -137,6 +142,6 @@ chuotChu((t, { x, y, e }) => {
 export const AMT = {
   anbang: () => anMenu(), chepbang: async (x, e) => { await chep(e.closest('#menu,#dlg').querySelector('.chub').textContent); toast('Đã sao chép.'); }, cheplink: async x => { await chep(x); toast('Đã sao chép.'); },
   dochet: async x => { const r = await api('dochet', { acc: x }); ST.dem = r.dem; H.veLai(); if (!r.n) return toast('Không còn cuộc nào chưa đọc.'); toast(`Đã đánh dấu ${so(r.n)} cuộc là đã đọc.`, lam(async () => { ST.dem = (await api('dochet', { lai: r.cu })).dem; H.veLai(); })); }, taibo: x => luuBo(x.split(' ')),
-  doanchu: async r => { const { m } = await layTin(r); bangChu('Nhấn giữ vào chữ để chọn', bieu(chuCua(m))); }, chitiet: x => chiTiet(x), luumay: x => luuMay(x), chiase: x => (CHIA ? chiaTep(x) : chiaSe(x)), hoive: x => hoiVe(...x.split(' ')), dichdoan: x => dichRieng(x, S.conv || undefined),
+  doanchu: async r => { const { m } = await layTin(r); bangChu('Nhấn giữ vào chữ để chọn', bieu(chuCua(m))); }, chitiet: x => chiTiet(x), luumay: x => luuMay(x), luumay2: x => { D.close(); return luuMay(x); }, chiase: x => (CHIA ? chiaTep(x) : chiaSe(x)), hoive: x => hoiVe(...x.split(' ')), dichdoan: x => dichRieng(x, S.conv || undefined),
   timchu: x => { if (D.open) D.close(); getSelection().removeAllRanges(); return H.lenh('timtatca', x.replace(/\s+/g, ' ').trim()); }, hoichu: x => { if (D.open) D.close(); getSelection().removeAllRanges(); S.soanHoi = `"${x.replace(/\s+/g, ' ')}". `; H.go('troly'); },
 };

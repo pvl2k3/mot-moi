@@ -130,7 +130,7 @@ Vào **Cài đặt**, mục **Tài khoản**.
 - **Gmail**: tạo [mật khẩu ứng dụng](https://myaccount.google.com/apppasswords) (cần bật xác minh 2 bước), không dùng mật khẩu Google thường.
 - **Microsoft 365**: người quản trị mail của công ty phải tạo mã ứng dụng cho bạn.
 - **Mail khác**: nhập địa chỉ và mật khẩu, app tự dò máy chủ.
-- **Messenger**: làm trên máy tính, vì phải chép phiên đăng nhập từ trình duyệt sang. App chỉ từng bước ngay trong hộp thoại, không hỏi mật khẩu Facebook. Nối xong thì đừng bấm Đăng xuất ở trình duyệt đó.
+- **Messenger**: làm trên máy tính, vì phải chép phiên đăng nhập từ trình duyệt sang. App chỉ từng bước ngay trong hộp thoại, không hỏi mật khẩu Facebook. Nối xong thì đừng bấm Đăng xuất ở trình duyệt đó. Có máy Windows hay mở thì làm phần [Messenger đi qua máy tính](#messenger-đi-qua-máy-tính) trước khi nối.
 
 Gửi tin từ app tắt sẵn, bật trong **Cài đặt**, mục **Gửi tin từ app**.
 
@@ -214,6 +214,18 @@ mkdir -p ~/.config/systemd/user/mot-moi.service.d
 printf '[Service]\nEnvironment=MM_WHISPER=%%h/whisper\n' > ~/.config/systemd/user/mot-moi.service.d/whisper.conf
 systemctl --user daemon-reload && systemctl --user restart mot-moi
 ```
+
+### Messenger đi qua máy tính
+
+Facebook hay đăng xuất phiên chạy từ máy chủ thuê. Có máy tính Windows ở nhà hoặc công ty hay mở thì cho Messenger đi ra mạng từ máy đó. Máy tính tắt thì Messenger trong app tạm dừng và báo rõ, mở lên thì tự nối lại. Cần khoá SSH không đặt mật khẩu và ssh bản 8.5 trở lên, máy cũ thì cập nhật Windows. Tải mã nguồn về máy tính (**Code**, **Download ZIP**), giải nén, mở PowerShell trong thư mục đó, thay ba chỗ viết hoa rồi chạy:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File cai-dat\mess-pc\cai.ps1 -May motmoi@DIA_CHI_MAY_CHU -Khoa C:\Users\TEN\.ssh\TEN_KHOA
+```
+
+Đường này chỉ đi được tới các máy của Facebook, máy chủ không vào được chỗ khác trong mạng nhà bạn. Cài xong thì nối Messenger trong app, đăng nhập Facebook bằng Chrome hoặc Edge **trên chính máy tính đó**.
+
+Gỡ: chạy `go.ps1` trong thư mục `mot-moi-messenger` ở thư mục người dùng của Windows. Thêm `-DiThang` thì Messenger quay về đi thẳng từ máy chủ.
 
 ### WeChat
 
@@ -305,6 +317,7 @@ Chuyển sang máy chủ mới: cài lại từ bước 1, đăng nhập đúng 
 | Zalo cứ bị thoát | Đang mở Zalo Web ở nơi khác bằng cùng nick, hoặc nick đó đang chạy bot |
 | Từ ngoài vào báo chưa bật mã 2 lớp | Mở app qua đường hầm SSH rồi bật trong Cài đặt |
 | Lấy chứng chỉ https không được | Cổng 80, 443 chưa mở ở trang quản lý của nhà cung cấp, hoặc tên miền chưa trỏ đúng IP |
+| Messenger cứ bị đăng xuất | Cho nó đi qua máy tính của bạn, xem [Messenger đi qua máy tính](#messenger-đi-qua-máy-tính) |
 | Messenger báo phải xác minh | Mở Facebook bằng trình duyệt, làm xong bước xác minh rồi nối lại trong app |
 | WeChat báo máy tính đang tắt | Bật máy tính Windows đã cài phần nối, đăng nhập Windows, đợi vài phút |
 | Có bản mới mà app không tự lên | Xem lý do ở **Cài đặt**, mục **Phiên bản**, hoặc `journalctl --user -u mot-moi-capnhat -n 30` |

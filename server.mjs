@@ -23,7 +23,7 @@ import { Goi } from './lib/goi.mjs';
 import { NickCau } from './lib/cau.mjs';
 import { NickTele } from './lib/tg.mjs';
 import { NickBot } from './lib/tg-bot.mjs';
-import { CauMess, NickMess, docCookie, thieuCookie } from './lib/mess.mjs';
+import { CauMess, NickMess, docCookie, docMay, thieuCookie } from './lib/mess.mjs';
 import { CauWx, NickWx } from './lib/wechat.mjs';
 import { KenhTele, Luu } from './lib/luu.mjs';
 import { HopMail, doMay } from './lib/mail.mjs';
@@ -34,7 +34,7 @@ import { Claude, LUAT, TroLy } from './lib/ai.mjs';
 import { ChoTraLoi } from './lib/cho.mjs';
 import { BAN as BAN_XET, TuXong } from './lib/tu-xong.mjs';
 import { TheZalo } from './lib/the-zalo.mjs';
-import { HangGui, LON, NANG, TOI_DA as TEP_DA } from './lib/gui.mjs';
+import { HangGui, LON, NANG, NHIEU, TOI_DA as TEP_DA } from './lib/gui.mjs';
 import { So } from './lib/so.mjs';
 import { Viec } from './lib/viec.mjs';
 import { May } from './lib/may.mjs';
@@ -92,7 +92,7 @@ export async function dung(o = {}) {
   const nick = {}, hop = {}, thieu = dungThieu({ kho, nick }), may = o.may || new May({ mau: process.env.MM_MAU || path.join(DATA, 'mau'), whisper: process.env.MM_WHISPER || (BOT ? path.join(BOT, 'tools', 'whisper') : ''), log });
   const khoDan = new KhoDan({ kho, tep, nick: () => nick, dir: path.join(DATA, 'dan'), log, ...(o.dan || {}) }); // nhãn dán Zalo và Telegram
   const gocThu = new GocThu({ kho, hop, dir: path.join(DATA, 'nho', 'thu'), log, ...(o.gocThu || {}) });
-  const cauMess = new CauMess({ kho, khoa, dir: path.join(DATA, 'mess'), bin: process.env.MM_MESS || ['cau-mess', `cau-mess-${process.arch === 'x64' ? 'amd64' : process.arch}`].map(f => path.join(GOC, 'mess', f)).find((f, i) => i || fs.existsSync(f)), log, ...(o.mess || {}) }); // chương trình nối Messenger chạy riêng, chỉ mở khi có tài khoản
+  const cauMess = new CauMess({ kho, khoa, dir: path.join(DATA, 'mess'), bin: process.env.MM_MESS || ['cau-mess', `cau-mess-${process.arch === 'x64' ? 'amd64' : process.arch}`].map(f => path.join(GOC, 'mess', f)).find((f, i) => i || fs.existsSync(f)), pcTep: path.join(DATA, 'mess-pc.json'), log, ...(o.mess || {}) }); // chương trình nối Messenger chạy riêng, chỉ mở khi có tài khoản
   const cauWx = new CauWx({ kho, dir: path.join(DATA, 'wechat'), log, ...(o.wx || {}) }); // chương trình nối WeChat chạy trên PC của chủ, app chỉ hỏi nó qua đường hầm
   /** Mở một ô tài khoản. Zalo 1 mà bot đang giữ thì nhờ bot làm hộ, và chỉ có mặt trong danh sách nick khi bot đã mở cổng (lib/cau.mjs). */
   let cau = null; const laBot = a => a === 'z1' && dungBot;
@@ -145,7 +145,7 @@ export async function dung(o = {}) {
     if (o.nen !== false) setTimeout(() => { kho.ng.vaMot().then(x => { if (x) log(`[tên] sửa tên người gửi ở ${x.n} tin cũ, ${x.ma} tin tìm lại được đúng người`); return kho.ng.chay(); }).catch(e => log(`[tên] ${e.message}`)); }, o.nhip ? 20 : 15_000).unref();
     if (o.nen !== false) { tep.nen().catch(e => log(`[tệp] ${e.message}`)); moiLuc(() => tep.vaRong(), 6e4); moiLuc(() => tep.nen(), 6e4); moiLuc(() => tep.nenTo(), 6e4); moiLuc(() => gocThu.don(), 6 * 36e5); moiLuc(() => suu.nen(), 3e5); setTimeout(() => { const n = kho.vaThoai(); if (n) log(`[kho] sửa ${n} tin thoại cũ bị ghi nhầm là video`); }, o.nhip ? 20 : 15_000).unref(); setTimeout(() => theZ.vaKieu().then(() => theZ.vaBao()).catch(e => kho.db.isOpen && log(`[thẻ Zalo] ${e.message}`)), o.nhip ? 40 : 40_000).unref(); setTimeout(() => suu.muc.nen().catch(e => log(`[kho] ${e.message}`)), o.nhip ? 50 : 5000).unref(); const hoiDan = async () => { if (!o.nhip && kho.get('dan.goi', true) && kho.db.isOpen) return khoDan.lamAm(); }; setTimeout(() => hoiDan().catch(e => log(`[nhãn dán] ${e.message}`)), 90_000).unref(); moiLuc(hoiDan, 36e5); moiLuc(() => suu.muc.nen(), o.nhip ? 250 : 5000); moiLuc(() => tep.bocNen(), o.nhip ? 200 : 2e4); moiLuc(() => soi.nen(), o.nhip ? 250 : 3e4); moiLuc(() => theZ.nen(), o.nhip ? 250 : 3000); moiLuc(() => ghi.nen(), o.nhip ? 250 : 3e4); moiLuc(() => ghi.don(), 6 * 36e5); if (!o.nhip) { const g = async () => { for (const a of Object.keys(nick)) if (a[0] === 'z') await gopTin(a); }; setTimeout(g, 12e4).unref(); moiLuc(g, 6 * 36e5); } }
     moiLuc(() => luu.nhip(), o.nhipLuu ?? 6e4); moiLuc(() => luu.gomNk(), 1000); moiLuc(() => doc.nhip(), o.nhipDoc ?? 15e3);
-    moiLuc(() => { for (const x of Object.values(nick)) if (x.api && x.tt.st === 'ok') x.dongBoDS(); }, 9e5); moiLuc(() => cauMess.nhip(), 3e5); moiLuc(() => cauWx.nhip(), o.wx?.nhip ?? 6e4); if (o.nen !== false) { setTimeout(() => phan.nhip(0), o.nhip ? 20 : 45_000).unref(); moiLuc(() => phan.nhip(), 6e4); } moiLuc(tatTay, o.nhip || 2e4); moiLuc(() => { for (const x of Object.values(nick)) if (x.api && x.tt.st === 'ok' && x.kin?.ds.ts) x.kin.napDS().catch(e => log(`[${x.acc}] hỏi lại cuộc mã hoá: ${e.message}`)); }, 36e5);
+    moiLuc(() => { for (const x of Object.values(nick)) if (x.api && x.tt.st === 'ok') x.dongBoDS(); }, 9e5); moiLuc(() => cauMess.nhip(), 3e5); moiLuc(() => cauMess.nhipPC(), o.mess?.nhipPC ?? 15e3); moiLuc(() => cauWx.nhip(), o.wx?.nhip ?? 6e4); if (o.nen !== false) { setTimeout(() => phan.nhip(0), o.nhip ? 20 : 45_000).unref(); moiLuc(() => phan.nhip(), 6e4); } moiLuc(tatTay, o.nhip || 2e4); moiLuc(() => { for (const x of Object.values(nick)) if (x.api && x.tt.st === 'ok' && x.kin?.ds.ts) x.kin.napDS().catch(e => log(`[${x.acc}] hỏi lại cuộc mã hoá: ${e.message}`)); }, 36e5);
   };
 
   /* ---- gửi tin ---- */
@@ -174,18 +174,31 @@ export async function dung(o = {}) {
   /** Chép tệp của các tin đang có trong app vào chỗ chờ gửi, để đính kèm vào thư hoặc tin đang soạn mà không phải tải về rồi tải lên. a: tài khoản sẽ gửi. Chữ nằm trong các tin thì trả riêng. */
   const kepTu = async (rs, a, sid) => {
     const thu = a?.[0] === 'm', muc = thu ? mucGui(a).mb * 1048576 : 0, qua = n => { if (thu && n > muc) throw LOI(400, `${rs.length > 1 ? 'Các tệp này nặng tổng cộng' : 'Tệp này nặng'} ${NANG(n)}, mỗi thư chỉ kèm được tới ${mucGui(a).mb} MB. Gửi qua Zalo, Telegram thì được.`); }; if (!rs.length) throw LOI(400, 'Chưa chọn tệp nào'); qua(rs.reduce((t, k) => t + nangCua(k), 0));
-    const L = [], chu = []; for (const k of rs) { const g = await monChuyen(k, sid); if (g.f && a && !thu) hang.xetTep(a, { name: g.ten, size: fs.statSync(g.f.path).size }); if (g.f) L.push(g); const t = (g.sau || g).text; if (t) chu.push(t); } if (!L.length && !chu.length) throw LOI(400, 'Tin này không gửi qua mail được'); qua(L.reduce((t, g) => t + fs.statSync(g.f.path).size, 0));
+    const L = [], chu = []; const G = await layMon(rs, sid); for (const g of rs.map(k => G.get(k))) { if (g.f && a && !thu) hang.xetTep(a, { name: g.ten, size: fs.statSync(g.f.path).size }); if (g.f) L.push(g); const t = (g.sau || g).text; if (t) chu.push(t); } if (!L.length && !chu.length) throw LOI(400, 'Tin này không gửi qua mail được'); qua(L.reduce((t, g) => t + fs.statSync(g.f.path).size, 0));
     const ten = new Map(); return { tep: L.map(g => { const n = ten.get(g.tenRieng) || 0, e = path.extname(g.tenRieng); ten.set(g.tenRieng, n + 1); return hang.ra(hang.chep(g.f.path, n ? `${g.tenRieng.slice(0, g.tenRieng.length - e.length)} (${n + 1})${e}` : g.tenRieng)); }), chu: chu.join('\n\n') };
   };
-  /** Chuyển tiếp: mỗi tin thành một lượt gửi mới tới từng nơi, giữ đúng loại của tin gốc: ghi âm vẫn là ghi âm, video vẫn là video. chu: lời nhắn đi kèm, tới sau các tin được chuyển, giống Zalo. */
+  /** Hai ảnh liền nhau trong danh sách chuyển có thuộc cùng một cụm không. Xét giống hệt màn hình (cungBo trong public/chat.js), để thấy một cụm thì chuyển đi cũng là một cụm. */
+  const cungCum = (a, b, bo) => !!a && !!b && a.conv === b.conv && a.self === b.self && a.uid === b.uid && (bo.has(a.r) || bo.has(b.r) ? !!bo.get(a.r) && bo.get(a.r) === bo.get(b.r) : a.conv[0] === 't' ? Math.floor(a.ts / 1000) === Math.floor(b.ts / 1000) : Math.abs(b.ts - a.ts) < 12e4 && !a.text && !b.text);
+  /** Chia danh sách chuyển thành từng lượt gửi: các ảnh của một cụm đi chung một lượt theo thứ tự người gửi đã xếp, tối đa NHIEU ảnh, còn lại mỗi món một lượt. tiep: phần sau của một cụm dài hơn thế, lời nhắn đã đi cùng phần đầu. Mỗi ảnh một câu riêng thì để riêng, khỏi lẫn câu này sang ảnh kia. */
+  const chiaCum = rs => {
+    const A = new Map(kho.q("SELECT r,conv,ts,uid,self,text,x FROM msg WHERE kind='photo' AND del=0 AND r IN (SELECT value FROM json_each(?))").all(JSON.stringify(rs.map(Number).filter(Number.isInteger))).map(m => [m.r, m])), bo = kho.boAnh([...A.values()]), o = [], C = new Map(); let truoc = null;
+    for (const k of rs) { const m = A.get(Number(k)), b = m && bo.get(m.r), c = b && C.get(`${m.conv} ${b}`), d = c && A.get(Number(c[0])); if (c && cungCum(d, m, bo) && Math.abs(m.ts - d.ts) < 6e5) c.push(k); else if (!b && cungCum(truoc, m, bo)) o.at(-1).push(k); else { o.push([k]); if (b) C.set(`${m.conv} ${b}`, o.at(-1)); } truoc = m; }
+    for (const l of o) if (l.length > 1 && l.every(k => bo.thu.has(Number(k)))) l.sort((x, y) => bo.thu.get(Number(x)) - bo.thu.get(Number(y)));
+    return o.flatMap(l => (l.length > 1 && new Set(l.map(k => A.get(Number(k)).text).filter(Boolean)).size > 1 ? l.map(k => [k]) : Array.from({ length: Math.ceil(l.length / NHIEU) }, (_, i) => Object.assign(l.slice(i * NHIEU, (i + 1) * NHIEU), { tiep: i > 0 }))));
+  };
+  /** Lấy các món về, vài món một lúc cho nhanh: Map món → nội dung. Món nào không lấy được thì nói rõ là món thứ mấy, để người dùng bỏ nó ra rồi chuyển phần còn lại. */
+  const layMon = async (rs, sid) => {
+    const G = new Map(); let i = 0; await Promise.all(Array.from({ length: Math.min(4, rs.length) }, async () => { while (i < rs.length) { const k = i++; try { G.set(rs[k], await monChuyen(rs[k], sid)); } catch (e) { i = rs.length; throw rs.length > 1 && e.st ? LOI(e.st, `Mục thứ ${k + 1} trong ${rs.length}: ${e.message}`) : e; } } })); return G;
+  };
+  /** Chuyển tiếp: mỗi tin, hoặc mỗi cụm ảnh, thành một lượt gửi mới tới từng nơi, giữ đúng loại của tin gốc: ghi âm vẫn là ghi âm, video vẫn là video. chu: lời nhắn đi kèm, tới sau các tin được chuyển, giống Zalo. */
   const chuyen = async (rs, toi, chu, sid) => {
     chu = String(chu || '').trim(); if (chu.length > DAI) throw LOI(400, 'Tin nhắn đi kèm quá dài'); const noi = toi.map(t => hang.kiem(t)), ds = []; if (noi.some(c => c.type === 2)) throw LOI(400, 'Chưa chuyển tiếp sang mail được'); let n = 0;
-    for (const k of rs) {
-      const { sau, ...g } = await monChuyen(k, sid);
-      if (g.f) for (const c of noi) hang.xetTep(c.acc, { name: g.ten, size: fs.statSync(g.f.path).size }); ds.push(g); if (sau) ds.push(sau);
+    const G = await layMon(rs, sid); for (const l of chiaCum(rs)) {
+      const D = l.map(k => G.get(k)), { sau, ...g } = D[0]; for (const { f, ten } of D) if (f) for (const c of noi) hang.xetTep(c.acc, { name: ten, size: fs.statSync(f.path).size });
+      if (D.length > 1) { const ch = (!l.tiep && D.find(x => x.text)) || {}; ds.push({ F: D, text: ch.text, st: ch.st }); } else ds.push({ ...g, F: g.f ? [g] : [] }); if (sau) ds.push(sau);
     } /* xét hết rồi mới xếp, khỏi chuyển được nửa chừng */
     const lon = {}; for (const g of ds) for (const c of noi) {
-      const t = c.id, f = g.f && hang.chep(g.f.path, g.ten), the = g.the && g.acc === c.acc /* mã người của Zalo chỉ đúng trong nick đã thấy người đó */, { id } = hang.xep(t, { ...(the ? { the: g.the } : { text: g.text, st: g.st }), dan: g.dan, tep: f ? [f.id] : undefined, thoai: c.kind === 'mess' ? undefined : g.thoai }, g.tu); if (f?.size > LON) lon[t] = id; n++; }
+      const t = c.id, F = (g.F || []).map(x => hang.chep(x.f.path, x.ten)), the = g.the && g.acc === c.acc /* mã người của Zalo chỉ đúng trong nick đã thấy người đó */, { id } = hang.xep(t, { ...(the ? { the: g.the } : { text: g.text, st: g.st }), dan: g.dan, tep: F.length ? F.map(f => f.id) : undefined, thoai: c.kind === 'mess' ? undefined : g.thoai }, g.tu); if (F.some(f => f.size > LON)) lon[t] = id; n++; }
     if (chu) for (const t of toi) { hang.xep(t, { text: chu, lon: lon[t] }); n++; } return { ok: true, n };
   };
 
@@ -210,11 +223,13 @@ export async function dung(o = {}) {
       accs: kho.accs().map(a => ({ ...a, src: a.id === 'z1' && dungBot ? 'bot' : a.src, kin: nick[a.id]?.dungMa && kho.q('SELECT 1 FROM conv WHERE acc=? AND kin=1 LIMIT 1').get(a.id) ? 1 : undefined, tt: a.id === 'z1' && dungBot ? { st: nhap.loi ? 'dut' : nhap.st === 'xong' ? 'ok' : 'noi', loi: nhap.loi ? 'Không đọc được kho của bot, app vẫn thử lại.' : nick.z1 && nick.z1.tt.st !== 'ok' ? nick.z1.tt.loi : undefined, ...(nick.z1 && !nick.z1.khongCu ? (({ db, chay, hong, chiu, buoc, ky }) => ({ db, chay, hong, chiu, buoc, ky }))(nick.z1.tt) : {}) } : (nick[a.id] || hop[a.id])?.tt, gui: !!(nick[a.id] || hop[a.id]), muc: mucGui(a.id), cu: (a.kind === 'zalo' && !!nick[a.id]?.api && !nick[a.id].khongCu) || undefined, e2e: a.kind === 'zalo' ? thieu.tom(a.id) : undefined, doc: a.kind === 'zalo' && nick[a.id] && !laBot(a.id) && a.n !== 0 ? doc.tt(a.id) : undefined, gif: (a.kind === 'zalo' && !!nick[a.id]?.api?.mmGuiGif) || undefined, may: mayCua(a), goi: cuoc.duoc(a.id) || undefined, mat: (tuTai(nick[a.id]) && nick[a.id].mat) || undefined, anh: a.src || a.kind === 'mail' ? kho.anh(a.id, 'u', a.kind === 'mail' ? '0' : kho.get(`${a.id}.uid`)) : '', dabo: nick[a.id] ? kho.get(`${a.id}.db`) : undefined, giu: a.kind === 'tele' && luu.co && kho.get(`${a.id}.uid`) === kho.get('luu.uid') ? true : undefined, n: kho.q('SELECT COALESCE(sum(n),0) n FROM conv WHERE acc=?').get(a.id).n })),
       nhap: { ...nhap }, tele: t ? { xong: t.xong, tong: t.tong, dem: t.dem, off: t.off, loi: nhap.tele } : tele?.co ? { xong: false, tong: 0, dem: {}, loi: nhap.tele } : null,
       ban: BAN, capnhat: capN.tt(), toida: TOI_DA, luu: luu.tt(), bat: (o.batTele ?? process.env.MM_TELE !== '0'), ung: !!(kho.get('tg.api') || (env.TG_API_ID && env.TG_API_HASH)), dem: kho.dem(), thu: thu.dem(), nv: so.dem(), viec: viec.dem(), hen: hang.dsHen().length, the: phan.ds(), soi: { ...soi.thongKe(), docanh: kho.get('docanh', true), docthoai: kho.get('docthoai', true), sang: kho.get('dichsang', 'vi') }, ai: { co: !!claude.co, ky: tro.ky, nhanh: tro.nhanh, cho: kho.get('cho.ai', true), han: canHan() }, set: { gui: kho.get('gui', false), guiCho: kho.get('gui.cho', 0), baoxem: kho.get('baoxem', false), daxem: kho.get('daxem', 'ten'), goidan: kho.get('dan.goi', true), goi: tro.goi, nhacGio: kho.get('nhac.gio', GIO_NHAC), tuXong: kho.get('xong.ai', true) }, nhan: nhan.tt(), ghi: { ...ghi.tt(), app: kho.get('goi.ghi', false), chuong: kho.get('goi.nhan', true) }, cuoc: cuoc.tt() || undefined, cua: cua.tt(),
-      mess: cauMess.co || undefined, wx: cauWx.co ? { may: cauWx.noi.may } : undefined, tep: { n: tk.n, b: tk.b, trong: tep.trong(), day: !!tep.day, mess: tep.messDay || undefined }, cu: kho.q('SELECT min(ts) t FROM msg').get().t, phien: kho.q('SELECT id,may,ts,last,ngoai FROM phien WHERE last>? ORDER BY last DESC').all(Date.now() - 60 * NGAY).map(p => ({ ...p, id: p.id.slice(0, 16), day: p.id === sid })),
+      mess: cauMess.tt, wx: cauWx.co ? { may: cauWx.noi.may } : undefined, tep: { n: tk.n, b: tk.b, trong: tep.trong(), day: !!tep.day, mess: tep.messDay || undefined }, cu: kho.q('SELECT min(ts) t FROM msg').get().t, phien: kho.q('SELECT id,may,ts,last,ngoai FROM phien WHERE last>? ORDER BY last DESC').all(Date.now() - 60 * NGAY).map(p => ({ ...p, id: p.id.slice(0, 16), day: p.id === sid })),
     };
   };
   /** Lỗi từ Zalo thì báo nguyên văn cho người dùng, không coi là lỗi máy chủ */
   const danl = p => Promise.resolve(p).catch(e => { if (!e.st) log(`[nhãn dán] ${e.message}`); throw e.st ? e : LOI(502, e.message || 'Chưa lấy được nhãn dán'); });
+  /** Làm một việc cho từng tin, lần lượt. Đang dở mà hỏng thì nói rõ đã xong mấy tin. */
+  const tung = async (r, f) => { const L = [].concat(r).slice(0, 100); let n = 0; for (const x of L) { try { await zl(f(x)); } catch (e) { throw n ? LOI(e.st || 502, `Mới xong ${n} trong ${L.length} tin. ${e.message}`) : e; } n++; } return { ok: true, n }; };
   const zl = p => Promise.resolve(p).catch(e => { if (!e.st) log(`[zalo] ${e.message}`); throw e.st ? e : LOI(502, /is not a function/.test(e.message) ? 'Nick này chưa có chức năng này' : e.message || 'Zalo báo lỗi'); });
   const choGui = () => { if (!kho.get('gui', false)) throw LOI(403, 'Đang tắt gửi tin. Bật trong Cài đặt nếu muốn thao tác từ app.'); };
   /** Tin của Zalo 1 nhập từ kho của bot chưa có mã gốc: tìm lại để trả lời, thả cảm xúc, thu hồi được */
@@ -339,10 +354,10 @@ export async function dung(o = {}) {
     'POST gui/huy': (q, s, u, b) => hang.huy(b.id), 'POST gui/lai': (q, s, u, b) => hang.lai(b.id, b.khongTrich === true), 'POST gui/bo': (q, s, u, b) => hang.bo(b.id), 'POST tailen/bo': (q, s, u, b) => hang.boKhuc(String(b.id || '')),
     /** Thêm n bản của các tệp vừa tải lên, để gửi một tệp tới nhiều nơi mà chỉ phải tải lên một lần */
     'POST tailen/them': (q, s, u, b) => { const L = [].concat(b.id || []).slice(0, 20).map(id => hang.tep(String(id))); if (!L.length || L.some(t => !t)) throw LOI(400, 'Có tệp không còn trên máy chủ, đính kèm lại giúp.'); return { tep: Array.from({ length: Math.max(1, Math.min(20, Math.floor(Number(b.n)) || 1)) }, () => L.map(t => hang.ra(hang.chep(t.path, t.name)))) }; },
-    'POST chuyen': (q, s, u, b, sid) => { const toi = [...new Set([].concat(b.toi || []).map(String))].slice(0, 20); for (const c of toi) chanKin(c, sid); return chuyen([].concat(b.r || []).slice(0, 30), toi, b.chu, sid); }, 'POST keptu': (q, s, u, b, sid) => { choGui(); return kepTu([...new Set([].concat(b.r || []).map(String))].slice(0, 20), b.acc ? acc(b.acc) : '', sid); },
+    'POST chuyen': (q, s, u, b, sid) => { const toi = [...new Set([].concat(b.toi || []).map(String))].slice(0, 20); for (const c of toi) chanKin(c, sid); const r = [].concat(b.r || []); if (r.length > 100) throw LOI(400, 'Mỗi lần chuyển tiếp tối đa 100 tin.'); return chuyen(r, toi, b.chu, sid); }, 'POST keptu': (q, s, u, b, sid) => { choGui(); const r = [...new Set([].concat(b.r || []).map(String))]; if (r.length > NHIEU) throw LOI(400, `Mỗi thư kèm tối đa ${NHIEU} tệp, đang chọn ${r.length}.`); return kepTu(r, b.acc ? acc(b.acc) : '', sid); },
     'POST cx': async (q, s, u, b) => { if (b.icon && !CX[b.icon]) throw LOI(400, 'Không có cảm xúc này'); await zl(cuaTin(b.r).camXuc(b.r, b.icon || '')); return { ok: true }; },
     'POST suatin': async (q, s, u, b, sid) => { chanKin(kho.q('SELECT conv FROM msg WHERE r=?').get(Number(b.r))?.conv, sid); const c = cuaTin(b.r); if (!c.suaTin) throw LOI(400, 'Chỉ Telegram cho sửa tin đã gửi'); return zl(c.suaTin(b.r, b)); },
-    'POST thuhoi': async (q, s, u, b) => { await zl(cuaTin(b.r).thuHoi(b.r)); return { ok: true }; },
+    'POST thuhoi': (q, s, u, b) => tung(b.r, r => cuaTin(r).thuHoi(r)),
     'GET chat': () => ({ chat: kho.q('SELECT id,ts,role,text,src FROM chat ORDER BY id DESC LIMIT 60').all().reverse().map(c => ({ ...c, src: JSON.parse(c.src) })) }),
     'POST chat/xoa': () => { kho.q('DELETE FROM chat').run(); kem.xoaHet(); return { ok: true }; },
     'GET viec': (q, s, u) => { const d = u.searchParams.get('dong'); return { ds: d !== null ? viec.dong({ q: u.searchParams.get('q') || '' }) : viec.mo(), dem: viec.dem() }; },
@@ -373,9 +388,9 @@ export async function dung(o = {}) {
     'POST tele/ma': (q, s, u, b) => { const n = nick[b.acc]; if (!(n instanceof NickTele)) throw LOI(400, 'Ô này không phải Telegram'); try { n.traLoi(String(b.v || '').slice(0, 300)); } catch (e) { throw LOI(400, e.message); } return { ok: true }; },
     /* Messenger: chủ tài khoản tự lấy phiên facebook.com của mình, app không hỏi mật khẩu */
     'POST mess/vao': (q, s, u, b) => {
-      if (b.hieu !== true) throw LOI(400, 'Cần xác nhận đã hiểu rủi ro trước khi nối Messenger'); if (!cauMess.co) throw LOI(400, 'Máy chủ chưa cài phần nối Messenger.'); const ck = docCookie(b.chu), th = thieuCookie(ck); if (th) throw LOI(400, th);
+      if (b.hieu !== true) throw LOI(400, 'Cần xác nhận đã hiểu rủi ro trước khi nối Messenger'); if (!cauMess.co) throw LOI(400, 'Máy chủ chưa cài phần nối Messenger.'); const ck = docCookie(b.chu), th = thieuCookie(ck), tr = docMay(b.chu); if (th) throw LOI(400, th); if (cauMess.pc && !tr) throw LOI(400, 'Phần vừa chép không có thông tin trình duyệt. Làm lại bằng Chrome hoặc Edge trên máy tính, chọn đúng mục Copy as cURL rồi dán nguyên cả đoạn.');
       const L = kho.accs().filter(a => a.kind === 'mess' && (!a.src || nick[a.id]?.mat) && !nick[a.id]?.dangVao), id = b.acc ? messCua(b.acc).acc : (L.find(a => kho.get(`${a.id}.uid`) === ck.c_user) || L.find(a => !a.src && !kho.q('SELECT 1 FROM conv WHERE acc=? LIMIT 1').get(a.id)))?.id || null;
-      try { cauMess.kiem(ck.c_user, id); } catch (e) { throw LOI(400, e.message); } const moi = id || themO('mess'); messCua(moi).vaoTk(ck).catch(() => {}); return { acc: moi };
+      try { cauMess.kiem(ck.c_user, id); } catch (e) { throw LOI(400, e.message); } const moi = id || themO('mess'); messCua(moi).vaoTk(ck, tr).catch(() => {}); return { acc: moi };
     },
     'POST mess/buoc': (q, s, u, b) => { const n = messCua(b.acc), t = {}; if (['restore', 'recovery_code', 'skip'].includes(b.history)) t.history = b.history; else if (/^(\d{6})?$/.test(b.pin ?? 'x')) t.pin = b.pin; else if (b.recovery_code === '') t.recovery_code = ''; else if (b.recovery_code) { t.recovery_code = String(b.recovery_code).replace(/[\s-]/g, '').slice(0, 80); if (t.recovery_code.length !== 40) throw LOI(400, 'Mã khôi phục của Messenger có 40 ký tự.'); } else throw LOI(400, 'Mã PIN gồm 6 chữ số'); if (!n.hoiGi) throw LOI(400, 'Bước này đã xong hoặc đã hết hạn.'); n.traLoi(t).catch(e => log(`[${b.acc}] ${e.message}`)); return { ok: true }; },
     /* Bấm @tên, link t.me, bot. Chỉ chạy khi người dùng bấm; việc gửi đi thì phải đang bật gửi tin. */
@@ -420,7 +435,7 @@ export async function dung(o = {}) {
     'POST phien/bo': (q, s, u, b) => { if (!/^[0-9a-f]{16}$/.test(b.id || '')) throw LOI(400, 'Sai mã'); kho.q("DELETE FROM phien WHERE id LIKE ?").run(`${b.id}%`); soatNghe(); return { ok: true }; },
     'POST lop2/tao': async (q, s, u, b) => { await mkLai(q, b.mk); return cua.tao(); }, 'POST lop2/bat': async (q, s, u, b) => { const r = await cua.bat(b.ma); soatNghe(); baoTT(); return r; }, 'POST lop2/tat': async (q, s, u, b) => { await mkLai(q, b.mk); cua.tat(); soatNghe(); baoTT(); return { ok: true }; },
     'POST matkhau': async (q, s, u, b, sid) => { await mkLai(q, b.cu); if (String(b.moi || '').length < 8) throw LOI(400, 'Mật khẩu mới cần ít nhất 8 ký tự'); kho.set('mk', await bam(String(b.moi))); luu.theoMk(String(b.moi)).catch(e => log(`[lưu] ${e.message}`)); kho.q('DELETE FROM phien WHERE id<>?').run(sid); soatNghe(); return { ok: true }; },
-    ...loiThem({ kho, nick, so, hang, soi, zl, bat: choGui, bao, nhan, phan, xoaApp, chanKin }),
+    ...loiThem({ kho, nick, so, hang, soi, zl, tung, bat: choGui, bao, nhan, phan, xoaApp, chanKin }),
     /* Ghi âm cuộc gọi */
     'GET ghi': () => ({ ds: ghi.ds() }), 'GET ghi/gan': (q, s, u) => { const g = ghi.dong(u.searchParams.get('g')); if (!g) throw LOI(404, 'Không có bản ghi này'); return { ds: ghi.gan2(g) }; },
     'POST ghi/ghep': (q, s, u, b) => { const g = ghi.dong(b.g); if (!g) throw LOI(404, 'Không có bản ghi này'); return ghi.gan(g, b.r); }, 'POST ghi/go': (q, s, u, b) => ghi.go(Number(b.r), Number(b.i) || 0), 'POST ghi/chu': (q, s, u, b) => ghi.yeuCau(Number(b.r)),
@@ -460,7 +475,7 @@ export async function dung(o = {}) {
   const guiKhuc = (q, s, p, h) => {
     const st = fs.statSync(p), g = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range || '');
     if (g && (g[1] || g[2])) { const a = g[1] ? Number(g[1]) : Math.max(0, st.size - Number(g[2])), z = g[1] && g[2] ? Math.min(Number(g[2]), st.size - 1) : st.size - 1; if (a > z || a >= st.size) { s.writeHead(416, { 'content-range': `bytes */${st.size}` }); return s.end(); } s.writeHead(206, { ...h, 'content-range': `bytes ${a}-${z}/${st.size}`, 'content-length': z - a + 1 }); return fs.createReadStream(p, { start: a, end: z }).on('error', () => s.destroy()).pipe(s); }
-    s.writeHead(200, { ...h, 'content-length': st.size }); fs.createReadStream(p).on('error', () => s.destroy()).pipe(s);
+    s.writeHead(200, { ...h, 'content-length': st.size }); if (!st.size) return s.end(); fs.createReadStream(p, { end: st.size - 1 }).on('error', () => s.destroy()).pipe(s);
   };
   /** Trình xem PDF của Mozilla (pdfjs-dist), chỉ đưa ra đúng những thư mục nó cần. Phần giải mã ảnh quét chạy bằng WebAssembly trong luồng riêng nên chỉ luồng đó được phép. */
   const PDFJS = path.join(GOC, 'node_modules', 'pdfjs-dist'), guiPdfjs = (q, s, f) => {
@@ -520,7 +535,7 @@ export async function dung(o = {}) {
         if (k === 'tailen' && post) { const g = x => u.searchParams.get(x) || ''; return ra(s, 200, g('id') || g('tong') ? await hang.nhanKhuc(q, { ten: g('ten'), tong: g('tong'), id: g('id'), tu: g('tu') }) : await hang.nhan(q, g('ten'))); }
         if (k === 'goi' && !post) return await suu.goi((u.searchParams.get('r') || '').split(','), s, u.searchParams.get('ten') || undefined);
         if (k === 'nghe') { s.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }); s.write('retry: 3000\n\n'); s.phien = sid; const nen = u.searchParams.get('nen') === '1', o1 = nen ? ngheNen : nghe; o1.add(s); /* trang mở từ bản cũ không tự lên bản mới được, chỉ còn cách nhắc */ const cu = !nen && !u.searchParams.has('b'), nhacCu = () => s.write(`event: cua\ndata: ${JSON.stringify({ t: 'App có bản mới.', b: 'Bấm F5 để tải lại trang, trên điện thoại thì đóng app rồi mở lại.' })}\n\n`); let nhip = 0; if (cu) nhacCu(); const t = setInterval(() => { soatNghe(); s.write(': \n\n'); if (cu && ++nhip % 24 === 0) nhacCu(); }, nen ? 120_000 : 25_000); s.on('close', () => { clearInterval(t); o1.delete(s); }); return; }
-        const b = post ? await than(q, /^(thu\/|gui$|nhap$|chuyen$|suatin$)/.test(k) ? 2e6 : 1e5) : {}; if (k === 'hoi' && post) { chanKin(b.conv, sid); return await hoi(q, s, b); }
+        const b = post ? await than(q, /^(thu\/|gui$|nhap$|chuyen$|suatin$|mess\/vao$)/.test(k) ? 2e6 : 1e5) : {}; if (k === 'hoi' && post) { chanKin(b.conv, sid); return await hoi(q, s, b); }
         const f = API[`${q.method} ${k}`]; if (!f) throw LOI(404, 'Không có'); for (const id of [u.searchParams.get('id'), u.searchParams.get('conv'), b.id, b.conv]) if (typeof id === 'string') chanKin(id, sid); return ra(s, 200, await f(q, s, u, b, sid) ?? {});
       }
       if (p.startsWith('/pdfjs/')) return guiPdfjs(q, s, p.slice(7));

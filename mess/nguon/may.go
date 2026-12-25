@@ -15,6 +15,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"go.mau.fi/util/dbutil"
+	"go.mau.fi/util/exhttp"
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/database"
@@ -78,6 +79,7 @@ func (m *May) PreStop()                        {}
 
 // Stop: cầu đã ngắt khỏi Facebook, sắp đóng kho. Đợi mấy việc vừa tới được ghi xong đã.
 func (m *May) Stop()                                            { m.ra.lang(300*time.Millisecond, 3*time.Second) }
+func (m *May) GetHTTPClientSettings() exhttp.ClientSettings     { return caiHTTP() }
 func (m *May) ServerName() string                               { return mien }
 func (m *May) BotIntent() bridgev2.MatrixAPI                    { return &Y{m: m, mx: mxBot, bot: true} }
 func (m *May) GetEventSizeLimit(context.Context, id.RoomID) int { return 8 << 20 }

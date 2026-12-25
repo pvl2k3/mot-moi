@@ -109,7 +109,7 @@ export const taiNhieu = async L => {
   if (L.length === 1) return taiTep(L[0].r, L[0].i || 0);
   toast(`Đang gom ${so(L.length)} tệp`, null, 600_000); const r = L.map(khoa), d = await api('goi', { r }), ten = `${G?.id && S.c ? S.c.name : 'Kho'} ${dmy(Date.now()).replaceAll('/', '-')}.zip`; taiXuong(`/api/goi?r=${r.join(',')}&ten=${encodeURIComponent(ten)}`, ten); toast(d.thieu.length ? `Đang tải ${so(d.n)} tệp. ${so(d.thieu.length)} tệp không lấy được, tên và lý do ghi trong file zip.` : `Đang tải ${so(d.n)} tệp trong một file zip, ${mb(d.tong)}.`, null, 7000);
 };
-const L1 = () => [...(G.chon?.values() || [])].sort((a, b) => a.ts - b.ts), thoi = () => { G.chon = null; capChon(); };
+const L1 = () => [...(G.chon?.values() || [])].sort((a, b) => a.ts - b.ts || a.r - b.r || (a.i || 0) - (b.i || 0)), thoi = () => { G.chon = null; capChon(); };
 const danhDau = async L => { for (const m of L) await api('sao', { r: m.r, on: true }); for (const m of L) { const x = tim1(khoa(m)); if (x) x.sao = 1; } toast(L.length > 1 ? `Đã đánh dấu ${so(L.length)} tin.` : 'Đã đánh dấu.'); };
 /** Một món dù đang ở kho hay ở cột thông tin */
 /** Các món đang hiện ngoài kho, mỗi nơi một ngăn: cot là cột thông tin, ng là bảng thông tin một người, tim là kết quả của ô tìm */
@@ -131,7 +131,7 @@ export const AS = {
   suuban: k => { const m = mon(k), t = m.ten.replace(/\.[a-z0-9]{1,5}$/i, ''); if (!song() || !tim1(k)) return H1.kho?.({ loai: 'tep', q: t }); $('#suuq').value = t; return doi({ q: t, kieu: '', nguoi: '', tu: 0, den: 0, nhan: '' }); },
   suuchon: () => { G.chon = G.chon ? null : new Map(); G.moc = null; capChon(); }, suuchon1: k => { anMenu(); G.chon ??= new Map(); if (!G.chon.has(k)) batChon(k); }, suuthoi: () => thoi(), suungaychon: x => { if (!G.chon) return; const l = G.ds.filter(m => day0(m.ts) === Number(x)), du = l.every(m => G.chon.has(khoa(m))); for (const m of l) if (du) G.chon.delete(khoa(m)); else G.chon.set(khoa(m), m); capChon(); },
   suumenu: (k, e) => { if (G?.chon && song()) return batChon(k); mucMenu(k, ...canh(e)); },
-  suutai: async k => { anMenu(); const L = k ? [mon(k)] : L1(); await taiNhieu(L); if (!k) thoi(); }, suuchuyen: k => { const L = k ? [mon(k)] : L1(); anMenu(); if (L.length > 30) return toast('Mỗi lần chuyển tiếp tối đa 30 tin.'); chuyenTiep([...new Set(L.map(m => (m.kind === 'mail' ? `${m.r}/${m.i || 0}` : m.r)))], { ten: L.length === 1 && m1Tep(L[0]) }); if (!k) thoi(); },
+  suutai: async k => { anMenu(); const L = k ? [mon(k)] : L1(); await taiNhieu(L); if (!k) thoi(); }, suuchuyen: k => { const L = k ? [mon(k)] : L1(); anMenu(); if (L.length > 100) return toast('Mỗi lần chuyển tiếp tối đa 100 tin.'); chuyenTiep([...new Set(L.map(m => (m.kind === 'mail' ? `${m.r}/${m.i || 0}` : m.r)))], { ten: L.length === 1 && m1Tep(L[0]) }); if (!k) thoi(); },
   suudau: async k => { anMenu(); const L = k ? [mon(k)] : L1(); await danhDau(L); if (!k) { G.chon = null; ve(true); } }, suucheplink: async k => { anMenu(); const L = k ? [mon(k)] : L1(); await chep(L.flatMap(m => m.link.map(x => x.u)).join('\n')); toast(L.length > 1 ? `Đã chép ${so(L.length)} link.` : 'Đã chép link.'); if (!k) thoi(); },
   /** Mở trang Kho rộng, giữ nguyên bộ lọc đang xem */
   suurong: () => { const { loai, kieu, nguoi, tu, den, nhan, q, sap, id } = G; NHO = { loai, kieu, nguoi, tu, den, nhan, q, sap, ng: id[0], cv: id, cvTen: S.c?.name || '' }; H1.go?.('kho'); },

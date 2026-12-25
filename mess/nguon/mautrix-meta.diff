@@ -1,0 +1,313 @@
+diff --git a/pkg/connector/client.go b/pkg/connector/client.go
+index e18e7c1..956d651 100644
+--- a/pkg/connector/client.go
++++ b/pkg/connector/client.go
+@@ -159,6 +159,7 @@ var (
+ func (m *MetaClient) ensureMessagixClient() {
+ 	if m.LoginMeta.Cookies != nil && m.Client == nil {
+ 		m.LoginMeta.Cookies.Platform = m.LoginMeta.Platform
++		m.LoginMeta.Cookies.Browser = m.LoginMeta.Browser
+ 		m.Client = messagix.NewClient(
+ 			m.LoginMeta.Cookies,
+ 			m.UserLogin.Log.With().Str("component", "messagix").Logger(),
+diff --git a/pkg/connector/login.go b/pkg/connector/login.go
+index 7f77665..e7bf8c4 100644
+--- a/pkg/connector/login.go
++++ b/pkg/connector/login.go
+@@ -135,6 +135,12 @@ func (m *MetaConnector) GetLoginFlows() []bridgev2.LoginFlow {
+ 	return flows
+ }
+ 
++type contextKey int
++
++// ContextKeyLoginBrowser can be set to a *useragent.Browser in the context passed to SubmitCookies
++// to make the new login identify itself as the browser that the cookies were created in.
++const ContextKeyLoginBrowser contextKey = iota
++
+ type MetaCookieLogin struct {
+ 	MessengerHistoryLogin
+ 
+@@ -381,6 +387,7 @@ func loginWithCookies(
+ 			Platform:      c.Platform,
+ 			Cookies:       c,
+ 			LoginUA:       loginUA,
++			Browser:       c.Browser,
+ 			NativeSession: nativeSession,
+ 		},
+ 	}, nil)
+@@ -415,6 +422,7 @@ func (m *MetaCookieLogin) SubmitCookies(ctx context.Context, strCookies map[stri
+ 
+ func (m *MessengerHistoryLogin) submitWebCookies(ctx context.Context, conn *MetaConnector, user *bridgev2.User, plat types.Platform, strCookies map[string]string) (*bridgev2.LoginStep, error) {
+ 	c := &cookies.Cookies{Platform: plat}
++	c.Browser, _ = ctx.Value(ContextKeyLoginBrowser).(*useragent.Browser)
+ 	strCookiesCopy := map[cookies.MetaCookieName]string{}
+ 	for key, val := range strCookies {
+ 		strCookiesCopy[cookies.MetaCookieName(key)] = val
+diff --git a/pkg/messagix/client.go b/pkg/messagix/client.go
+index 53c7bc1..3cf8365 100644
+--- a/pkg/messagix/client.go
++++ b/pkg/messagix/client.go
+@@ -104,6 +104,9 @@ func NewClient(cookies *cookies.Cookies, logger zerolog.Logger, cfg *Config) *Cl
+ 		GetCookies: func() string {
+ 			return cli.GetCookies().String()
+ 		},
++		GetUserAgent: func() string {
++			return cli.GetCookies().GetBrowser().UserAgent
++		},
+ 		OnConnect: cli.onSocketConnect,
+ 		Origin:    cli.GetEndpoint("base_url"),
+ 		WSURL:     cli.GetEndpoint("dgw_lightspeed"),
+diff --git a/pkg/messagix/cookies/browser_test.go b/pkg/messagix/cookies/browser_test.go
+new file mode 100644
+index 0000000..031ed6b
+--- /dev/null
++++ b/pkg/messagix/cookies/browser_test.go
+@@ -0,0 +1,18 @@
++package cookies
++
++import (
++	"testing"
++
++	"go.mau.fi/mautrix-meta/pkg/messagix/useragent"
++)
++
++func TestGetBrowser(t *testing.T) {
++	var none *Cookies
++	if none.GetBrowser() != useragent.DefaultBrowser || (&Cookies{}).GetBrowser() != useragent.DefaultBrowser {
++		t.Fatal("expected default browser")
++	}
++	b := &useragent.Browser{UserAgent: "x"}
++	if (&Cookies{Browser: b}).GetBrowser() != b {
++		t.Fatal("expected login browser")
++	}
++}
+diff --git a/pkg/messagix/cookies/cookies.go b/pkg/messagix/cookies/cookies.go
+index c266059..2333e82 100644
+--- a/pkg/messagix/cookies/cookies.go
++++ b/pkg/messagix/cookies/cookies.go
+@@ -11,6 +11,7 @@ import (
+ 	"time"
+ 
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
++	"go.mau.fi/mautrix-meta/pkg/messagix/useragent"
+ )
+ 
+ type MetaCookieName string
+@@ -51,12 +52,23 @@ var IGOptionalCookies = []MetaCookieName{IGCookieRUR, IGCookieSHBID, IGCookieSHB
+ 
+ type Cookies struct {
+ 	Platform types.Platform
+-	values   map[MetaCookieName]string
+-	lock     sync.RWMutex
++	// Browser is the browser that the cookies come from. It's not included in the
++	// JSON form of this struct, so whoever stores the cookies has to store it too.
++	Browser *useragent.Browser
++	values  map[MetaCookieName]string
++	lock    sync.RWMutex
+ 
+ 	igWWWClaim string
+ }
+ 
++// GetBrowser returns the browser that requests with these cookies should identify as.
++func (c *Cookies) GetBrowser() *useragent.Browser {
++	if c == nil || c.Browser == nil || c.Browser.UserAgent == "" {
++		return useragent.DefaultBrowser
++	}
++	return c.Browser
++}
++
+ func (c *Cookies) UpdateValues(newValues map[MetaCookieName]string) {
+ 	c.lock.Lock()
+ 	defer c.lock.Unlock()
+diff --git a/pkg/messagix/dgw/socket.go b/pkg/messagix/dgw/socket.go
+index da83d6e..15c24c1 100644
+--- a/pkg/messagix/dgw/socket.go
++++ b/pkg/messagix/dgw/socket.go
+@@ -39,6 +39,7 @@ import (
+ 
+ type SocketOptions struct {
+ 	GetCookies     func() string
++	GetUserAgent   func() string
+ 	OnConnect      func(context.Context, *Socket, func(error)) error
+ 	Origin         string
+ 	WSURL          string
+@@ -521,6 +522,9 @@ func (s *Socket) getConnHeaders() http.Header {
+ 
+ 	h.Set("cookie", s.GetCookies())
+ 	h.Set("user-agent", useragent.UserAgent)
++	if s.GetUserAgent != nil {
++		h.Set("user-agent", s.GetUserAgent())
++	}
+ 	h.Set("origin", s.Origin)
+ 	h.Set("sec-fetch-dest", "empty")
+ 	h.Set("sec-fetch-mode", "websocket")
+diff --git a/pkg/messagix/e2ee-client.go b/pkg/messagix/e2ee-client.go
+index d7e7512..580c6bf 100644
+--- a/pkg/messagix/e2ee-client.go
++++ b/pkg/messagix/e2ee-client.go
+@@ -31,7 +31,6 @@ import (
+ 	"google.golang.org/protobuf/proto"
+ 
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
+-	"go.mau.fi/mautrix-meta/pkg/messagix/useragent"
+ )
+ 
+ func (c *Client) PrepareE2EEClient() (*whatsmeow.Client, error) {
+@@ -43,7 +42,7 @@ func (c *Client) PrepareE2EEClient() (*whatsmeow.Client, error) {
+ 	e2eeClient := whatsmeow.NewClient(c.device, waLog.Zerolog(c.Logger.With().Str("component", "whatsmeow").Logger()))
+ 	e2eeClient.GetClientPayload = c.getClientPayload
+ 	e2eeClient.MessengerConfig = &whatsmeow.MessengerConfig{
+-		UserAgent:    useragent.UserAgent,
++		UserAgent:    c.GetCookies().GetBrowser().UserAgent,
+ 		BaseURL:      c.GetEndpoint("base_url"),
+ 		WebsocketURL: c.GetEndpoint("e2ee_ws_url"),
+ 	}
+@@ -121,10 +120,11 @@ func (c *Client) getClientPayload() *waWa6.ClientPayload {
+ 		return nil
+ 	}
+ 	userID, _ := strconv.ParseUint(dev.ID.User, 10, 64)
++	browser := c.GetCookies().GetBrowser()
+ 	return &waWa6.ClientPayload{
+ 		Device:      proto.Uint32(uint32(dev.ID.Device)),
+ 		FbCat:       []byte(cfgs.BrowserConfigTable.MessengerWebInitData.CryptoAuthToken.EncryptedSerializedCat),
+-		FbUserAgent: []byte(useragent.UserAgent),
++		FbUserAgent: []byte(browser.UserAgent),
+ 		Product:     waWa6.ClientPayload_MESSENGER.Enum(),
+ 		Username:    proto.Uint64(userID),
+ 
+@@ -133,7 +133,7 @@ func (c *Client) getClientPayload() *waWa6.ClientPayload {
+ 		Passive:       proto.Bool(false),
+ 		Pull:          proto.Bool(true),
+ 		UserAgent: &waWa6.ClientPayload_UserAgent{
+-			Device: proto.String(useragent.BrowserName),
++			Device: proto.String(browser.Name),
+ 			AppVersion: &waWa6.ClientPayload_UserAgent_AppVersion{
+ 				Primary:   proto.Uint32(302),
+ 				Secondary: proto.Uint32(0),
+@@ -142,7 +142,7 @@ func (c *Client) getClientPayload() *waWa6.ClientPayload {
+ 			LocaleCountryIso31661Alpha2: proto.String("en"),
+ 			LocaleLanguageIso6391:       proto.String("en"),
+ 			//Hardware:                    proto.String("Linux"),
+-			Manufacturer:  proto.String(useragent.OSName),
++			Manufacturer:  proto.String(browser.OS),
+ 			Mcc:           proto.String("000"),
+ 			Mnc:           proto.String("000"),
+ 			OsBuildNumber: proto.String(""),
+diff --git a/pkg/messagix/e2ee-register.go b/pkg/messagix/e2ee-register.go
+index 864ba8c..176f0b4 100644
+--- a/pkg/messagix/e2ee-register.go
++++ b/pkg/messagix/e2ee-register.go
+@@ -35,8 +35,6 @@ import (
+ 	"go.mau.fi/whatsmeow/proto/waAdv"
+ 	"go.mau.fi/whatsmeow/store"
+ 	"go.mau.fi/whatsmeow/types"
+-
+-	"go.mau.fi/mautrix-meta/pkg/messagix/useragent"
+ )
+ 
+ var ErrICDCUnauthorized = errors.New("unexpected status code 401")
+@@ -57,7 +55,7 @@ func (c *Client) doE2EERequest(ctx context.Context, endpoint string, body url.Va
+ 	}
+ 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+ 	req.Header.Set("accept-language", "en-US,en;q=0.9")
+-	req.Header.Set("User-Agent", useragent.UserAgent)
++	req.Header.Set("User-Agent", c.GetCookies().GetBrowser().UserAgent)
+ 	req.Header.Set("sec-fetch-dest", "empty")
+ 	req.Header.Set("sec-fetch-mode", "cors")
+ 	req.Header.Set("sec-fetch-site", "cross-site")
+diff --git a/pkg/messagix/httpclient/http.go b/pkg/messagix/httpclient/http.go
+index 9ad1f7d..dfeae30 100644
+--- a/pkg/messagix/httpclient/http.go
++++ b/pkg/messagix/httpclient/http.go
+@@ -751,14 +751,15 @@ func (c *HTTPClient) BuildHeaders(withCookies, isSecFetchDocument bool) http.Hea
+ 	}
+ 	headers.Set("accept-language", "en-US,en;q=0.9")
+ 	headers.Set("dpr", useragent.DPR)
+-	headers.Set("user-agent", useragent.UserAgent)
+-	headers.Set("sec-ch-ua", useragent.SecCHUserAgent)
+-	headers.Set("sec-ch-ua-platform", useragent.SecCHPlatform)
++	browser := c.parent.GetCookies().GetBrowser()
++	headers.Set("user-agent", browser.UserAgent)
++	headers.Set("sec-ch-ua", browser.SecCHUA)
++	headers.Set("sec-ch-ua-platform", browser.Platform)
+ 	headers.Set("sec-ch-prefers-color-scheme", useragent.SecCHPrefersColorScheme)
+-	headers.Set("sec-ch-ua-full-version-list", useragent.SecCHFullVersionList)
++	headers.Set("sec-ch-ua-full-version-list", browser.FullVersionList)
+ 	headers.Set("sec-ch-ua-mobile", useragent.SecCHMobile)
+ 	headers.Set("sec-ch-ua-model", useragent.SecCHModel)
+-	headers.Set("sec-ch-ua-platform-version", useragent.SecCHPlatformVersion)
++	headers.Set("sec-ch-ua-platform-version", browser.PlatformVersion)
+ 
+ 	if isSecFetchDocument {
+ 		headers.Set("sec-fetch-dest", "document")
+diff --git a/pkg/messagix/receiverfetch.go b/pkg/messagix/receiverfetch.go
+index f8b1d26..3b4c33a 100644
+--- a/pkg/messagix/receiverfetch.go
++++ b/pkg/messagix/receiverfetch.go
+@@ -17,7 +17,6 @@ import (
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/graphql"
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/receiverfetch"
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
+-	"go.mau.fi/mautrix-meta/pkg/messagix/useragent"
+ )
+ 
+ const (
+@@ -363,7 +362,7 @@ func (c *Client) FetchReceiverFetchMedia(ctx context.Context, receiverFetchID st
+ 	}
+ 	_, response, err := c.http.MakeRequest(ctx, "https://meta-ohttp-relay-prod.fastly-edge.com/", http.MethodPost, http.Header{
+ 		"Content-Type": {"message/ohttp-req"},
+-		"User-Agent":   {useragent.UserAgent},
++		"User-Agent":   {c.GetCookies().GetBrowser().UserAgent},
+ 		"Origin":       {c.GetEndpoint("base_url")},
+ 	}, encapsulated, types.NONE)
+ 	if err != nil {
+diff --git a/pkg/messagix/useragent/browser.go b/pkg/messagix/useragent/browser.go
+new file mode 100644
+index 0000000..484c582
+--- /dev/null
++++ b/pkg/messagix/useragent/browser.go
+@@ -0,0 +1,24 @@
++package useragent
++
++// Browser describes the browser that the session cookies were created in, so
++// that later requests with the same session identify themselves the same way.
++type Browser struct {
++	UserAgent       string `json:"ua"`
++	SecCHUA         string `json:"ch_ua,omitempty"`
++	FullVersionList string `json:"full,omitempty"`
++	Platform        string `json:"platform,omitempty"`
++	PlatformVersion string `json:"platform_version,omitempty"`
++	Name            string `json:"name,omitempty"`
++	OS              string `json:"os,omitempty"`
++}
++
++// DefaultBrowser is used for sessions that don't have a known login browser.
++var DefaultBrowser = &Browser{
++	UserAgent:       UserAgent,
++	SecCHUA:         SecCHUserAgent,
++	FullVersionList: SecCHFullVersionList,
++	Platform:        SecCHPlatform,
++	PlatformVersion: SecCHPlatformVersion,
++	Name:            BrowserName,
++	OS:              OSName,
++}
+diff --git a/pkg/metaid/dbmeta.go b/pkg/metaid/dbmeta.go
+index 0636407..2ed0c41 100644
+--- a/pkg/metaid/dbmeta.go
++++ b/pkg/metaid/dbmeta.go
+@@ -15,6 +15,7 @@ import (
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/securehistory"
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/table"
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
++	"go.mau.fi/mautrix-meta/pkg/messagix/useragent"
+ )
+ 
+ type MessageMetadata struct {
+@@ -74,6 +75,7 @@ type UserLoginMetadata struct {
+ 	WADeviceID             uint16                        `json:"wa_device_id,omitempty"`
+ 	PushKeys               *pushcrypto.PushKeys          `json:"push_keys,omitempty"`
+ 	LoginUA                string                        `json:"login_ua,omitempty"`
++	Browser                *useragent.Browser            `json:"browser,omitempty"`
+ 	IGID                   string                        `json:"igid,omitempty"`
+ 	NativeSession          *types.NativeSession          `json:"native_session,omitempty"`
+ 	NativePushKeys         *pushcrypto.NativePushKeys    `json:"native_push_keys,omitempty"`

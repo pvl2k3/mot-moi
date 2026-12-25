@@ -10,6 +10,7 @@ require (
 	go.mau.fi/mautrix-meta v0.2612.1-0.20261223023547-fcd011b4fe66
 	go.mau.fi/util v0.12.0
 	golang.org/x/image v0.49.0
+	golang.org/x/net v0.65.0
 	maunium.net/go/mautrix v0.34.1-0.20261216153026-5e2db8cd61b1
 )
 
@@ -58,7 +59,6 @@ require (
 	go.mau.fi/zeroconfig v0.2.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/exp v0.0.0-20261214193729-c46b427933ef // indirect
-	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
@@ -67,3 +67,5 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	lukechampine.com/adiantum v1.1.1 // indirect
 )
+
+replace go.mau.fi/mautrix-meta => ./mautrix-meta

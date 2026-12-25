@@ -2,7 +2,7 @@
 
 Chương trình nối Messenger của tài khoản Facebook cá nhân vào app Một mối. Chạy thành một tiến trình riêng cạnh app, nói chuyện với app qua stdin và stdout, mỗi dòng một JSON. Không mở cổng mạng nào.
 
-Phần nói chuyện với Facebook là của [mautrix-meta](https://github.com/mautrix/meta) và [mautrix-go](https://github.com/mautrix/go) (Tulir Asokan và những người đóng góp), dùng nguyên bản, phiên bản ghi trong `go.mod`.
+Phần nói chuyện với Facebook là của [mautrix-meta](https://github.com/mautrix/meta) và [mautrix-go](https://github.com/mautrix/go) (Tulir Asokan và những người đóng góp), phiên bản ghi trong `go.mod`. Thư mục `mautrix-meta/` là mã nguồn mautrix-meta commit fcd011b4fe66 có sửa một chỗ, đúng như `mautrix-meta.diff`: phiên đăng nhập nhớ trình duyệt đã sinh ra nó và khai đúng trình duyệt đó, thay cho một tên trình duyệt cố định.
 
 ## Giấy phép
 
@@ -18,7 +18,15 @@ Cần Go 1.27 trở lên, không cần trình biên dịch C.
 
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o cau-mess .
 
+Máy chủ Arm thì đổi `amd64` thành `arm64`.
+
 Chép `cau-mess` vào thư mục `mess/` của app, giữ quyền chạy (`chmod 755`).
+
+## Đi ra mạng từ máy tính của chủ tài khoản
+
+Lệnh `mo` nhận thêm `pc`, địa chỉ một cổng SOCKS5 ở 127.0.0.1. Có `pc` thì mọi kết nối đi qua cổng đó, tên máy cũng do đầu bên kia tra. Cổng hỏng thì báo lỗi, không quay về đi thẳng. Riêng các kho tệp công cộng ghi trong `khoTep` (`duong.go`: fbcdn.net, fbsbx.com, kho tệp của WhatsApp, Giphy, Tenor) tải thẳng, vì không kèm phiên đăng nhập. App dựng cổng này bằng ssh, xem `cai-dat/mess-pc` của app. Thiếu tên máy nào trong danh sách của ssh thì nhật ký có dòng "Không đi được qua máy tính tới ...".
+
+Lệnh `vao` nhận thêm `may`: `ua`, `ch`, `day`, `os`, `osban`, là các mục user-agent và sec-ch-ua của trình duyệt vừa đăng nhập. `-phienban` in `2` từ bản có phần này.
 
 ## Thử
 
@@ -27,6 +35,7 @@ Bản giả thay Facebook bằng một mạng dựng sẵn trong máy, không ra
     go build -tags gia -o cau-gia .
     go build -o cau-that .
     sh thu/chay.sh
+    go test .
 
 `thu/nang.mjs` đo bộ nhớ với 300 cuộc, 9.000 tin. Bài thử của app (`test/mess.test.mjs`) cũng dùng `cau-gia`, để ở `mess/cau-gia` hoặc trỏ bằng biến `MM_MESS_GIA`. Không đưa `cau-gia` lên máy chủ thật.
 
@@ -38,4 +47,4 @@ Bản giả thay Facebook bằng một mạng dựng sẵn trong máy, không ra
 
 ## Các tệp
 
-`main.go` vòng lệnh, `may.go` một tài khoản, `ra.go` hàng tin chờ app nhận, `noidung.go` đổi tin sang kiểu của app, `dangnhap.go` đăng nhập và mã PIN, `lenh.go` gửi, sửa, thả cảm xúc, lấy tin cũ, `kho.go` kho mã hoá, `loi.go` câu báo lỗi, `mang.go` mạng thật, `mang_gia.go` và `ve_gia.go` mạng giả để thử.
+`main.go` vòng lệnh, `may.go` một tài khoản, `ra.go` hàng tin chờ app nhận, `noidung.go` đổi tin sang kiểu của app, `dangnhap.go` đăng nhập và mã PIN, `lenh.go` gửi, sửa, thả cảm xúc, lấy tin cũ, `kho.go` kho mã hoá, `loi.go` câu báo lỗi, `duong.go` đường ra mạng, `trinhduyet.go` trình duyệt của phiên, `mang.go` mạng thật, `mang_gia.go` và `ve_gia.go` mạng giả để thử.

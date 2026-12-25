@@ -85,6 +85,10 @@ func (c *Cau) vao(ctx context.Context, q *Lenh) (any, error) {
 	if fb == "" || strings.Trim(fb, "0123456789") != "" {
 		return nil, loi(loiDN["FI.MAU.META_MISSING_COOKIES"])
 	}
+	// Đi qua máy tính mà khai trình duyệt khác với lúc đăng nhập thì Facebook lại thấy lạ, nên thà không đăng nhập.
+	if duongPC != "" && docMay(q.May) == nil {
+		return nil, loi("Không nhận ra trình duyệt trong phần vừa dán. Làm lại bằng Chrome hoặc Edge trên máy tính.")
+	}
 	for _, l := range u.GetUserLogins() {
 		if string(l.ID) != fb {
 			return nil, loi(fmt.Sprintf("Chỗ này đang nối tài khoản %s. Ngắt tài khoản đó trước rồi mới nối tài khoản khác.", l.RemoteName))
@@ -108,7 +112,7 @@ func (c *Cau) vao(ctx context.Context, q *Lenh) (any, error) {
 	if !ok {
 		return nil, loi("Cách đăng nhập này không dùng được.")
 	}
-	b, err := pc.SubmitCookies(ctx, q.Cookies)
+	b, err := pc.SubmitCookies(voiMay(ctx, q.May), q.Cookies)
 	return c.traBuoc(ctx, q.Acc, b, err)
 }
 

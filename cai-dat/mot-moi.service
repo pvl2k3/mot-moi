@@ -14,6 +14,8 @@ Nice=10
 CPUWeight=20
 # Doc anh va nghe tieng chay o tien trinh con, qua muc thi chi tien trinh do bi dung
 MemoryMax=2200M
+# Khong day bo nho cua app ra dia: day ra dia la app dung 5 toi 7 giay
+MemorySwapMax=0
 OOMPolicy=continue
 
 [Install]
