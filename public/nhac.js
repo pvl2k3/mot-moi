@@ -1,5 +1,5 @@
 /* Việc và nhắc hẹn: màn hình Việc, hộp đặt nhắc từ một tin, thẻ báo khi tới giờ, tin hẹn giờ gửi, tin đánh dấu. */
-import { $, D, H, MAIN, NHAN, S, ST, THU, api, av, back, bieu, day0, dlg, dm, esc, goi, hash, hm, ic, lam, napST, nut, p2, so, tm, tmf, toast, hienTB } from './chung.js';
+import { $, D, H, MAIN, NHAN, S, ST, THU, api, av, back, bieu, chuaHuy, day0, dlg, dm, esc, goi, hash, hm, ic, lam, napST, noi, nut, p2, so, tm, tmf, toast, hienTB } from './chung.js';
 import { docGio, docViec } from './gio.js';
 import { dauViec, trangViec } from './viec.js';
 
@@ -27,7 +27,7 @@ export const moNhac = o => {
   D.nhac = o; const i = $('input[name=chu]', D); i.focus(); if (!o.id && !o.tin) return; i.setSelectionRange(i.value.length, i.value.length);
 };
 /** Từ một tin: tự lấy giờ viết trong tin làm giờ nhắc */
-export const nhacTin = m => { const chu = (bieu(m.text) || m.chu || NHAN[m.kind] || '').replace(/\s+/g, ' ').trim(), g = docGio(m.kind === 'voice' ? m.chu || '' : m.text, Math.max(m.ts, Date.now() - 6 * 36e5)); moNhac({ r: m.r, conv: S.conv, ten: `${m.self ? 'Bạn' : m.who || S.c.name}, ${tmf(m.ts)}`, tin: chu.slice(0, 160), chu: (m.kind === 'photo' || m.kind === 'file' || m.kind === 'video' ? `Xem lại ${NHAN[m.kind].toLowerCase()}${m.x?.name ? ` ${m.x.name}` : ''} của ${m.self ? 'mình' : m.who || S.c.name}` : chu).slice(0, 120), at: g && g.at > Date.now() ? g.at : GIO()[1][1] }); };
+export const nhacTin = (m, c = S.c) => { const chu = (bieu(m.text) || m.chu || NHAN[m.kind] || '').replace(/\s+/g, ' ').trim(), g = docGio(m.kind === 'voice' ? m.chu || '' : m.text, Math.max(m.ts, Date.now() - 6 * 36e5)); moNhac({ r: m.r, conv: c.id, type: c.type, ten: `${m.self ? 'Bạn' : m.who || c.name}, ${tmf(m.ts)}`, tin: chu.slice(0, 160), chu: (m.kind === 'photo' || m.kind === 'file' || m.kind === 'video' ? `Xem lại ${NHAN[m.kind].toLowerCase()}${m.x?.name ? ` ${m.x.name}` : ''} của ${m.self ? 'mình' : m.who || c.name}` : chu).slice(0, 120), at: g && g.at > Date.now() ? g.at : GIO()[1][1] }); };
 
 /* ---------- màn hình Việc, thẻ Nhắc hẹn ---------- */
 let V = null; export const xoaViec = () => { V = null; };
@@ -57,7 +57,7 @@ const B = document.createElement('div'); B.id = 'baov'; B.setAttribute('role', '
 const veBao = () => {
   const mo = B.matches(':popover-open'); if (!L.length) { if (mo) B.hidePopover(); B.innerHTML = ''; return; }
   B.innerHTML = L.slice(0, 3).map(v => `<article class="bv"><div class="row"><span class="due grow">${ic('gio')}${hen(v.at)}</span>${nut('bvdong', 'x', 'Đóng, việc vẫn còn trong mục Việc', v.id)}</div><h3>${esc(v.chu)}</h3>${v.cho ? '<p class="sm dim">Họ vẫn chưa trả lời.</p>' : ''}${v.ghi ? `<p class="sm dim">${esc(v.ghi)}</p>` : ''}${v.ten ? `<p class="sm dim">${esc(v.ten)}${v.tin ? `: ${esc(v.tin)}` : ''}</p>` : ''}<div class="row wrap"><button class="b p" data-a="nvxong" data-v="${v.id}">Xong</button><button class="b" data-a="bvsau" data-v="${v.id}">Nhắc lại sau</button>${v.conv ? `<button class="b" data-a="mo" data-v="${esc(v.conv)}"${v.r ? ` data-r="${v.r}"` : ''}>Mở tin</button>` : ''}</div></article>`).join('') + (L.length > 3 ? `<button class="b" data-a="nhachen">Còn ${L.length - 3} việc nữa</button>` : '');
-  if (mo) B.hidePopover(); B.showPopover(); // hiện lại để luôn nằm trên hộp thoại đang mở
+  if (mo) B.hidePopover(); noi(B); B.showPopover(); // hiện lại để luôn nằm trên hộp thoại đang mở
 };
 const boBao = id => { L = L.filter(v => v.id !== Number(id)); veBao(); };
 export const denGio = (ds, may) => { for (const v of ds) { L = L.filter(x => x.id !== v.id); L.unshift(v); if (may?.()) hienTB(`Nhắc việc: ${v.chu}`, { body: [v.ten, v.ghi].filter(Boolean).join('\n'), tag: `nv${v.id}`, requireInteraction: true }, v.conv ? `tin-${v.conv}${v.r ? `~${v.r}` : ''}` : 'viec'); } veBao(); };
@@ -73,7 +73,7 @@ export const ANV = menu => ({
   chongio: (x, e) => { const f = e.closest('form'); datGio(f, Number(x)); if (D.nhac) D.nhac.tay = true; f.querySelectorAll('.cgn .b').forEach(b => b.setAttribute('aria-pressed', b === e)); },
   themnhac: () => moNhac({ conv: S.conv, ten: S.c.name, tin: 'Nhắc về cuộc trò chuyện này', chu: `Nhắn lại ${S.c.name}`, at: GIO()[1][1] }),
   hendoi: x => { const [id, at] = x.split(' ').map(Number); dlg('Đổi giờ gửi', `<form class="gap8" data-f="hendoi" data-v="${id}">${oGio(at, true)}<p class="warn" role="alert" hidden></p><div class="row"><button class="b p">Lưu</button><button type="button" class="b" data-a="dong">Thôi</button></div></form>`); D.nhac = null; },
-  hengui: async x => { await api('hen/doi', { id: Number(x) }); toast('Đang gửi.'); if (hash() === 'viec') await trangViec(true); }, henhuy: async x => { const r = await api('gui/huy', { id: Number(x) }); toast(r.ok ? 'Đã huỷ, tin sẽ không gửi.' : 'Tin đã gửi, không huỷ được nữa.'); if (hash() === 'viec') await trangViec(true); },
+  hengui: async x => { await api('hen/doi', { id: Number(x) }); toast('Đang gửi.'); if (hash() === 'viec') await trangViec(true); }, henhuy: async x => { const r = await api('gui/huy', { id: Number(x) }); toast(r.ok ? 'Đã huỷ, tin sẽ không gửi.' : chuaHuy(r)); if (hash() === 'viec') await trangViec(true); },
 });
 /** Các biểu mẫu của phần này, trả true nếu đã xử lý */
 export const formNhac = async (k, d, f) => {

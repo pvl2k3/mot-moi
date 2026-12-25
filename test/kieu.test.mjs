@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { batGo, cat, dat, dongCua, du, khacNhau, sua, theo, xoaKieu } from '../public/kieu.js';
-import { catKieu, dinhDang, docTin, locKieu } from '../lib/norm.mjs';
+import { dinhDang, docTin, locKieu } from '../lib/norm.mjs';
 
 test('bật, tắt kiểu trên đoạn chọn; màu và cỡ thì thay cái cũ', () => {
   const t = 'Gấp hôm nay'; let s = dat([], t, 0, 3, 'b'); assert.deepEqual(s, [[0, 3, 'b']]); assert.ok(du(s, 0, 3, 'b')); assert.ok(!du(s, 0, 4, 'b')); s = dat(s, t, 2, 7, 'b'); assert.deepEqual(s, [[0, 7, 'b']]); assert.deepEqual(dat(s, t, 2, 4, 'b'), [[0, 2, 'b'], [4, 3, 'b']]);
@@ -26,7 +26,7 @@ test('xuống dòng trong danh sách thì dòng mới cũng có gạch; xoá dò
 });
 test('máy chủ: ghép kiểu đã chọn với dấu gõ, dời đúng chỗ; đọc lại tin của Zalo', () => {
   assert.deepEqual(dinhDang('a **đậm** đỏ', [[10, 2, 'c_db342e'], [4, 3, 'i']]), { text: 'a đậm đỏ', st: [[6, 2, 'c_db342e'], [2, 3, 'i'], [2, 3, 'b']] }); assert.deepEqual(dinhDang('**__x yz__**', [[0, 12, 'u']]), { text: 'x yz', st: [[0, 4, 'u'], [0, 4, 'b'], [0, 4, 'i']] }); assert.deepEqual(dinhDang('thường'), { text: 'thường', st: [] });
-  assert.deepEqual(locKieu([[0, 99, 'b'], [1, 1, 'x'], [-1, 2, 'b'], ['1', 2, 'lst_1'], [9, 1, 'b'], null], 5), [[0, 5, 'b'], [1, 2, 'lst_1']]); assert.deepEqual(catKieu([[0, 5, 'b'], [6, 4, 'i']], 3, 5), [[0, 2, 'b'], [3, 2, 'i']]);
+  assert.deepEqual(locKieu([[0, 99, 'b'], [1, 1, 'x'], [-1, 2, 'b'], ['1', 2, 'lst_1'], [9, 1, 'b'], null], 5), [[0, 5, 'b'], [1, 2, 'lst_1']]); assert.deepEqual(cat([[0, 5, 'b'], [6, 4, 'i']], 3, 5), [[0, 2, 'b'], [3, 2, 'i']]);
   const c = { title: 'mua\nbán', params: JSON.stringify({ styles: [{ start: 0, len: 3, st: 'lst_1,b' }, { start: 4, len: 3, st: 'f_18,ind_10,la' }], ver: 0 }) }, d = docTin(c, 'webchat'); assert.deepEqual(d.x.st, [[0, 3, 'lst_1'], [0, 3, 'b'], [4, 3, 'f_18'], [4, 3, 'ind_10']]); assert.deepEqual(dinhDang('2 ** 3 = 8, C++').st, []);
 });
 test('gõ tiếng Việt: bộ gõ xoá rồi viết lại ở cuối đoạn đậm thì vẫn đậm, gõ tiếp thì thôi', () => {

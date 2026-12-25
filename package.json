@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": "github:pvl2k3/mot-moi",
   "type": "module",
-  "description": "Một mối: gom Zalo và mail về một chỗ, có trợ lý AI",
+  "description": "Một mối: gom Zalo, mail, Telegram, Messenger và WeChat về một chỗ, có trợ lý AI",
   "engines": {
     "node": ">=22.16 <23 || >=23.8"
   },
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "htmlparser2": "^10.1.0",
     "imapflow": "^2.15.1",
     "libopus-wasm": "0.5.2",
     "mailparser": "^3.15.7",

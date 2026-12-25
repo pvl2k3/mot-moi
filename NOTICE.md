@@ -53,3 +53,11 @@ Không nằm trong mã nguồn mà ở nhánh `mau-doc-anh`, tệp `mau-doc-anh.
 ## Zalo
 
 Đường gọi Zalo dùng thư viện zca-js (https://github.com/RFS-ADRENO/zca-js, MIT). Phần zca-js chưa có thì tên đường gọi và tham số tìm ra bằng cách xem Zalo Web hoạt động. Kho này không kèm tệp chương trình nào của Zalo.
+
+## Nối Messenger
+
+`mess/cau-mess-amd64` và `mess/cau-mess-arm64` là một chương trình riêng, giấy phép AGPL-3.0, dùng [mautrix-meta](https://github.com/mautrix/meta) (AGPL-3.0, Copyright (c) Tulir Asokan và những người đóng góp), [mautrix-go](https://github.com/mautrix/go) và [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0), [go-sqlite3](https://github.com/ncruces/go-sqlite3) (MIT, Copyright (c) 2023 Nuno Cruces) và các thư viện ghi trong `go.mod`. Mã nguồn đầy đủ của nó, kèm nguyên văn giấy phép và cách dựng, nằm trong [`mess/nguon`](mess/nguon). Dựng lại bằng Go 1.27.5 theo lệnh trong đó thì ra đúng từng byte hai tệp trên. App chỉ mở nó thành tiến trình riêng và trao đổi qua stdin, stdout.
+
+## Nối WeChat
+
+App nói chuyện qua HTTP với [agent-wechat](https://github.com/thisnick/agent-wechat) bản 4.15.0, giấy phép MIT, Copyright (c) 2026 Nick Yu and contributors. Gói app không kèm chương trình này: `cai-dat/wechat-pc/cai.ps1` tải bản phát hành chính thức về máy tính của người dùng rồi so mã băm. `lib/wechat.mjs` và chương trình giả để thử (`test/gia-wx.mjs`) viết theo tài liệu và mã nguồn của nó.

@@ -1,6 +1,8 @@
 * text=auto eol=lf
 # Luu san CRLF: tep .bat xuong dong kieu LF thi cmd cua Windows de chay sai, ke ca khi tai tung tep
 *.bat -text
+*.ps1 -text
+mess/cau-mess-* binary
 *.exe binary
 *.ico binary
 *.png binary

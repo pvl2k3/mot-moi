@@ -38,8 +38,8 @@ test('bot mở cổng: app tự nối, tên theo danh bạ Zalo, nhóm đã rờ
   await tin('900', 'Alo'); assert.equal(A.kho.tenOf('z1', '900'), 'Hoà gợi nhớ');
 });
 
-test('không cho quét mã, ngắt, hay lấy tin cũ từ điện thoại với Zalo 1', async () => {
-  for (const [k, b] of [['zalo/qr', { hieu: true }], ['zalo/lai', {}], ['ngat', {}], ['zalo/cu', { ngay: 7 }]]) assert.equal((await goi(k, { acc: 'z1', ...b })).st, 400, k); assert.equal(A.nick.z1.tt.st, 'ok'); assert.ok(fs.existsSync(path.join(B.d, 'cong-app.sock'))); assert.equal(A.kho.q("SELECT cfg FROM acc WHERE id='z1'").get().cfg || '', '');
+test('không cho quét mã, ngắt Zalo 1; bot đời cũ chưa có đường ống thì không lấy tin cũ được', async () => {
+  for (const [k, b] of [['zalo/qr', { hieu: true }], ['zalo/lai', {}], ['ngat', {}]]) assert.equal((await goi(k, { acc: 'z1', ...b })).st, 400, k); if (!process.env.MM_CONGBOT) assert.equal((await goi('zalo/cu', { acc: 'z1', ngay: 7 })).st, 400); assert.equal(A.nick.z1.tt.st, 'ok'); assert.ok(fs.existsSync(path.join(B.d, 'cong-app.sock'))); assert.equal(A.kho.q("SELECT cfg FROM acc WHERE id='z1'").get().cfg || '', '');
 });
 
 test('gửi tin: hiện ngay, bot nhận lại thì không thành hai tin', async () => {
@@ -62,6 +62,26 @@ test('tin cũ nhập từ kho của bot: tìm lại được mã gốc để th�
   await goi('gui', { id: HOA, text: 'Trả lời đây', trich: r }); await doi(() => z.cuoi('/api/message/quote')); assert.equal(z.cuoi('/api/message/quote').qmsgCliId, '991');
   // Tin không có mã gốc ở đâu cả thì nói rõ, không làm bừa
   const la = A.kho.q("SELECT r FROM msg WHERE conv=? AND text LIKE 'tin nhóm tắt%' LIMIT 1").get(TAT).r; const e = await goi('cx', { r: la, icon: '/-heart' }); assert.equal(e.st, 502); assert.match(e.j.loi, /thiếu mã gốc/);
+});
+
+test('tin cũ thiếu mã phụ của Zalo: ảnh, tệp, chữ vẫn trả lời được; việc cần mã phụ thì nói rõ', async () => {
+  const dong = o => B.dong('todo-inbound.jsonl', { zaloId: '901', type: 1, uidFrom: '900', ts: T0 - 9000, ...o }), rCua = id => doi(() => A.kho.q('SELECT r FROM msg WHERE id=?').get(`z1:${id}`)?.r), guiTrich = async (conv, r, text) => { await goi('gui', { id: conv, text, trich: r }); const k = conv === DOI ? '/api/group/quote' : '/api/message/quote'; await doi(() => z.cuoi(k)?.message === text); return z.cuoi(k); };
+  dong({ msgId: '7100001', msgType: 'chat.photo', content: { title: 'Tủ điện', href: 'https://photo-stal-9.zdn.vn/cu.jpg', thumb: 'https://photo-stal-9.zdn.vn/cu-nho.jpg', params: '{"width":900,"height":1200}' } }); dong({ msgId: '7100002', msgType: 'share.file', content: { title: 'Báo giá.pdf', href: 'https://file-stal-1.dlfl.vn/x', params: '{"fileSize":"2048","fileExt":"pdf"}' }, ts: T0 - 8000 }); dong({ msgId: '7100003', content: 'Chữ cũ trong nhóm', ts: T0 - 7000 }); dong({ msgId: '7100004', msgType: 'chat.sticker', content: { id: 21862, catId: 1, type: 7 }, ts: T0 - 6000 });
+  const [anh, tep, chu, dan] = [await rCua('7100001'), await rCua('7100002'), await rCua('7100003'), await rCua('7100004')]; const tin = (await conv(DOI)).tin; for (const r of [anh, tep, chu, dan]) { const m = tin.find(m => m.r === r); assert.equal(m.g, undefined); assert.equal(m.tl, 1); }
+  let q = await guiTrich(DOI, anh, 'Đã xem ảnh'); assert.deepEqual([q.qmsgOwner, q.qmsgId, q.qmsgCliId, q.qmsgTs, q.qmsgType].map(String), ['900', '7100001', String(T0 - 9000), String(T0 - 9000), '32']); const a = JSON.parse(q.qmsgAttach); assert.equal(a.thumbUrl, 'https://photo-stal-9.zdn.vn/cu-nho.jpg'); assert.equal(a.oriUrl, 'https://photo-stal-9.zdn.vn/cu.jpg'); assert.equal(JSON.parse(a.params).width, 900);
+  const tl = await doi(async () => (await conv(DOI)).tin.find(m => m.text === 'Đã xem ảnh')); assert.deepEqual([tl.reply.g, tl.reply.k, tl.reply.r], ['7100001', 'photo', anh]); assert.equal(A.kho.q('SELECT 1 FROM goc WHERE r=?').get(anh), undefined, 'mã đoán thì không được cất như mã thật');
+  q = await guiTrich(DOI, tep, 'Giá này được'); assert.equal(String(q.qmsgType), '46'); assert.equal(JSON.parse(q.qmsgAttach).title, 'Báo giá.pdf'); assert.equal(JSON.parse(JSON.parse(q.qmsgAttach).params).fileExt, 'pdf');
+  q = await guiTrich(DOI, chu, 'Ừ'); assert.equal(q.qmsg, 'Chữ cũ trong nhóm'); assert.equal(JSON.parse(q.qmsgAttach).type, 0, 'tin chữ trong nhóm phải kèm phần định dạng, không thì Zalo báo 114'); q = await guiTrich(DOI, dan, 'Haha'); assert.equal(JSON.parse(q.qmsgAttach).id, 21862);
+  const e = await goi('cx', { r: anh, icon: '/-heart' }); assert.equal(e.st, 502); assert.match(e.j.loi, /thiếu mã gốc/);
+  // Tin chép từ nhóm Telegram không có mã nào của Zalo, và tin nhật ký cuộc gọi: không đánh dấu trả lời được
+  const la = A.kho.add({ id: 'z1:tg99', conv: DOI, ts: T0 - 5000, uid: '', self: 0, who: 'Tâm', kind: 'text', text: 'Từ Telegram' }), goiR = A.kho.add({ id: 'z1:7100009', conv: DOI, ts: T0 - 4000, uid: '900', self: 0, who: 'Hoà', kind: 'call', text: 'Cuộc gọi' }), minh = A.kho.add({ id: 'z1:c170000123', conv: DOI, ts: T0 - 3000, uid: '555', self: 1, kind: 'text', text: 'Tin của mình từ điện thoại' }), l2 = (await conv(DOI)).tin, c = r => l2.find(m => m.r === r); assert.deepEqual([c(la).tl, c(goiR).tl, c(minh).tl], [undefined, undefined, 1]);
+  q = await guiTrich(DOI, minh, 'Nhắc lại'); assert.deepEqual([q.qmsgOwner, q.qmsgId, q.qmsgCliId].map(String), ['555', '0', '170000123']);
+});
+
+test('Zalo không nhận trích dẫn: tin không gửi, nói rõ, gửi lại được bằng bản không trích dẫn', async () => {
+  const r = A.kho.q("SELECT r FROM msg WHERE id='z1:7100001'").get().r, cu = z.api.sendMessage; let n = 0; z.api.sendMessage = async (m, ...a) => { if (m.quote) { n++; throw Object.assign(new Error('Tham số không hợp lệ'), { code: 114 }); } return cu(m, ...a); };
+  await goi('gui', { id: DOI, text: 'Trích không được', trich: r }); const g = await doi(async () => (await conv(DOI)).cho.find(g => g.st === 'loi')); assert.match(g.err, /không nhận trích dẫn/); assert.equal(n, 1); await goi('gui/lai', { id: g.id }); await doi(() => n === 2); await doi(async () => (await conv(DOI)).cho.find(g => g.st === 'loi'));
+  await goi('gui/lai', { id: g.id, khongTrich: true }); await doi(() => z.cuoi('/api/group/sendmsg').message === 'Trích không được'); const m = await doi(async () => (await conv(DOI)).tin.find(m => m.text === 'Trích không được')); assert.equal(m.reply, undefined); assert.equal((await conv(DOI)).cho.length, 0); z.api.sendMessage = cu;
 });
 
 test('ghim, tắt báo, mục Khác, đánh dấu chưa đọc: đặt luôn trên Zalo', async () => {

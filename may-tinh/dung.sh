@@ -2,7 +2,7 @@
 # Dựng GhiAmZalo.exe trên Linux bằng mcs của Mono. Trên Windows thì dùng csc.exe có sẵn:
 #   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize+ /codepage:65001 /win32icon:ghiam.ico /out:GhiAmZalo.exe GhiAmZalo.cs
 # Phải dựng theo thư viện tham chiếu của Microsoft (REF), đừng theo thư viện của Mono: Mono có thêm vài hàm mà Windows không có,
-# dựng vẫn xong nhưng lên Windows thì hỏng ngầm (đã bị một lần 23/12/2026).
+# dựng vẫn xong nhưng lên Windows thì hỏng ngầm.
 cd "$(dirname "$0")" || exit 1
 REF="${REF:-$HOME/.cache/ghiam-ref/build/.NETFramework/v4.5}"
 if [ ! -f "$REF/mscorlib.dll" ]; then

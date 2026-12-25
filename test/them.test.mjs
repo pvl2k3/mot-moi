@@ -8,7 +8,8 @@ import { dung } from '../server.mjs';
 import { keTiep } from '../lib/so.mjs';
 import { haiLan } from '../lib/ocr.mjs';
 import { May, biaDat } from '../lib/may.mjs';
-import { mauGan, sdt } from '../lib/zalo-nhom.mjs';
+import { sdt } from '../lib/zalo-nhom.mjs';
+import { mauGan } from '../lib/nhan.mjs';
 import { PNG } from './gia.mjs';
 
 process.env.TZ = 'Asia/Ho_Chi_Minh'; const { docGio, docViec } = await import('../public/gio.js');
@@ -57,7 +58,7 @@ test('hẹn giờ gửi: đúng giờ mới đi, đổi giờ, gửi ngay, huỷ
 test('chữ in đậm và lựa chọn gửi thành kiểu chữ của Zalo', async () => { const k = lenh.length; await goi('gui', { id: NHOM, text: 'Tin **gấp** nha' }); const l = await doi(() => lenh.slice(k).find(x => x[0] === 'sendMessage')); assert.equal(l[1].msg, 'Tin gấp nha'); assert.deepEqual(l[1].styles, [{ start: 4, len: 3, st: 'b' }]); });
 test('tin nhanh, thẻ, đánh dấu, nháp, lưu trữ', async () => {
   let r = await goi('mau', { tat: 'Số TK', chu: 'Chào {ten}' }); assert.equal(r.j.ds[0].tat, 'sotk'); assert.equal((await goi('mau', { tat: 'sotk', chu: 'x' })).st, 409); assert.equal((await goi('mau', { tat: '!!', chu: 'x' })).st, 400); tra.getQuickMessageList = { items: [{ keyword: 'camon', message: { title: 'Cảm ơn' } }, { keyword: 'sotk', message: { title: 'khác' } }] }; r = await goi('mau/zalo', { acc: 'z2' }); assert.equal(r.j.n, 1); assert.equal(r.j.ds.find(m => m.tat === 'sotk').chu, 'Chào {ten}', 'không đè tin nhanh đang có');
-  const t = (await goi('the', { ten: 'Nhà cung cấp', mau: 1 })).j.ds[0]; await goi('the/gan', { id: AN, the: t.id, on: true }); assert.deepEqual((await goi(`convs?the=${t.id}`)).j.convs.map(c => c.id), [AN]); assert.equal((await goi('the/gan', { id: AN, the: 999, on: true })).st, 404); tra.getLabels = { labelData: [{ text: 'Khách', color: '#d93a2f', conversations: ['u40001', `g${HU}`, 'u999'] }] }; assert.equal((await goi('the/zalo', { acc: 'z2' })).j.n, 2); await goi('the/xoa', { id: t.id }); assert.equal((await goi(`convs?the=${t.id}`)).j.convs.length, 0);
+  const t = (await goi('the', { ten: 'Nhà cung cấp', mau: 1 })).j.ds[0]; await goi('the/gan', { id: AN, the: t.id, on: true }); assert.deepEqual((await goi(`convs?the=${t.id}`)).j.convs.map(c => c.id), [AN]); assert.equal((await goi('the/gan', { id: AN, the: 999, on: true })).st, 404); tra.getLabels = { labelData: [{ text: 'Khách', color: '#d93a2f', conversations: ['u40001', `g${HU}`, 'u999'] }] }; assert.equal((await goi('the/zalo', {})).j.ds.find(x => x.ten === 'Khách').n, 2); await goi('the/xoa', { id: t.id }); assert.equal((await goi(`convs?the=${t.id}`)).j.convs.length, 0);
   const s = await tin('40002', 'Số tài khoản 0123'); await goi('sao', { r: s, on: true }); assert.equal((await goi('sao')).j.ds[0].r, s); assert.equal((await goi(`sao?conv=${AN}`)).j.ds.length, 0); await goi('sao', { r: [s], on: false }); assert.equal((await goi('sao')).j.ds.length, 0);
   await goi('nhap', { id: NHOM, chu: 'Đang soạn', trich: { r: s, ai: 'Kho', chu: 'x' } }); assert.equal((await goi(`nhap?id=${NHOM}`)).j.nhap.chu, 'Đang soạn'); assert.equal((await goi('convs?acc=z2')).j.convs.find(c => c.id === NHOM).nhap, 'Đang soạn'); await goi('nhap', { id: NHOM, chu: ' ' }); assert.equal((await goi(`nhap?id=${NHOM}`)).j.nhap, null);
   await goi('luutru', { id: NHOM, on: true }); assert.ok(!(await goi('convs?acc=z2')).j.convs.some(c => c.id === NHOM)); assert.deepEqual((await goi('convs?acc=z2&tab=luutru')).j.convs.map(c => c.id), [NHOM]); await goi('luutru', { id: NHOM, on: false }); assert.ok((await goi('convs?acc=z2')).j.convs.some(c => c.id === NHOM));

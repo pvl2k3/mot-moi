@@ -67,3 +67,17 @@ test('Zalo từ chối nhiều lần liền thì mới bắt quét mã lại; b�
   const thu = n.thu; let l = 0; n.thu = async () => ({ Zalo: class { async login() { l++; throw Object.assign(new Error('Đăng nhập thất bại'), { name: 'ZcaApiError', code: -1 }); } } }); await n.khoiDong(); await doi(() => n.tt.st === 'loi'); assert.equal(l, 4); assert.match(n.tt.loi, /quét mã QR lại/); await ngu(60); assert.equal(l, 4);
   n.nghiVao = [40, 40, 40, 40]; await n.khoiDong(); assert.equal(l, 5); n.thu = vaoGia(z); await goi('zalo/qr', { acc: 'z2', hieu: true }); await doi(() => n.tt.st === 'ok'); await ngu(80); assert.equal(l, 5); n.thu = thu;
 });
+
+const THE = (uid, ten, d = {}) => ({ title: ten, description: JSON.stringify({ qrCodeUrl: 'https://qr-talk.zdn.vn/1/a.jpg', gUid: 'M7ABCDEFGH', ...d }), href: 'chat.zalo.me', thumb: `https://s120.avatar.talk.zdn.vn/1/2/${uid || 'x'}.jpg`, childnumber: 1, action: 'recommened.user', params: uid, type: '' }), tinThe = async (r, c = AN) => (await goi(`conv?id=${c}`)).j.tin.find(m => m.r === r);
+test('danh thiếp: có mã người, ảnh, biết đã là bạn hay chưa; nhắn tin mở đúng cuộc trò chuyện', async () => {
+  const la = await tin('40001', THE('6843210987654321987', 'Hùng Cơ Điện'), { k: 'chat.recommended' }), quen = await tin('40001', THE('40001', 'An Vật Tư', { phone: '84903456789' }), { k: 'chat.recommended' }), toi = await tin('40001', THE('70000', 'Tôi'), { k: 'chat.recommended' });
+  let m = await tinThe(la); assert.equal(m.kind, 'card'); assert.equal(m.text, 'Hùng Cơ Điện'); assert.equal(m.x.uid, '6843210987654321987', 'mã dài phải đủ từng chữ số'); assert.equal(m.x.phone, undefined); assert.match(m.dth.anh, /^z2:u:6843210987654321987\?v=/); assert.ok(!m.dth.ban && !m.dth.me); assert.ok(m.g, 'thả cảm xúc và trả lời được');
+  m = await tinThe(quen); assert.equal(m.x.phone, '84903456789'); assert.equal(m.dth.ban, true); assert.equal((await tinThe(toi)).dth.me, true);
+  const d = lan(TIM), o = (await goi('ban/the', { r: la, mo: true })).j; assert.equal(o.uid, '6843210987654321987'); assert.equal(o.conv, 'z2:0:6843210987654321987'); assert.equal(A.kho.conv(o.conv).name, 'Hùng Cơ Điện'); assert.equal(lan(TIM), d, 'có mã rồi thì không hỏi Zalo');
+  assert.equal((await goi('ban/the', { r: await tin('40001', 'chữ thường') })).st, 404);
+});
+test('danh thiếp cũ chỉ có số điện thoại: hỏi Zalo một lần rồi nhớ; không có gì thì nói rõ', async () => {
+  const them = (id, text, x) => A.kho.add({ id: `z2:${id}`, conv: AN, ts: Date.now() - 9e6, uid: '40001', who: 'An Vật Tư', kind: 'card', text, x }), so = them(990001, 'Mới', { phone: '84911222333' }), trong = them(990002, 'Không rõ', {}), ho = them(990003, 'Ẩn số', { phone: '84988777555' });
+  A.nick.z2.nhoSdt?.clear(); const d = lan(TIM), o = (await goi('ban/the', { r: so })).j; assert.equal(o.uid, '40077'); assert.equal(o.ban, false); assert.equal(lan(TIM), d + 1); assert.equal((await tinThe(so)).x.uid, '40077'); assert.equal((await goi('ban/the', { r: so, mo: true })).j.conv, 'z2:0:40077'); assert.equal(lan(TIM), d + 1);
+  assert.match((await goi('ban/the', { r: trong })).j.loi, /chỉ còn lại cái tên/); assert.match((await goi('ban/the', { r: ho })).j.loi, /^Không có ai dùng Zalo với số này/);
+});

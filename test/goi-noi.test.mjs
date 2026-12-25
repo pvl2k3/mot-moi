@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { DuongRieng, DuongTieng, GhiHai, HZ, KHUNG, mayTieng } from '../lib/goi-noi.mjs';
 import { mayGia, not, song } from './goi/gia-may.mjs';
@@ -45,8 +46,15 @@ test('bản ghi hai kênh: hai bên đứng đúng giờ, lúc im là khoảng t
   assert.ok(not(a, 500, 800, 15000) > 0.38); assert.ok(not(b, 900, 2 * HZ + 800, 3 * HZ - 800) > 0.38); assert.ok(b.subarray(0, 2 * HZ - 320).every(x => !x)); assert.ok(a.subarray(HZ + 320, 15 * HZ - 320).every(x => !x)); assert.ok(not(a, 700, 15 * HZ + 800, 15.5 * HZ) > 0.35 && not(b, 700, 15 * HZ + 800, 15.5 * HZ) > 0.35);
 });
 
+test('câu báo ghi âm nhỏ hơn giọng nói, không vào đột ngột, tự ghi thì đợi rồi mới đọc', async () => {
+  const { PhongTieng } = await import('../lib/goi-noi.mjs'), W = fileURLToPath(new URL('../public/tieng/ghi-am.wav', import.meta.url)), b = fs.readFileSync(W), c = new Int16Array(b.readUInt32LE(40) >> 1); for (let i = 0; i < c.length; i++) c[i] = b.readInt16LE(44 + i * 2); assert.equal(b.toString('latin1', 36, 40), 'data'); assert.equal(b.readUInt32LE(24), HZ);
+  const cao = p => p.reduce((a, v) => Math.max(a, Math.abs(v)), 0); assert.ok(cao(c) < 32768 * 0.17, 'đỉnh dưới -15 dB'); assert.ok(cao(c) > 32768 * 0.1, 'vẫn nghe được'); assert.ok(cao(c.subarray(0, 1600)) < 300);
+  const W2 = path.join(D, 'co-duoi.wav'); fs.writeFileSync(W2, Buffer.concat([b.subarray(0, 44 + c.length * 2), Buffer.alloc(6000, 0x7f)])); const t = new PhongTieng({ loi: W2 }), gui = [], chu = [], chay = n => { for (let i = 0; i < n; i++) { t.nhip -= 20; t.tich(); } }; t.d = { noi: p => gui.push(p), dong: () => ({}) }; t.ws = { readyState: 1, send: x => chu.push(x), close() {} }; t.nhip = performance.now(); t.dem = 0;
+  const ghi = [0, 0], G = () => t.g.ghi = (c, p) => { ghi[c] = Math.max(ghi[c], cao(p)); }; t.ghi(path.join(D, 'bao2.wav'), 2000); G(); for (let i = 0; i < 99; i++) { t.kia(song(440, i)); chay(1); } assert.ok(gui.every(p => cao(p) === 0), 'hai giây đầu không có gì'); assert.deepEqual(chu, []); assert.deepEqual(ghi, [0, 0], 'chưa báo thì chưa ghi tiếng của ai'); chay(90); t.kia(song(440, 0)); assert.ok(ghi[0] > 3000 && ghi[1] > 3000, 'báo rồi mới ghi'); assert.deepEqual(chu, ['{"t":"bao"}']); assert.ok(Math.max(...gui.slice(100).map(cao)) > 3000); assert.ok(Math.max(...gui.map(cao)) < 32768 * 0.17, 'phần gắn thêm ở cuối tệp không thành tiếng'); assert.equal(t.bao, null);
+  t.ngung(true); t.ngung(false); chay(2); assert.equal(chu.length, 2, 'ghi tiếp thì đọc lại ngay'); chay(90); t.phatBao(2000); t.ngung(true); assert.equal(t.bao, null, 'thôi ghi trước khi kịp đọc thì khỏi đọc'); t.dong();
+});
 test('tiến trình tiếng riêng: trình duyệt nói và nghe, câu báo ghi âm tới hai bên, ghi đúng hai kênh, trình duyệt rớt rồi nối lại', async () => {
-  const bao = path.join(D, 'bao.wav'), wav = path.join(D, 'cuoc.wav'), g = new GhiHai(path.join(D, 'x.wav')); g.dong(); { const n = 50 * KHUNG, b = Buffer.alloc(44 + n * 2); for (let i = 0; i < 50; i++) Buffer.from(song(1500, i, 0.3).buffer).copy(b, 44 + i * KHUNG * 2); fs.writeFileSync(bao, b); }
+  const bao = path.join(D, 'bao.wav'), wav = path.join(D, 'cuoc.wav'), g = new GhiHai(path.join(D, 'x.wav')); g.dong(); { const n = 50 * KHUNG, b = Buffer.alloc(44 + n * 2); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < 50; i++) Buffer.from(song(1500, i, 0.3).buffer).copy(b, 44 + i * KHUNG * 2); fs.writeFileSync(bao, b); }
   const a = await mayGia({ phien: PHIEN, uidKia: 4 }), d = new DuongRieng({ loi: bao }), sk = []; for (const e of ['co', 'roi', 'dau', 'ke', 'chet']) d.on(e, () => sk.push(e));
   const sv = http.createServer(); sv.on('upgrade', (q, s, h) => { d.noiWs(q, s, h).catch(() => s.destroy()); }); await new Promise(r => sv.listen(0, '127.0.0.1', r)); const noi = async () => { const w = new WebSocket(`ws://127.0.0.1:${sv.address().port}/`); w.nghe = []; w.chu = []; w.on('message', (b, nhi) => { if (nhi) for (let i = 0; i < b.length; i += 2) w.nghe.push(b.readInt16LE(i)); else w.chu.push(String(b)); }); await new Promise((ok, ko) => { w.on('open', ok); w.on('error', ko); }); return w; };
   let w = await noi(); assert.equal((await d.mo(o([a]))).may, a.dc); await d.chay(); await d.ghi(wav); a.noi(440); let i = 0; const mic = hz => { const t0 = performance.now(); let n = 0; return setInterval(() => { for (const c = Math.floor((performance.now() - t0) / 20); n < c; n++) if (w.readyState === 1) w.send(Buffer.from(song(hz, i++).buffer)); }, 5); }; let h = mic(700); await ngu(2500);

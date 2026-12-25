@@ -11,7 +11,7 @@ let R = 0; const m = (text, o = {}) => ({ r: ++R, ts: 1e12 + R * 1000, uid: '9',
 const xet = (L, T = [], o = {}) => xetLuat({ type: 0, L: L.map(x => (typeof x === 'string' ? m(x) : x)), T: T.map(x => (typeof x === 'string' ? toi(x) : x)), tenMinh: 'Nam', ...o });
 
 test('luật: câu hỏi và lời nhờ là cần trả lời', () => {
-  for (const t of ['tủ điện mình có bản vẽ không a, gửi giùm e luôn nha', 'em gửi anh bảng giá nháp anh xem giúp em ạ', 'e check hộ c', 'sao em', 'có ra không Nam', 'giá này được chưa anh', 'mai mấy giờ họp vậy anh', 'anh gửi em bản vẽ tầng 3 nhé, em xin số lượng', 'Anh ơi', 'Em chờ ạ', 'e đang đợi a duyệt', 'Anh ký chưa ạ', 'alo a', 'A xác nhận giúp em đơn này', 'chuyển khoản giúp chị nha', 'gọi lại cho em']) assert.equal(xet([t]).loai, CAN, t);
+  for (const t of ['tủ điện mình có bản vẽ không a, gửi giùm e luôn nha', 'em gửi anh bảng giá nháp anh xem giúp em ạ', 'e check hộ c', 'sao em', 'có ra không Nam', 'vậy được chưa anh Nam', 'giá này được chưa anh', 'mai mấy giờ họp vậy anh', 'anh gửi em bản vẽ tầng 3 nhé, em xin số lượng', 'Anh ơi', 'Em chờ ạ', 'e đang đợi a duyệt', 'Anh ký chưa ạ', 'alo a', 'A xác nhận giúp em đơn này', 'chuyển khoản giúp chị nha', 'gọi lại cho em']) assert.equal(xet([t]).loai, CAN, t);
 });
 test('luật: dạ, ok, cảm ơn, nhãn dán, tin tự động là khỏi trả lời và chắc luôn', () => {
   for (const t of ['dạ', 'Dạ vâng anh', 'ok', 'Ok em', 'oke nha', 'Dạ em cảm ơn anh nhiều ạ', 'vâng ạ 😀', '👍', 'ừ', 'dạ rồi anh', 'Được em', 'ok Nam']) { const k = xet([t]); assert.deepEqual([k.loai, k.chac], [THOI, true], t); }

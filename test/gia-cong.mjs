@@ -7,7 +7,7 @@ import { themRieng } from '../lib/rieng.mjs';
 
 const THAT = process.env.MM_CONGBOT || '';
 export const thuVienBot = THAT ? path.join(path.dirname(THAT), '..', '..', 'node_modules', 'zca-js', 'dist') : undefined;
-const BO = new Set(['constructor', 'custom', 'getCookie', 'getContext', 'getOwnId', 'getCloudMessage', 'listener', 'zpwServiceMap']);
+const BO = new Set(['constructor', 'custom', 'getCookie', 'getContext', 'getOwnId', 'getCloudMessage', 'listener', 'zpwServiceMap', 'sendVideo', 'sendLink', 'forwardMessage']);
 /** Mở cổng tại data/cong-app.sock của bot giả, nối vào z = zaloGia(...) */
 export async function moCong(dirBot, z) {
   const sock = path.join(dirBot, 'data', 'cong-app.sock');

@@ -2,7 +2,7 @@
    Mở bằng trình duyệt thì cả hai đều không có và tệp này không làm gì. Lời gọi đi: { v: việc, ... }. App trả lời bằng MotMoi.nhan({ t: loại, ... }). */
 (() => {
   const A = window.MotMoiMay, I = window.webkit?.messageHandlers?.motmoi; if (!A && !I) return;
-  const gui = o => { if (A) A.gui(JSON.stringify(o)); else I.postMessage(o); }, cho = new Map(); let n = 0, f = null, cuoi;
+  const gui = o => { if (A) A.gui(JSON.stringify(o)); else I.postMessage(o); }, cho = new Map(); let n = 0, f = null, cuoi, ngheTep = null, vao = null, ngheVao = null;
   /** Hỏi app rồi đợi trả lời */
   const hoi = o => new Promise((ok, ko) => { const i = ++n; cho.set(i, [ok, ko]); gui({ ...o, i }); });
   window.MotMoi = {
@@ -11,8 +11,17 @@
     cuoc: c => gui({ v: 'cuoc', c: c && { so: c.so, st: c.st, ten: c.ten, anh: typeof c.anh === 'string' ? c.anh : '', di: !!c.di, video: !!c.video, giay: c.giay || 0, cam: !!c.cam, ghi: c.ghi || '', ly: c.ly || '' } }),
     get nghe() { return f; }, set nghe(g) { f = g; if (cuoi !== undefined) g(cuoi); },
     nhan(d) {
-      if (d.t === 'tra') { const c = cho.get(d.i); cho.delete(d.i); if (d.loi) c?.[1](new Error(d.loi)); else c?.[0](); } else if (d.t === 'goi') { cuoi = d.goi || null; f?.(cuoi); } else if (d.t === 'mo') location.hash = d.u;
+      if (d.t === 'tra') { const c = cho.get(d.i); cho.delete(d.i); if (d.loi) c?.[1](new Error(d.loi)); else c?.[0](d.kq); } else if (d.t === 'goi') { cuoi = d.goi || null; f?.(cuoi); } else if (d.t === 'mo') location.hash = d.u; else if (d.t === 'tep') ngheTep?.(d.d); else if (d.t === 'vao') { vao = d.d; ngheVao?.(vao); }
     },
   };
+  /* Đồ chia sẻ từ app khác vào Một mối (app từ bản 1.0.2). App báo { ma, tep: [{ ten, size, kieu }], chu } mỗi lần trang mở, cho tới khi trang nói xong.
+     Trang chưa đăng nhập xong thì vao nằm đợi ở đây. doc trả { b: khúc base64 đọc từ chỗ tu, het: đã hết tệp chưa }. */
+  window.MotMoi.vao = { set nghe(g) { ngheVao = g; if (vao) g(vao); }, doc: (ma, n, tu) => hoi({ v: 'vaoDoc', ma, n, tu }), xong: ma => { if (vao?.ma === ma) vao = null; gui({ v: 'vaoXong', ma }); } };
+  /* App từ bản 1.0.1 nhớ tệp đã tải và mở được thư mục, nên dựng đúng ba hàm app PC có (xem public/taive.js). Bản cũ thì để trống, trang chỉ hiện mũi tên tải về. */
+  const b = /\bMotMoi\/(\d+)\.(\d+)\.(\d+)/.exec(navigator.userAgent), ban = b ? b[1] * 1e6 + b[2] * 1e3 + Number(b[3]) : 0; if (ban < 1_000_001) return void gui({ v: 'san' });
+  window.MotMoiPC = { tep: ds => hoi({ v: 'tepCo', ds }), moThuMuc: (k, ten = '') => hoi({ v: 'tepMo', k, ten }), nghe: g => { ngheTep = g; gui({ v: 'tepNghe', co: !!g }); } };
+  /* App từ bản 1.0.2 mở được tệp bằng app khác trên máy và đưa tệp sang app khác. Tải trên điện thoại thì không hỏi chỗ lưu, giống Zalo trên điện thoại. lam: việc phải làm ngay khi tải xong. */
+  const tai = (k, lam) => { gui({ v: 'tepLam', k, lam }); const a = document.createElement('a'); a.href = `/f/${k}?dl`; a.download = ''; (document.querySelector('dialog[open]') || document.body).append(a); a.click(); a.remove(); };
+  if (ban >= 1_000_002) Object.assign(window.MotMoiPC, { luuO: async () => true, mo: (k, ten = '') => hoi({ v: 'tepXem', k, ten }), taiMo: async k => tai(k, 'mo'), chia: (k, ten = '') => hoi({ v: 'tepChia', k, ten }), taiChia: async k => tai(k, 'chia') });
   gui({ v: 'san' });
 })();

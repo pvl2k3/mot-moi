@@ -1,0 +1,7 @@
+// Dò kẹt và mất tin: hai tài khoản, 40 cuộc mới tới cùng lúc, xen gửi đi và đổi tên. Kẹt thì bắt Go in mọi dòng đang chạy. Chạy nhiều bản một lúc để máy nghẽn.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { Noi } from './noi.mjs';
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ket-')), n = new Noi(process.env.CAU || './cau-gia', { GOTRACEBACK: 'all' }); await n.goi('mo', { dir: d, khoa: 'ab'.repeat(32) }); for (const [acc, u] of [['f1', '900'], ['f2', '903']]) await n.goi('vao', { acc, cookies: { c_user: u, xs: 'ok', datr: 'd', sb: 's' } });
+const P = []; for (const acc of ['f1', 'f2']) { P.push(n.gia(acc, { viec: 'cuoc', cuoc: '555', so: 30 })); for (let i = 0; i < 20; i++) { const c = i % 4 ? `60${i}` : ['901', '902'][i / 4 % 2]; P.push(n.gia(acc, { viec: 'tin', cuoc: c, uid: i % 2 ? '901' : '902', mid: `fb:${acc}-${i}`, chu: `tin ${acc}-${i}` })); if (i % 5 === 0) P.push(n.gia(acc, { viec: 'tenphong', cuoc: '555', chu: `Tên ${i}` })); } }
+await Promise.all(P); let xong = false; const het = Date.now() + 15000; while (!xong && Date.now() < het) { xong = ['f1', 'f2'].every(a => Array.from({ length: 20 }, (_, i) => `tin ${a}-${i}`).every(t => n.su.some(x => x.chu === t)) && n.su.filter(x => x.viec === 'tin' && x.acc === a && x.conv === '555').length >= 20); await n.yen(20); }
+if (xong) { console.log('ĐƯỢC'); await n.dung(); } else { console.log('HỎNG', n.su.filter(x => x.viec === 'tin').length); n.p.kill('SIGQUIT'); await n.thoat; }
+fs.rmSync(d, { recursive: true, force: true }); process.exit(0);

@@ -1,6 +1,6 @@
 # Một mối
 
-App tự cài trên máy chủ của bạn, gom Zalo, mail và Telegram về một chỗ: đọc, trả lời, tìm lại tin và tệp cũ, nhắc việc, hỏi trợ lý AI trên chính tin nhắn của mình. Mở bằng trình duyệt trên máy tính và điện thoại.
+App tự cài trên máy chủ của bạn, gom Zalo, mail, Telegram, Messenger và WeChat về một chỗ: đọc, trả lời, tìm lại tin và tệp cũ, nhắc việc, hỏi trợ lý AI trên chính tin nhắn của mình. Mở bằng trình duyệt trên máy tính và điện thoại.
 
 ![Trang Hôm nay](docs/hinh/hom-nay.png)
 
@@ -13,23 +13,32 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 ## Đọc trước khi cài
 
 1. **Zalo cấm phần mềm như thế này.** [Điều khoản Zalo](https://zalo.vn/dieukhoan/) mục 4.7 không cho đăng nhập bằng phần mềm của bên thứ ba mà họ không cấp quyền, và Zalo có quyền khoá tài khoản vi phạm. App nối Zalo bằng thư viện không chính thức. **Nick có thể bị khoá.** Thử bằng nick phụ trước, đừng dùng nick bạn không thể mất. Không gửi tin hàng loạt, không quảng cáo.
-2. **Bạn tự giữ dữ liệu.** App chạy trên máy chủ của bạn, bằng tài khoản của bạn. Dự án này không có máy chủ chung, không nhận tin nhắn hay mật khẩu nào của bạn. Đổi lại, máy chủ bị lộ là tin nhắn bị lộ: đặt mật khẩu mạnh, cập nhật máy đều.
-3. **Ghi âm cuộc gọi phải báo cho người bên kia.** App luôn đọc câu "cuộc gọi này được ghi âm" khi ghi cuộc gọi trong app, xin đừng gỡ câu đó. Ghi âm bằng chương trình trên Windows thì không có câu báo, bạn phải tự nói.
-4. **Tin nhắn có của người khác.** Chỉ cài cho tài khoản của chính bạn. Đừng dùng để theo dõi người khác.
-5. **Cài trợ lý AI là tin nhắn có đi tới Anthropic (Claude), kể cả lúc bạn không hỏi gì.** Khi bạn hỏi, app gửi các tin liên quan. Ngoài ra cứ 10 tới 60 phút app tự gửi mấy tin cuối của các cuộc chưa trả lời để xếp mục "đang chờ", và gửi tin 24 giờ qua khi soạn bản nhắc hằng ngày. Tắt phần tự gửi hoặc tắt từng tài khoản, từng cuộc trò chuyện được, xem mục [Trợ lý AI](#trợ-lý-ai). Không cài Claude thì không có gì được gửi, các phần khác vẫn chạy.
-6. Phần mềm cho không, không bảo hành. Bạn tự chịu rủi ro khi dùng.
+2. **Facebook cũng cấm.** [Điều khoản Facebook](https://www.facebook.com/legal/terms) không cho phần mềm tự động vào tài khoản khi Meta chưa cho phép. Nối Messenger thì Facebook có thể bắt xác minh, khoá tạm hoặc **khoá hẳn tài khoản**, và bạn tự chịu việc đó. Nên thử bằng tài khoản phụ. Không nối Messenger thì phần này nằm im, không chạy.
+3. **WeChat cũng cấm.** [Quy định sử dụng WeChat](https://www.wechat.com/en/acceptable_use_policy.html) mục 7.2 cấm phần mềm tự động và phần nối thêm mà họ chưa cho phép. Nick có thể bị đăng xuất, hạn chế hoặc **khoá**. Phần này mới thử với WeChat giả, chưa chạy lâu với WeChat thật, nên chỉ nối nick phụ. Không cài phần nối thì trong app không có WeChat.
+4. **Bạn tự giữ dữ liệu.** App chạy trên máy chủ của bạn, bằng tài khoản của bạn. Dự án này không có máy chủ chung, không nhận tin nhắn hay mật khẩu nào của bạn. Đổi lại, máy chủ bị lộ là tin nhắn bị lộ: đặt mật khẩu mạnh, cập nhật máy đều.
+5. **Kho dự phòng trên Telegram không mã hoá.** Tin nhắn và tệp nằm trong hai kênh riêng của bạn, mở Telegram là xem lại được. Nghĩa là **ai vào được Telegram đó thì đọc được hết** tin Zalo, mail của bạn. Hãy bật [xác minh hai bước](https://telegram.org/faq#q-how-does-2-step-verification-work) cho Telegram, hoặc tắt phần này ở bước 4. Mật khẩu, phiên đăng nhập và tin Messenger không đưa lên kho.
+6. **Ghi âm cuộc gọi phải báo cho người bên kia.** App luôn đọc câu "cuộc gọi này được ghi âm" khi ghi cuộc gọi trong app, xin đừng gỡ câu đó. Ghi âm bằng chương trình trên Windows thì không có câu báo, bạn phải tự nói.
+7. **Tin nhắn có của người khác.** Chỉ cài cho tài khoản của chính bạn. Đừng dùng để theo dõi người khác.
+8. **Cài trợ lý AI là tin nhắn có đi tới Anthropic (Claude), kể cả lúc bạn không hỏi gì.** Khi bạn hỏi, app gửi các tin liên quan. Ngoài ra cứ 10 tới 60 phút app tự gửi mấy tin cuối của các cuộc chưa trả lời để xếp mục "đang chờ", và gửi tin 24 giờ qua khi soạn bản nhắc hằng ngày. Tắt phần tự gửi hoặc tắt từng tài khoản, từng cuộc trò chuyện được, xem mục [Trợ lý AI](#trợ-lý-ai). Không cài Claude thì không có gì được gửi, các phần khác vẫn chạy.
+9. **Bản này cập nhật bằng tay.** Có bản mới thì bạn tự kéo mã về, xem [Cập nhật](#cập-nhật-sao-lưu-gỡ). Phần tự cập nhật sẽ có ở bản kế tiếp.
+10. Phần mềm cho không, không bảo hành. Bạn tự chịu rủi ro khi dùng.
 
 ## Làm được gì
 
-- **Zalo**: nhận và gửi chữ, ảnh, tệp, tin thoại, nhãn dán, trả lời, thả cảm xúc, thu hồi, nhóm, danh bạ, ghim, bình chọn. Tối đa 5 nick.
-- **Mail**: Google, Microsoft 365 và mail công ty qua IMAP. Tối đa 5 hộp thư.
-- **Telegram**: đọc và trả lời. Tối đa 5 tài khoản.
-- **Hôm nay**: ai đang chờ trả lời, việc quá hạn, lịch trong ngày.
+- **Zalo**: nhận và gửi chữ, ảnh, tệp, tin thoại, nhãn dán, danh thiếp, trả lời, nhắc tên, thả cảm xúc, thu hồi, nhóm, danh bạ, ghim, bình chọn, nhãn phân loại đi chung với điện thoại. Tối đa 5 nick.
+- **Mail**: Google, Microsoft 365 và mail công ty qua IMAP. Đọc thư đúng như bản gốc, soạn thư có định dạng, chữ ký, hẹn giờ gửi. Tối đa 5 hộp thư.
+- **Telegram**: đọc, trả lời, nhãn dán, chat với bot. Tối đa 5 tài khoản.
+- **Messenger**: tài khoản Facebook cá nhân, nhận và gửi chữ, ảnh, tệp, kể cả tin mã hoá đầu cuối. Tối đa 5 tài khoản. Phần thử nghiệm, đọc kỹ mục 2 ở trên trước khi nối.
+- **WeChat**: nick cá nhân, nhận và gửi chữ, ảnh, tệp, trả lời, nhắc tên. Cần thêm một máy tính Windows bật thường xuyên. Phần thử nghiệm, đọc kỹ mục 3 ở trên, cách cài ở [WeChat](#wechat).
+- **Hôm nay**: ai đang chờ trả lời, việc quá hạn, lịch trong ngày. Việc nào tin nhắn cho thấy đã xong thì tự bỏ, kèm tin làm căn cứ (cần Claude).
+- **Tìm kiếm**: một ô tìm ra người, tin nhắn, tệp, và chữ nằm trong tệp Word, Excel, PDF, ảnh.
+- **Chuyển tiếp** qua lại giữa Zalo, Telegram, Messenger, WeChat và mail.
 - **Kho**: mọi ảnh, video, tệp, link từ mọi nguồn, có tìm và lọc.
-- **Kho dự phòng trên Telegram**: tin và tệp được mã hoá trên máy chủ rồi cất vào một kênh riêng trong Telegram của bạn. Máy chủ hỏng thì cài máy mới và lấy lại.
-- **Trợ lý**: hỏi "tuần trước ai gửi báo giá cáp", tóm tắt nhóm, soạn bản nhắc buổi sáng (cần Claude).
+- **Kho dự phòng trên Telegram**: ảnh và tệp để nguyên tên, mở Telegram là xem được. Máy chủ hỏng thì cài máy mới và lấy lại.
+- **Trợ lý**: hỏi "tuần trước ai gửi báo giá cáp", gửi kèm ảnh hay tệp để hỏi, tóm tắt nhóm, soạn bản nhắc buổi sáng (cần Claude).
 - **Đọc chữ trong ảnh, chép tin thoại ra chữ**: chạy ngay trên máy chủ của bạn (cài thêm).
-- **Gọi Zalo trong app và ghi âm**: phần thử nghiệm, mới thử với cuộc gọi giả lập.
+- **Gọi Zalo trong app và ghi âm**: phần thử nghiệm. Ghi âm tắt sẵn, bật thì luôn đọc câu báo cho cả hai bên.
+- **Đặt tên gợi nhớ** cho từng người, hiện ở mọi nơi trong app, người kia không thấy.
 
 Không làm được: Nhật ký Zalo, ZaloPay, mini app, vị trí trực tiếp.
 
@@ -37,7 +46,7 @@ Không làm được: Nhật ký Zalo, ZaloPay, mini app, vị trí trực tiế
 
 | | |
 |---|---|
-| Máy chủ | Linux có systemd, thử trên Ubuntu. RAM 2 GB là chạy được, 4 GB nếu dùng đọc ảnh và chép tin thoại. Ổ đĩa còn trống ít nhất 20 GB |
+| Máy chủ | Linux có systemd, chip x64 hoặc Arm, thử trên Ubuntu. RAM 2 GB là chạy được, 4 GB nếu dùng đọc ảnh và chép tin thoại. Ổ đĩa còn trống ít nhất 20 GB |
 | Node.js | 22.16 trở lên (bản 23 thì từ 23.8). Bài thử đã chạy trên 22.24 và 24 |
 | Telegram | Một tài khoản để làm kho dự phòng (bỏ qua được, xem bước 4) |
 | Máy tính của bạn | Có lệnh `ssh`. Windows 10, 11, macOS và Linux đều có sẵn |
@@ -103,7 +112,7 @@ App chỉ nghe ở bên trong máy chủ, không ai ngoài internet vào đượ
 ssh -N -L 8787:127.0.0.1:8787 motmoi@DIA_CHI_MAY_CHU
 ```
 
-Giữ cửa sổ đó mở, vào http://localhost:8787. Đặt mật khẩu (ít nhất 8 ký tự) rồi đăng nhập Telegram để làm kho dự phòng. App hỏi `api_id` và `api_hash`: lấy ở https://my.telegram.org/apps, của ai người đó tạo. App đưa một **mã khôi phục**, chép ra giấy.
+Giữ cửa sổ đó mở, vào http://localhost:8787. Đặt mật khẩu (ít nhất 8 ký tự) rồi đăng nhập Telegram để làm kho dự phòng. App hỏi `api_id` và `api_hash`: lấy ở https://my.telegram.org/apps, của ai người đó tạo. App tạo hai kênh riêng trong Telegram đó, đừng xoá hai kênh này. Kho không mã hoá, xem mục 5 ở đầu trang.
 
 Không muốn dùng Telegram thì tắt bước này. Khi đó tin và tệp chỉ nằm trên máy chủ, hãy tự sao lưu `~/mot-moi-data`:
 
@@ -113,7 +122,7 @@ printf '[Service]\nEnvironment=MM_TELE=0\n' > ~/.config/systemd/user/mot-moi.ser
 systemctl --user daemon-reload && systemctl --user restart mot-moi
 ```
 
-### Bước 5. Nối Zalo và mail
+### Bước 5. Nối Zalo, mail và Messenger
 
 Vào **Cài đặt**, mục **Tài khoản**.
 
@@ -121,6 +130,7 @@ Vào **Cài đặt**, mục **Tài khoản**.
 - **Gmail**: tạo [mật khẩu ứng dụng](https://myaccount.google.com/apppasswords) (cần bật xác minh 2 bước), không dùng mật khẩu Google thường.
 - **Microsoft 365**: người quản trị mail của công ty phải tạo mã ứng dụng cho bạn.
 - **Mail khác**: nhập địa chỉ và mật khẩu, app tự dò máy chủ.
+- **Messenger**: làm trên máy tính, vì phải chép phiên đăng nhập từ trình duyệt sang. App chỉ từng bước ngay trong hộp thoại, không hỏi mật khẩu Facebook. Nối xong thì đừng bấm Đăng xuất ở trình duyệt đó.
 
 Gửi tin từ app tắt sẵn, bật trong **Cài đặt**, mục **Gửi tin từ app**.
 
@@ -169,8 +179,9 @@ systemctl --user restart mot-moi
 
 Chọn cho trợ lý đọc gì, tất cả nằm trong **Cài đặt**:
 
-- **Tự xếp cuộc đang chờ trả lời**: bật sẵn. Tắt thì app không tự gửi tin đi nữa, chỉ đoán bằng luật có sẵn trên máy chủ.
-- **Trợ lý được đọc**: tắt từng tài khoản. Zalo và mail bật sẵn, Telegram tắt sẵn. Muốn tắt riêng một cuộc trò chuyện thì mở cuộc đó, xem mục Tuỳ chọn.
+- **Tự xếp cuộc đang chờ trả lời**: bật sẵn. Tắt thì app chỉ đoán bằng luật có sẵn trên máy chủ.
+- **Tự bỏ việc đã xong**: bật sẵn. Trợ lý đọc tin mới để biết việc nào đã xong.
+- **Trợ lý được đọc**: tắt từng tài khoản. Zalo và mail bật sẵn, Telegram, Messenger và WeChat tắt sẵn. Muốn tắt riêng một cuộc trò chuyện thì mở cuộc đó, xem mục Tuỳ chọn.
 - **Tự soạn bản nhắc lúc**: để trống thì chỉ soạn khi bạn bấm nút.
 
 Mọi lần app hỏi Claude đều tính vào hạn mức của tài khoản Claude đó. Mỗi người cài dùng tài khoản của chính mình, đừng dùng chung.
@@ -202,6 +213,23 @@ printf '[Service]\nEnvironment=MM_WHISPER=%%h/whisper\n' > ~/.config/systemd/use
 systemctl --user daemon-reload && systemctl --user restart mot-moi
 ```
 
+### WeChat
+
+WeChat dễ khoá nick đăng nhập từ máy chủ thuê, nên phần nối chạy trên máy tính Windows ở nhà hoặc công ty của bạn, máy chủ hỏi nó qua đường hầm SSH. Máy tính đó tắt thì WeChat trong app tạm ngưng. Cần Windows 10 hoặc 11 bản 64 bit, và vào được máy chủ bằng khoá SSH không đặt mật khẩu.
+
+1. Tải mã nguồn về máy tính (**Code**, **Download ZIP**), giải nén, mở PowerShell trong thư mục đó, thay ba chỗ viết hoa rồi chạy:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File cai-dat\wechat-pc\cai.ps1 -May motmoi@DIA_CHI_MAY_CHU -Khoa C:\Users\TEN\.ssh\TEN_KHOA
+```
+
+Lệnh này tải [agent-wechat](https://github.com/thisnick/agent-wechat) bản 4.15.0 (giấy phép MIT), so mã băm, rồi đặt cho nó tự chạy khi mở máy.
+
+2. Mở thư mục `mot-moi-wechat` trong thư mục người dùng của Windows, bấm đúp `mo-cong-dang-nhap.bat` để điện thoại cùng Wi-Fi tìm thấy máy tính lúc đăng nhập.
+3. Trong app, vào **Cài đặt**, bấm **Nối thêm WeChat**, dùng điện thoại cùng Wi-Fi quét mã. WeChat đang mở trên máy tính khác sẽ bị thoát.
+
+Gỡ: chạy `go.ps1` trong thư mục đó.
+
 ### Bot zalo-tg
 
 [pvl2k3/zalo-tg](https://github.com/pvl2k3/zalo-tg) chuyển từng cuộc trò chuyện Zalo thành một chủ đề trong nhóm Telegram, và tự lọc việc cần làm. Cài bot ở `~/zalo-tg` **trước khi** chạy `cai.sh` thì app tự nhận: Zalo 1 là nick của bot, tin và việc bot đọc được sẽ hiện trong app. Không có bot thì app tự nối Zalo như bước 5.
@@ -212,11 +240,13 @@ Trong app, vào **Cài đặt**, mục **Gọi và ghi âm**, tải `GhiAmZalo.e
 
 ## Cập nhật, sao lưu, gỡ
 
-**Cập nhật.** Dữ liệu giữ nguyên, bản cũ nằm ở `~/mot-moi.cu`:
+**Cập nhật.** Sao lưu trước (mục Sao lưu ở dưới), rồi chạy lệnh dưới đây. Bản cài ngày 23/12/2026 cũng làm như vậy.
 
 ```bash
 cd ~/nguon-mot-moi && git pull && bash cai-dat/cai.sh
 ```
+
+Dữ liệu giữ nguyên, mã bản cũ nằm ở `~/mot-moi.cu`. Kho nhiều tin thì lần mở đầu app lập lại bảng tìm kiếm mất vài phút. Kho Telegram đang mã hoá sẽ được chuyển dần sang dạng đọc được: **nếu không muốn vậy thì đừng lên bản này**. Muốn quay về bản 23/12 thì phải dùng bản sao lưu vừa chép, vì dữ liệu đã lên bản mới không dùng ngược lại cho bản cũ được.
 
 **Xem app có chạy không, xem nhật ký:**
 
@@ -248,17 +278,17 @@ sudo bash ~/mot-moi/cai-dat/mo-cua.sh dong
 ```
 
 ```bash
-systemctl --user disable --now mot-moi
-rm -rf ~/mot-moi ~/mot-moi.cu ~/nguon-mot-moi ~/.config/systemd/user/mot-moi.service*
+systemctl --user disable --now mot-moi mot-moi-capnhat.timer mot-moi-capnhat.path
+rm -rf ~/mot-moi ~/mot-moi.cu ~/nguon-mot-moi ~/.config/systemd/user/mot-moi*
 ```
 
-Lệnh cuối xoá toàn bộ tin nhắn và tệp trên máy chủ, **không lấy lại được**:
+Lệnh dưới đây xoá toàn bộ tin nhắn và tệp trên máy chủ, **không lấy lại được**:
 
 ```bash
 rm -rf ~/mot-moi-data
 ```
 
-Chuyển sang máy chủ mới: cài lại từ bước 1, đăng nhập đúng tài khoản Telegram đang giữ kho, nhập mật khẩu cũ hoặc mã khôi phục. Zalo và mail phải nối lại.
+Chuyển sang máy chủ mới: cài lại từ bước 1, đăng nhập đúng tài khoản Telegram đang giữ kho rồi bấm **Dựng lại dữ liệu**. Kho tạo từ bản cũ mà chưa chuyển hết sang dạng đọc được thì app hỏi thêm mật khẩu cũ hoặc mã khôi phục. Zalo, mail, Messenger và WeChat phải nối lại.
 
 ## Hay gặp
 
@@ -269,6 +299,8 @@ Chuyển sang máy chủ mới: cài lại từ bước 1, đăng nhập đúng 
 | Zalo cứ bị thoát | Đang mở Zalo Web ở nơi khác bằng cùng nick, hoặc nick đó đang chạy bot |
 | Từ ngoài vào báo chưa bật mã 2 lớp | Mở app qua đường hầm SSH rồi bật trong Cài đặt |
 | Lấy chứng chỉ https không được | Cổng 80, 443 chưa mở ở trang quản lý của nhà cung cấp, hoặc tên miền chưa trỏ đúng IP |
+| Messenger báo phải xác minh | Mở Facebook bằng trình duyệt, làm xong bước xác minh rồi nối lại trong app |
+| WeChat báo máy tính đang tắt | Bật máy tính Windows đã cài phần nối, đăng nhập Windows, đợi vài phút |
 | Gọi trong app không nghe gì | Nhà cung cấp máy chủ chặn UDP đi ra |
 
 ## Xem thử, sửa mã
@@ -287,10 +319,10 @@ npm test
 
 Node thuần, không có bước build. Cách từng phần hoạt động: [docs/KY-THUAT.md](docs/KY-THUAT.md).
 
-Biến cấu hình: `MM_PORT` (8787), `MM_DATA` (thư mục dữ liệu), `MM_BOT` (thư mục bot, để trống là không dùng), `MM_TELE=0` (không bắt đăng nhập Telegram), `MM_MAU` (mô hình đọc ảnh), `MM_WHISPER` (thư mục Whisper), `CLAUDE_BIN` (chỗ để `claude`).
+Biến cấu hình: `MM_PORT` (8787), `MM_DATA` (thư mục dữ liệu), `MM_BOT` (thư mục bot, để trống là không dùng), `MM_TELE=0` (không bắt đăng nhập Telegram), `MM_MAU` (mô hình đọc ảnh), `MM_WHISPER` (thư mục Whisper), `MM_MESS` (chương trình nối Messenger), `CLAUDE_BIN` (chỗ để `claude`).
 
 Báo lỗi thì mở [Issues](https://github.com/pvl2k3/mot-moi/issues). **Đừng dán nhật ký còn tên người, số điện thoại, tin nhắn hay mã bí mật.**
 
 ## Giấy phép
 
-[MIT](LICENSE): dùng, sửa, chia sẻ thoải mái, giữ lại dòng bản quyền. Phần lấy từ dự án khác ghi ở [NOTICE.md](NOTICE.md). Dự án không liên quan tới Zalo, VNG, Telegram, Google, Microsoft hay Anthropic.
+[MIT](LICENSE): dùng, sửa, chia sẻ thoải mái, giữ lại dòng bản quyền. Riêng chương trình nối Messenger trong [`mess`](mess) là chương trình tách rời, theo giấy phép [AGPL-3.0](mess/nguon/LICENSE), mã nguồn đầy đủ ở [`mess/nguon`](mess/nguon). Phần lấy từ dự án khác ghi ở [NOTICE.md](NOTICE.md). Dự án không liên quan tới Zalo, VNG, Telegram, Meta, Google, Microsoft, Tencent hay Anthropic.

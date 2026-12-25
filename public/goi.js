@@ -1,11 +1,12 @@
 /* Gọi thoại Zalo ngay trong app: bảng cuộc gọi nổi, micro và loa. Tiếng đi: may-tieng.js (luồng âm thanh) ↔ goi-tho.js (đường nối) ↔ máy chủ ↔ Zalo.
    Trong app cài trên điện thoại (vo.js có VO) thì mã gốc của app giữ micro, loa và đường nối, vì khoá màn hình là trang bị ngưng. Trang chỉ hiện nút và làm theo trạng thái app báo. */
-import { $, D, S, acc, api, av, dlg, esc, hienTB, ic, nut, toast } from './chung.js';
+import { $, D, S, ST, acc, api, av, dlg, esc, hienTB, ic, nut, toast } from './chung.js';
+import { banKhi } from './banmoi.js';
 
 const VO = window.MotMoi;
 /** C: cuộc gọi máy chủ đang báo. T: micro và đường tiếng của riêng cửa sổ này. */
 let C = null, T = null, moc = 0, hen = 0, nho = false, xin = null, R = null, cuHtml = '';
-const ngu = ms => new Promise(r => setTimeout(r, ms)), cuaToi = () => !!(T && (!T.so || T.so === C?.so)), dangGoi = () => !!C && C.st !== 'het';
+const ngu = ms => new Promise(r => setTimeout(r, ms)), cuaToi = () => !!(T && (!T.so || T.so === C?.so)), dangGoi = () => !!C && C.st !== 'het'; banKhi(() => dangGoi() || !!xin || !!T);
 const dem = s => `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, giay = () => Math.max(0, Math.floor((performance.now() - moc) / 1000));
 
 /* ---------- bảng cuộc gọi: luôn nổi trên cùng, kể cả khi đang mở hộp thoại ---------- */
@@ -95,7 +96,7 @@ const goi = async (x, ten, anh) => {
 };
 const nghe = async () => { const so = C?.so; if (!so || T) return; try { const p = moMic(); reng(); const t = await p, r = await api('cuocgoi/vao', { so }); if (T === t) noi(t, r); } catch (e) { if (!e.message) return; dongTieng(); if (e.st === 410) nhanGoi(null); throw e; } finally { ve(); reng(); } };
 export const AGOI = {
-  goidien: (x, e) => { const ten = e?.dataset.n || S.c?.name || '', anh = e?.dataset.n ? e.dataset.anh || '' : S.c?.anh; if (localStorage['mm.goi']) return goi(x, ten, anh); dlg(`Gọi ${esc(ten)}?`, `<p>Gọi trong app đi bằng nick ${esc(acc(x.split(':')[0]).name)} mà app đang giữ. Đọc ba điều này trước lần đầu:</p><ul class="ddau"><li>Zalo không có đường chính thức cho việc này. Nick này có thể bị Zalo hạn chế hoặc khoá.</li><li>Nối máy là app đọc câu “Cuộc gọi này được ghi âm” cho cả hai bên nghe, rồi ghi. Muốn không ghi thì tắt trong Cài đặt.</li><li>Tiếng đi qua máy chủ của app tới Zalo. Zalo mã hoá đường truyền, nhưng không phải kiểu chỉ hai bên giải được.</li></ul><div class="row"><button class="b p" data-a="goidien2" data-v="${esc(x)}">Tôi hiểu, gọi</button><button class="b" data-a="dong">Thôi</button></div>`); },
+  goidien: (x, e) => { const ten = e?.dataset.n || S.c?.name || '', anh = e?.dataset.n ? e.dataset.anh || '' : S.c?.anh; if (localStorage['mm.goi']) return goi(x, ten, anh); dlg(`Gọi ${esc(ten)}?`, `<p>Gọi trong app đi bằng nick ${esc(acc(x.split(':')[0]).name)} mà app đang giữ. Đọc ba điều này trước lần đầu:</p><ul class="ddau"><li>Zalo không có đường chính thức cho việc này. Nick này có thể bị Zalo hạn chế hoặc khoá.</li><li>${ST.ghi?.app ? 'Nối máy là app ghi âm và đọc nhỏ câu “Cuộc gọi này được ghi âm” cho cả hai bên nghe. Muốn không ghi thì tắt trong Cài đặt.' : 'Cuộc gọi không được ghi âm. Cần ghi thì bấm Ghi âm trong lúc gọi, app sẽ đọc nhỏ câu “Cuộc gọi này được ghi âm” cho cả hai bên nghe.'}</li><li>Tiếng đi qua máy chủ của app tới Zalo. Zalo mã hoá đường truyền, nhưng không phải kiểu chỉ hai bên giải được.</li></ul><div class="row"><button class="b p" data-a="goidien2" data-v="${esc(x)}">Tôi hiểu, gọi</button><button class="b" data-a="dong">Thôi</button></div>`); },
   goidien2: x => { localStorage['mm.goi'] = '1'; D.close(); return goi(x, S.c?.name, S.c?.anh); }, goinghe: nghe, goidong: an, goithoi: () => boGoi(), goinho: () => { nho = !nho; ve(); },
   goitat: async () => { const so = C?.so; if (!so) return; if (cuaToi()) T.may?.port.postMessage({ cam: true }); try { await api('cuocgoi/tat', { so }); } catch (e) { if (e.st === 410) nhanGoi(null); else throw e; } },
   goiloa: () => { if (!T?.vo) return; T.loa = !T.loa; VO.loa(T.loa); ve(); },

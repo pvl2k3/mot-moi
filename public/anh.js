@@ -1,32 +1,57 @@
 /* Xem ảnh: phóng to, xoay, chọn chữ ngay trên ảnh, dịch chữ trong ảnh và viết đè bản dịch lên. */
-import { $, D, S, api, bieu, chep, esc, ic, lam, nut, tmf, toast } from './chung.js';
+import { $, D, H, KHUNG, S, VELAI, api, bieu, chep, dmy, esc, flat, ic, lam, moBang, nut, tmf, toast } from './chung.js';
 import { dich, sangGi } from './dich.js';
-import { coGui } from './chat.js';
-import { layTep, taiTep } from './xem.js';
+import { hoiDuoc } from './chat.js';
+import { coChuyen } from './chuyen.js';
+import { docLai, laTin, layTep, taiTep } from './xem.js';
+import { nutTep } from './taive.js';
+import { vuaGiu } from './chuot.js';
 
 /** ds: các ảnh và video đang lật qua, i: tấm đang xem. z phóng, x y dời, q xoay (số lần 90 độ). K: chữ đọc được, che: 'chu' | 'dich' | '' */
 let X = null; const CHU = new Map(), khoa = m => `${m.r}/${m.i || 0}`;
 /** them: { trai, phai } lấy thêm ảnh ở hai đầu khi đang xem một danh sách đã lọc; không có thì lấy tiếp ảnh cũ hơn của cuộc trò chuyện */
-export const xemAnh = (r, ds, viec = '', them = null) => { X = { conv: S.conv, ds, them, het: !!them && !them.trai, hetP: !them?.phai, i: ds.findIndex(m => m.r === Number(r)) }; if (X.i < 0) return; ve(); if (viec) return lam(viec === 'dich' ? dichAnh : chonChu)(); };
-const m0 = () => X.ds[X.i], laAnh = () => m0().kind === 'photo';
-const thanh = () => { const m = m0(), a = laAnh(), K = X.K; return `<div class="xt">${a ? `<button class="b" data-a="anhchu" aria-pressed="${X.che === 'chu'}">${ic('chuanh')}<span>Chọn chữ</span></button>${K?.dong.length ? `<button class="b" data-a="anhchep">${ic('chep')}<span>Chép hết chữ</span></button>` : ''}<button class="b" data-a="anhdich" aria-pressed="${X.che === 'dich'}">${ic('dich')}<span>Dịch chữ</span></button><span class="vachd"></span>${nut('anhnho', 'tru', 'Thu nhỏ')}${nut('anhto', 'cong', 'Phóng to')}${nut('anhxoay', 'xoay', 'Xoay ảnh')}` : ''}${coGui() && !m.thu ? nut('chuyentiep', 'chuyen', 'Chuyển tiếp', m.r) : ''}${nut('anhtai', 'tai', 'Tải về', khoa(m))}</div>`; };
+export const xemAnh = (r, ds, viec = '', them = null) => { X = { conv: S.conv, tim: viec?.tim || '', ds, them, het: !!them && !them.trai, hetP: them ? !them.phai : !S.conMoi, i: ds.findIndex(m => String(m.r) === String(r)) }; if (X.i < 0) return; ve(); if (typeof viec === 'string' && viec) return lam(viec === 'dich' ? dichAnh : chonChu)(); };
+VELAI.pic = () => { const t = X; return t && { ten: m0().ten || '', ve: () => xemAnh(m0Cua(t).r, t.ds, t.tim ? { tim: t.tim } : '', t.them) }; };
+/** Tấm đang xem, cho menu chuột phải */
+export const dangXem = () => (X && D.open && D.className === 'pic' ? { m: m0(), k: khoa(m0()), anh: laAnh(), che: X.che, dong: !!X.K?.dong.length } : null);
+const m0Cua = t => t.ds[t.i], m0 = () => m0Cua(X), laAnh = () => m0().kind === 'photo';
+const thanh = () => { const m = m0(), a = laAnh(), K = X.K; return `<div class="xt">${a ? `<button class="b" data-a="anhchu" aria-pressed="${X.che === 'chu'}">${ic('chuanh')}<span>Chọn chữ</span></button>${K?.dong.length ? `<button class="b" data-a="anhchep">${ic('chep')}<span>Chép hết chữ</span></button>` : ''}<button class="b" data-a="anhdich" aria-pressed="${X.che === 'dich'}">${ic('dich')}<span>Dịch chữ</span></button><span class="vachd"></span>${nut('anhnho', 'tru', 'Thu nhỏ')}${nut('anhto', 'cong', 'Phóng to')}${nut('anhxoay', 'xoay', 'Xoay ảnh')}` : ''}${!X.them && X.conv === S.conv && S.c && hoiDuoc(m) ? nut('traloi', 'traloi', 'Trả lời', m.r) : ''}${coChuyen() ? nut('chuyentiep', 'chuyen', 'Chuyển tiếp', khoa(m)) : ''}${nut('anhtai', 'tai', 'Tải về', khoa(m))}${nutTep(khoa(m), m.ten, 'muc')}</div>`; };
 const ve = () => {
-  const m = m0(); Object.assign(X, { z: 1, x: 0, y: 0, q: 0, K: CHU.get(khoa(m)), che: CHU.has(khoa(m)) ? 'chu' : '', ban: false }); D.className = 'pic';
-  D.innerHTML = `<div><div class="row xd"><span class="grow"><b id="dlgh">${m.self ? 'Bạn' : esc(m.who || m.cn || S.c?.name || '')}</b><span class="sm dim">${tmf(m.ts)}${m.cn && m.cn !== m.who && !S.conv ? `, ${esc(m.cn)}` : ''}${m.ten || (m.text && m.kind === 'photo') ? `, ${esc(m.ten || bieu(m.text).slice(0, 120))}` : ''}</span></span><button class="b q" data-a="mo" data-v="${esc(m.conv || X.conv)}" data-r="${m.r}">Xem trong cuộc trò chuyện</button>${nut('dong', 'x', 'Đóng')}</div>
-  <div class="xk">${laAnh() ? `<div class="xb"><img${m.i ? '' : ` src="/v/${m.r}" data-vua="1"`} alt="Ảnh gửi lúc ${tmf(m.ts)}" draggable="false"><div class="xc"></div></div>` : m.kind === 'video' && !m.i ? `<img class="xh" src="/t/${m.r}" alt="">` : ''}${nut('anhtruoc', 'lui', 'Ảnh trước')}${nut('anhsau', 'vao', 'Ảnh sau')}<p class="xl" role="status" hidden></p></div>${thanh()}</div>`; if (!D.open) D.showModal();
-  $('[data-a=anhsau]', D).disabled = X.hetP && X.i >= X.ds.length - 1; $('[data-a=anhtruoc]', D).disabled = !!X.het && X.i === 0; for (const k of [X.i - 1, X.i + 1]) if (X.ds[k]?.kind === 'photo' && !X.ds[k].i) new Image().src = `/v/${X.ds[k].r}`;
-  const g = $('.xb img', D), t = X, con = () => X === t && m0() === m && D.open && D.className === 'pic' && (!g || g.isConnected); if (g) g.addEventListener('load', () => { if (con()) dat(); }); hienGoc(m, g, con);
+  const m = m0(); Object.assign(X, { z: 1, x: 0, y: 0, q: 0, K: CHU.get(khoa(m)), che: CHU.has(khoa(m)) ? 'chu' : '', ban: false });
+  moBang('pic', `<div><div class="row xd"><span class="grow"><b id="dlgh">${m.self ? 'Bạn' : esc(m.who || m.cn || S.c?.name || '')}</b><span class="sm dim">${tmf(m.ts)}${m.cn && m.cn !== m.who && !S.conv ? `, ${esc(m.cn)}` : ''}${m.ten || (m.text && m.kind === 'photo') ? `, ${esc(m.ten || bieu(m.text).slice(0, 120))}` : ''}</span></span>${laTin(m.r) ? `<button class="b q" data-a="mo" data-v="${esc(m.conv || X.conv)}" data-r="${m.r}">Xem trong cuộc trò chuyện</button>` : ''}${nut('dong', 'x', 'Đóng')}</div>
+  <div class="xw"><div class="xk">${laAnh() ? `<div class="xb"><img${m.i ? '' : ` src="/v/${m.r}" data-vua="1"`} alt="Ảnh gửi lúc ${tmf(m.ts)}" draggable="false"><div class="xc"></div></div>` : m.kind === 'video' && !m.i ? `<img class="xh" src="/t/${m.r}" alt="">` : ''}${nut('anhtruoc', 'lui', 'Ảnh trước')}${nut('anhsau', 'vao', 'Ảnh sau')}<p class="xl" role="status" hidden></p></div></div>${thanh()}</div>`); veDai();
+  nutLat(); for (const k of [X.i - 1, X.i + 1]) if (X.ds[k]?.kind === 'photo' && !X.ds[k].i) new Image().src = `/v/${X.ds[k].r}`;
+  const g = $('.xb img', D), t = X, con = () => X === t && m0() === m && D.open && D.className === 'pic' && (!g || g.isConnected); if (g) g.addEventListener('load', () => { if (con()) dat(); }); hienGoc(m, g, con); if (X.tim && g) lam(toTim)();
 };
 /** Ảnh vừa hiện ngay cho nhanh, bản gốc lấy về sau rồi thế vào. Phim và âm thanh thì đợi lấy đủ mới phát. */
 const hienGoc = async (m, g, con) => {
   const u = `/f/${m.r}${m.i ? `/${m.i}` : ''}`, hong = t => { if (!con()) return; $('.xk .xh', D)?.remove(); if (!g?.naturalWidth) $('.xb', D)?.classList.add('trong'); bao(t); };
   if (!g) bao('Đang mở'); else setTimeout(() => { if (con() && !g.naturalWidth && $('.xl', D)?.hidden) bao('Đang mở'); }, 400);
   try { const j = await layTep(khoa(m), { bao: t => { if (con()) bao(t); }, con }); if (!j || !con()) return; } catch (e) { return hong(g?.naturalWidth ? `Đang xem bản nhỏ. ${e.message}` : e.message); }
-  if (g) { const n = new Image(); n.src = u; try { await n.decode(); } catch { return hong('Trình duyệt không hiện được dạng ảnh này. Tải về để mở bằng phần mềm trên máy.'); } if (!con()) return; bao(''); g.removeAttribute('data-vua'); g.src = u; return; }
+  if (g) { const n = new Image(); n.src = u; try { await n.decode(); } catch { if (!await docLai(u)) return hong('Trình duyệt không hiện được dạng ảnh này. Tải về để mở bằng phần mềm trên máy.'); } if (!con()) return; bao(''); g.removeAttribute('data-vua'); g.src = u; return; }
   const v = document.createElement(m.kind === 'video' ? 'video' : 'audio'); v.controls = v.autoplay = true; v.addEventListener('error', () => { v.remove(); hong(m.kind === 'video' ? 'Trình duyệt không phát được dạng video này. Tải về để mở bằng phần mềm trên máy.' : 'Trình duyệt không phát được tệp này. Tải về để nghe trên máy.'); }); v.src = u; $('.xk .xh', D)?.remove(); bao(''); $('.xk', D).prepend(v);
 };
 const veThanh = () => { const e = $('.xt', D); if (e) e.outerHTML = thanh(); }, bao = t => { const e = $('.xl', D); if (e) { e.hidden = !t; e.textContent = t || ''; } };
-export const buocAnh = async d => { if (!X || X.dangLay) return; if (X.i + d < 0) { if (X.het) return; X.dangLay = true; try { const l = X.them ? await X.them.trai() : (await api(`suu?id=${encodeURIComponent(X.conv)}&loai=anh&truoc=${X.ds[0].r}`)).ds.reverse(); if (!l.length) X.het = true; X.ds = [...l, ...X.ds]; X.i += l.length; } finally { X.dangLay = false; } if (!D.open) return; } if (X.i + d >= X.ds.length && !X.hetP) { X.dangLay = true; try { const l = await X.them.phai(); if (!l.length) X.hetP = true; X.ds.push(...l); } finally { X.dangLay = false; } if (!D.open) return; } if (X.i + d < 0 || X.i + d >= X.ds.length) return ve(); X.i += d; ve(); };
+/** Lấy thêm ảnh ở một đầu danh sách */
+const layDau = async t => { if (t.het || t.dangLay) return; t.dangLay = true; try { const l = t.them ? await t.them.trai() : (await api(`suu?id=${encodeURIComponent(t.conv)}&loai=anh&truoc=${t.ds[0].r}`)).ds.reverse(); if (!l.length) t.het = true; t.ds = [...l, ...t.ds]; t.i += l.length; } finally { t.dangLay = false; } };
+const layCuoi = async t => { if (t.hetP || t.dangLay) return; t.dangLay = true; try { const l = t.them ? await t.them.phai() : (await api(`suu?id=${encodeURIComponent(t.conv)}&loai=anh&sap=cu&sau=${t.ds.at(-1).r}`)).ds; if (!l.length) t.hetP = true; t.ds.push(...l); } finally { t.dangLay = false; } };
+/* Dải ảnh nhỏ bên phải khung xem trên máy tính, như Zalo PC: bấm tấm nào nhảy tới tấm đó, cuộn tới đầu dải thì lấy thêm ảnh cũ. Dải được giữ lại khi lật ảnh nên không bị nhảy chỗ. */
+const rongMan = matchMedia('(min-width:900px)');
+const veDai = () => {
+  const k = $('.xw', D), t = X; if (!k || !rongMan.matches || (t.ds.length < 2 && t.het && t.hetP)) return; k.classList.add('co');
+  if (!t.dai) { const e = t.dai = document.createElement('div'); e.className = 'xs'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Các ảnh khác'); e.addEventListener('scroll', () => { if (X !== t || !e.isConnected) return; t.daiY = e.scrollTop; if (e.scrollTop < 300) lam(themDai)(t, true); else if (e.scrollTop + e.clientHeight > e.scrollHeight - 300) lam(themDai)(t, false); }, { passive: true }); }
+  k.append(t.dai); if (t.daiY) t.dai.scrollTop = t.daiY; veO(t); thayO(t); if (t.ds.length < 14 && !t.het) lam(themDai)(t, true, true);
+};
+/** Vẽ lại các ô khi danh sách đổi, rồi viền tấm đang xem */
+const veO = t => {
+  const e = t.dai, k = t.ds.map(khoa).join(); if (e.dataset.k !== k) { e.dataset.k = k; let ng = ''; e.innerHTML = t.ds.map((m, i) => { const d = dmy(m.ts).slice(0, 5), h = d === ng ? '' : `<span class="xsn">${d}</span>`; ng = d; return `${h}<button data-a="anhtoi" data-v="${i}" aria-label="${m.kind === 'video' ? 'Video' : 'Ảnh'} gửi lúc ${tmf(m.ts)}">${m.i ? ic('anh') : `<img src="/t/${m.r}" data-kind="${m.kind}" loading="lazy" decoding="async" alt="">`}${m.kind === 'video' ? `<i>${ic('phat')}</i>` : ''}</button>`; }).join(''); }
+  e.querySelector('[aria-current]')?.removeAttribute('aria-current'); e.querySelectorAll('button')[t.i]?.setAttribute('aria-current', 'true');
+};
+/** Đưa tấm đang xem vào giữa dải nếu nó nằm sát mép hoặc ngoài khung */
+const thayO = t => { const e = t.dai, b = e.querySelector('[aria-current]'); if (!b) return; const a = b.offsetTop, h = b.offsetHeight; if (a < e.scrollTop + 40 || a + h > e.scrollTop + e.clientHeight - 40) e.scrollTop = a - e.clientHeight / 2 + h / 2; };
+const themDai = async (t, dau, moDau) => { const n = t.ds.length; await (dau ? layDau : layCuoi)(t); if (X !== t || !t.dai.isConnected) return; nutLat(); if (t.ds.length === n) return; const e = t.dai, c = e.scrollHeight - e.scrollTop, y = e.scrollTop; veO(t); e.scrollTop = dau ? e.scrollHeight - c : y; if (moDau) thayO(t); };
+const nutLat = () => { $('[data-a=anhsau]', D).disabled = X.hetP && X.i >= X.ds.length - 1; $('[data-a=anhtruoc]', D).disabled = !!X.het && X.i === 0; };
+export const buocAnh = async d => { if (!X || X.dangLay) return; if (X.i + d < 0) { if (X.het) return; await layDau(X); if (!D.open) return; } if (X.i + d >= X.ds.length && !X.hetP) { await layCuoi(X); if (!D.open) return; } if (X.i + d < 0 || X.i + d >= X.ds.length) return ve(); X.i += d; ve(); };
 
 /* ---------- phóng, dời, xoay ---------- */
 /** Cỡ vừa khung, tính cả khi ảnh đang nằm ngang */
@@ -35,12 +60,14 @@ const doi = () => { const b = $('.xb', D), k = $('.xk', D); if (!b) return; cons
 /** Phóng quanh một điểm để chỗ đang nhìn không chạy đi */
 const phong = (z, cx, cy) => { const r = $('.xk', D).getBoundingClientRect(), a = (cx ?? r.left + r.width / 2) - r.left - r.width / 2, b = (cy ?? r.top + r.height / 2) - r.top - r.height / 2; z = Math.max(1, Math.min(X.max || 6, z)); X.x = a - (a - X.x) * z / X.z; X.y = b - (b - X.y) * z / X.z; X.z = z; doi(); };
 const mo = () => D.open && D.className === 'pic' && X && $('.xb', D);
+/** Chỗ có nội dung: tấm ảnh theo cỡ đang hiện, và chỗ của hai nút lật ảnh kể cả lúc nút đã ẩn, vì đang bấm lật liên tục tới tấm cuối thì nút biến mất dưới con trỏ */
+KHUNG.pic = e => { if (e.target.closest('.xb,.xh,.xs')) return true; const r = $('.xk', D)?.getBoundingClientRect(); return !!r && innerWidth >= 900 && X && !(X.ds.length === 1 && X.het && X.hetP) && Math.abs(e.clientY - r.top - r.height / 2) < 40 && Math.min(e.clientX - r.left, r.right - e.clientX) < 72; };
 D.addEventListener('wheel', e => { if (!mo() || !e.target.closest('.xk')) return; e.preventDefault(); phong(X.z * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), e.clientX, e.clientY); }, { passive: false });
 D.addEventListener('dblclick', e => { if (mo() && e.target.closest('.xk') && !e.target.closest('.xc span,button')) phong(X.z > 1 ? 1 : 2.5, e.clientX, e.clientY); });
 const P = new Map(); let keo = null;
-D.addEventListener('pointerdown', e => { if (!mo() || !e.target.closest('.xk') || e.target.closest('button') || (e.target.closest('.xc span') && e.pointerType === 'mouse')) return; P.set(e.pointerId, e); if (P.size === 1) keo = { x: e.clientX - X.x, y: e.clientY - X.y, x0: e.clientX, y0: e.clientY, chu: !!e.target.closest('.xc span') }; if (P.size === 2) { const [a, b] = [...P.values()]; keo = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: X.z }; } });
-addEventListener('pointermove', e => { if (!P.has(e.pointerId) || !mo()) return; P.set(e.pointerId, e); if (P.size === 2 && keo.d) { const [a, b] = [...P.values()]; phong(keo.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / keo.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); } else if (P.size === 1 && !keo.d && X.z > 1 && !String(getSelection())) { X.x = e.clientX - keo.x; X.y = e.clientY - keo.y; doi(); } });
-for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (!P.delete(e.pointerId)) return; if (P.size) { const a = [...P.values()][0]; keo = { x: a.clientX - X.x, y: a.clientY - X.y, x0: 1e9 }; return; } const v = keo && !keo.d && k === 'pointerup' && e.pointerType === 'touch' && X?.z === 1 && !String(getSelection()) ? e.clientX - keo.x0 : 0; keo = null; if (Math.abs(v) > 60 && Math.abs(v) < 5e3) lam(buocAnh)(v > 0 ? -1 : 1); });
+D.addEventListener('pointerdown', e => { if (!mo() || e.button > 0 || !e.target.closest('.xk') || e.target.closest('button') || (e.target.closest('.xc span') && e.pointerType === 'mouse')) return; P.set(e.pointerId, e); if (P.size === 1) keo = { x: e.clientX - X.x, y: e.clientY - X.y, x0: e.clientX, y0: e.clientY, chu: !!e.target.closest('.xc span') }; if (P.size === 2) { const [a, b] = [...P.values()]; keo = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: X.z }; } });
+addEventListener('pointermove', e => { if (!P.has(e.pointerId) || !mo() || vuaGiu()) return; P.set(e.pointerId, e); if (P.size === 2 && keo.d) { const [a, b] = [...P.values()]; phong(keo.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / keo.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); } else if (P.size === 1 && !keo.d && X.z > 1 && !String(getSelection())) { X.x = e.clientX - keo.x; X.y = e.clientY - keo.y; doi(); } });
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (!P.delete(e.pointerId)) return; if (P.size) { const a = [...P.values()][0]; keo = { x: a.clientX - X.x, y: a.clientY - X.y, x0: 1e9 }; return; } const v = keo && !keo.d && k === 'pointerup' && !vuaGiu() && e.pointerType === 'touch' && X?.z === 1 && !String(getSelection()) ? e.clientX - keo.x0 : 0; keo = null; if (Math.abs(v) > 60 && Math.abs(v) < 5e3) lam(buocAnh)(v > 0 ? -1 : 1); });
 new ResizeObserver(() => { if (mo()) dat(); }).observe(D);
 
 /* ---------- chữ trên ảnh ---------- */
@@ -71,23 +98,26 @@ const mau = (g, K, L) => {
   });
 };
 const veChu = () => {
-  const e = $('.xc', D), K = X.K; if (!e) return; e.innerHTML = ''; e.className = `xc ${X.che}`; if (!K || !X.che) return; const f = X.w / K.w, L = X.che === 'dich' ? X.B : K.dong; if (!L) return; const M = X.che === 'dich' ? (X.mau ??= mau($('.xb img', D), K, L)) : null;
+  const e = $('.xc', D), K = X.K; if (!e) return; e.innerHTML = ''; e.className = `xc ${X.che}`; if (!K || !X.che) return; const f = X.w / K.w, L = X.che === 'dich' ? X.B : K.dong; if (!L) return; const M = X.che === 'dich' ? (X.mau ??= mau($('.xb img', D), K, L)) : null, T = !M && X.tim ? khopDong(K, X.tim) : null;
   L.forEach((d, i) => {
     const s = document.createElement('span'), w = d.w * f, h = d.h * f; s.style.left = `${d.x * f}px`; s.style.top = `${d.y * f}px`; const xoay = `translate(-50%,-50%) rotate(${d.g}rad)`;
-    if (!M) { const c = Math.max(4, h * .78); s.textContent = `${d.s}${L[i + 1]?.n === d.n ? ' ' : '\n'}`; s.style.fontSize = `${c}px`; s.style.lineHeight = `${h}px`; s.style.transform = `${xoay} scaleX(${w / Math.max(1, rong(d.s, c))})`; e.append(s); return; }
+    if (!M) { if (T?.[i]) s.className = 'kh3'; const c = Math.max(4, h * .78); s.textContent = `${d.s}${L[i + 1]?.n === d.n ? ' ' : '\n'}`; s.style.fontSize = `${c}px`; s.style.lineHeight = `${h}px`; s.style.transform = `${xoay} scaleX(${w / Math.max(1, rong(d.s, c))})`; e.append(s); return; }
     if (d.d === d.s) return; let c = Math.max(6, d.cao * f * .74); if (d.dong === 1) { const r = rong(d.d, c); if (r > w * 1.04) c = Math.max(c * .55, c * w * 1.04 / r); } else while (c > 5 && Math.ceil(rong(d.d, c) / (w * .96)) * c * 1.25 > h) c *= .94;
     s.textContent = d.d; s.title = d.s; Object.assign(s.style, { fontSize: `${c}px`, lineHeight: d.dong === 1 ? `${h}px` : '1.25', minWidth: `${w + 2}px`, height: `${h + 2}px`, background: M[i][0], color: M[i][1], transform: xoay }); if (d.dong > 1) { s.style.width = `${w + 2}px`; s.style.whiteSpace = 'normal'; } e.append(s);
   });
 };
 const docAnh = async () => { const t = X, m = m0(); if (t.K) return t.K; if (t.ban) return null; t.ban = true; bao('Đang đọc chữ trong ảnh'); try { const K = await api('docanh', { r: m.r, i: m.i || 0 }); CHU.set(khoa(m), K); if (X !== t || m0() !== m || !mo()) return null; t.K = K; return K; } finally { t.ban = false; if (X === t && m0() === m) bao(''); } };
+/** Mở từ ô tìm: tô vàng những dòng có chữ đang tìm. Có dòng chứa nguyên cụm thì chỉ tô dòng đó. */
+const khopDong = (K, q) => { const w = flat(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean), t = K.dong.map(d => ` ${flat(d.s).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')}`), c = t.map(s => s.includes(` ${w.join(' ')}`)); return c.includes(true) ? c : t.map(s => w.some(x => (x.length > 1 || w.length === 1) && s.includes(` ${x}`))); };
+const toTim = async () => { const t = X, K = await docAnh(); if (!K || X !== t || !K.dong.length) return; t.che = 'chu'; veChu(); veThanh(); };
 const chonChu = async () => { if (X.che === 'chu') { X.che = ''; veChu(); return veThanh(); } const K = await docAnh(); if (!K) return; if (!K.dong.length) return toast('Ảnh này không có chữ.'); X.che = 'chu'; veChu(); veThanh(); toast(matchMedia('(pointer:coarse)').matches ? 'Nhấn giữ vào chữ để chọn.' : 'Kéo chuột trên chữ để chọn rồi Ctrl+C.'); };
 const dichAnh = async () => {
   if (X.che === 'dich') { X.che = X.K ? 'chu' : ''; veChu(); return veThanh(); } const t = X, m = m0(), K = await docAnh(); if (!K) return; if (!K.dong.length) return toast('Ảnh này không có chữ.');
-  bao('Đang dịch'); try { const B = gopDoan(K), L = B.map(b => b.s), d = await dich(L, { sang: sangGi(L), conv: m.conv || X.conv }); if (X !== t || m0() !== m || !mo()) return; t.B = B.map((b, i) => ({ ...b, d: d[i] })); t.mau = null; if (t.B.every(b => b.d === b.s)) return toast('Chữ trong ảnh đã đúng tiếng cần dịch.'); t.che = 'dich'; veChu(); veThanh(); } finally { if (X === t) bao(''); }
+  bao('Đang dịch'); try { const B = gopDoan(K), L = B.map(b => b.s), d = await dich(L, { sang: sangGi(L), conv: laTin(m.r) ? m.conv || X.conv : undefined }); if (X !== t || m0() !== m || !mo()) return; t.B = B.map((b, i) => ({ ...b, d: d[i] })); t.mau = null; if (t.B.every(b => b.d === b.s)) return toast('Chữ trong ảnh đã đúng tiếng cần dịch.'); t.che = 'dich'; veChu(); veThanh(); } finally { if (X === t) bao(''); }
 };
 export const AX = {
   anhtai: x => { const [r, i] = x.split('/'); return taiTep(r, i); },
-  anhtruoc: () => buocAnh(-1), anhsau: () => buocAnh(1), anhto: () => phong(X.z * 1.5), anhnho: () => phong(X.z / 1.5), anhxoay: () => { X.q = (X.q + 1) % 4; X.x = X.y = 0; X.z = 1; dat(); }, anhchu: () => chonChu(), anhdich: () => dichAnh(),
+  anhtoi: x => { const i = Number(x); if (X && X.ds[i] && i !== X.i) { X.i = i; ve(); } }, anhtruoc: () => buocAnh(-1), anhsau: () => buocAnh(1), anhto: () => phong(X.z * 1.5), anhnho: () => phong(X.z / 1.5), anhxoay: () => { X.q = (X.q + 1) % 4; X.x = X.y = 0; X.z = 1; dat(); }, anhchu: () => chonChu(), anhdich: () => dichAnh(),
   anhchep: async () => { await chep(X.che === 'dich' ? X.B.map(b => b.d).join('\n') : ghepDong(X.K)); toast(X.che === 'dich' ? 'Đã chép bản dịch.' : 'Đã chép hết chữ trong ảnh.'); },
 };
-document.addEventListener('keydown', e => { if (!D.open || D.className !== 'pic' || e.target.matches('input,textarea')) return; if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); return lam(buocAnh)(e.key === 'ArrowLeft' ? -1 : 1); } if (mo() && ['+', '=', '-', '0'].includes(e.key) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); phong(e.key === '0' ? 1 : e.key === '-' ? X.z / 1.5 : X.z * 1.5); } });
+document.addEventListener('keydown', e => { if (!D.open || D.className !== 'pic' || e.target.matches('input,textarea')) return; if (e.ctrlKey || e.metaKey) { const p = e.key.toLowerCase(); if (p === 'c' && laAnh() && !String(getSelection()).trim()) { e.preventDefault(); H.lenh('chepanh', khoa(m0())); } else if (p === 's') { e.preventDefault(); H.lenh('tai1', khoa(m0())); } return; } if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && e.target.tagName !== 'VIDEO') { e.preventDefault(); return lam(buocAnh)(/Left|Up/.test(e.key) ? -1 : 1); } if (mo() && ['+', '=', '-', '0'].includes(e.key) && !e.ctrlKey && !e.metaKey) { e.preventDefault(); phong(e.key === '0' ? 1 : e.key === '-' ? X.z / 1.5 : X.z * 1.5); } });
