@@ -31,6 +31,10 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u)
 [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ] || loginctl enable-linger "$(id -un)" 2>/dev/null || echo "CHU Y: chua giu duoc app chay khi thoat may chu. Chay mot lan: sudo loginctl enable-linger $(id -un)"
 systemctl --user daemon-reload; systemctl --user enable mot-moi; systemctl --user restart mot-moi; sleep 3
 systemctl --user --no-pager status mot-moi | head -12 || true
+# Vua cai lui thi dung de dem nay may tu len lai dung ban vua bo. Co ban khac moi hon thi van len.
+if [ "${MM_LUI:-}" = 1 ] && [ -d "$TT" ] && [ "${A:-0}" -gt "${B:-0}" ]; then echo "$A" > "$TT/ban-hong"; echo "Da lui ve ban cu. Ban vua bo ($A) se khong tu cai lai."; fi
+# Lan truoc da bat tu cap nhat ma lan nay khong muon nua thi go han, khong thi ma ban tu sua se bi thay
+if [ "${MM_CAPNHAT:-1}" = 0 ] && [ -f "$TT/cap-nhat.conf" ]; then exec 9>&-; bash "$TT/cap-nhat.sh" go || echo "CHU Y: chua tat duoc tu cap nhat, chay lai sau: bash $TT/cap-nhat.sh go"; fi
 if [ -f "$D/ban.json.sig" ] && [ "${MM_CAPNHAT:-1}" != 0 ] && [ ! -e "$HOME/.config/mot-moi/khong-tu-cap-nhat" ]; then
   bien() { systemctl --user show -p Environment --value mot-moi | tr ' ' '\n' | sed -n "s/^$1=//p" | tail -1; }
   if KIEU=nguoi APP=$D DL=$(bien MM_DATA) NODE=$NODE DV=mot-moi CONG=$(bien MM_PORT) bash "$D/cai-dat/cap-nhat.sh" bat; then

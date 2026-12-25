@@ -20,7 +20,7 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 6. **Ghi âm cuộc gọi phải báo cho người bên kia.** App luôn đọc câu "cuộc gọi này được ghi âm" khi ghi cuộc gọi trong app, xin đừng gỡ câu đó. Ghi âm bằng chương trình trên Windows thì không có câu báo, bạn phải tự nói.
 7. **Tin nhắn có của người khác.** Chỉ cài cho tài khoản của chính bạn. Đừng dùng để theo dõi người khác.
 8. **Cài trợ lý AI là tin nhắn có đi tới Anthropic (Claude), kể cả lúc bạn không hỏi gì.** Khi bạn hỏi, app gửi các tin liên quan. Ngoài ra cứ 10 tới 60 phút app tự gửi mấy tin cuối của các cuộc chưa trả lời để xếp mục "đang chờ", và gửi tin 24 giờ qua khi soạn bản nhắc hằng ngày. Tắt phần tự gửi hoặc tắt từng tài khoản, từng cuộc trò chuyện được, xem mục [Trợ lý AI](#trợ-lý-ai). Không cài Claude thì không có gì được gửi, các phần khác vẫn chạy.
-9. **Bản này cập nhật bằng tay.** Có bản mới thì bạn tự kéo mã về, xem [Cập nhật](#cập-nhật-sao-lưu-gỡ). Phần tự cập nhật sẽ có ở bản kế tiếp.
+9. **App tự cập nhật từ kho này.** Bộ cài đặt sẵn một lịch hỏi kho mỗi giờ, có bản mới thì tự cài lúc 2 tới 5 giờ sáng. Bản nào không có đúng chữ ký của dự án thì không cài. Không muốn máy tự thay mã thì tắt trong Cài đặt, xem [Cập nhật](#cập-nhật-sao-lưu-gỡ).
 10. Phần mềm cho không, không bảo hành. Bạn tự chịu rủi ro khi dùng.
 
 ## Làm được gì
@@ -92,7 +92,7 @@ git clone --depth 1 https://github.com/pvl2k3/mot-moi.git ~/nguon-mot-moi
 bash ~/nguon-mot-moi/cai-dat/cai.sh
 ```
 
-Xong thì thấy dòng `active (running)`. Mã nằm ở `~/mot-moi`, dữ liệu ở `~/mot-moi-data`.
+Xong thì thấy dòng `active (running)`. Mã nằm ở `~/mot-moi`, dữ liệu ở `~/mot-moi-data`. Bộ cài cũng đặt lịch tự cập nhật, xem mục [Cập nhật](#cập-nhật-sao-lưu-gỡ).
 
 Nếu máy báo chưa giữ được app chạy khi thoát, chạy một lần:
 
@@ -149,6 +149,8 @@ sudo bash ~/mot-moi/cai-dat/mo-cua.sh ten-cua-ban
 ```
 
 Lệnh này chỉ dùng cho Ubuntu, Debian. Nó làm bốn việc với quyền quản trị: cài Caddy từ kho chính thức và cho máy tự cập nhật Caddy, mở cổng 80 và 443, xin chứng chỉ https, đặt một lệnh chỉnh đồng hồ mỗi giờ (đồng hồ lệch thì mã 2 lớp sai). Máy đang dùng Caddy cho trang khác thì lệnh dừng lại, không ghi đè. Máy chủ thuê ở AWS, Oracle, Google thì phải mở thêm hai cổng đó ở trang quản lý của họ. Máy Oracle thường còn chặn bằng `iptables` ở trong máy, phải tự mở thêm (chưa thử trên Oracle). Xong thì mở `https://ten-cua-ban.duckdns.org` trên điện thoại, chọn **Thêm vào màn hình chính**.
+
+**Điện thoại Android** có app riêng, mở tệp và chia sẻ tệp tiện hơn: [tải Mot-moi.apk](https://github.com/pvl2k3/mot-moi/raw/tai-app/Mot-moi.apk). Link này cố định, lúc nào cũng ra bản mới nhất. Cài xong thì gõ địa chỉ `ten-cua-ban.duckdns.org`. Cách cài: [tai-app](https://github.com/pvl2k3/mot-moi/tree/tai-app).
 
 Đóng cửa lại, bỏ luôn lệnh chỉnh đồng hồ: `sudo bash ~/mot-moi/cai-dat/mo-cua.sh dong`
 
@@ -240,7 +242,9 @@ Trong app, vào **Cài đặt**, mục **Gọi và ghi âm**, tải `GhiAmZalo.e
 
 ## Cập nhật, sao lưu, gỡ
 
-**Cập nhật.** Sao lưu trước (mục Sao lưu ở dưới), rồi chạy lệnh dưới đây. Bản cài ngày 23/12/2026 cũng làm như vậy.
+**Cập nhật.** Bình thường không phải làm gì: mỗi giờ máy chủ hỏi kho này một lần, có bản mới thì tự cài trong khoảng 2 tới 5 giờ sáng (giờ Việt Nam). Trước khi cài, máy kiểm chữ ký của dự án và từng tệp, chép lại cơ sở dữ liệu, bản mới không chạy được thì tự quay về bản cũ. Muốn lên ngay thì bấm **Có bản mới** trong app. Muốn tắt phần tự cài thì vào **Cài đặt**, mục **Phiên bản**. Bạn tự sửa mã thì cài bằng `MM_CAPNHAT=0 bash cai-dat/cai.sh`, không thì bản mới sẽ đè lên phần bạn sửa.
+
+**Trong Cài đặt chưa có mục Phiên bản** (bản cài trước tối 25/12/2026) thì phải tự cập nhật một lần này, từ lần sau máy tự làm. Sao lưu trước (mục Sao lưu ở dưới), rồi chạy:
 
 ```bash
 cd ~/nguon-mot-moi && git pull && bash cai-dat/cai.sh
@@ -278,8 +282,10 @@ sudo bash ~/mot-moi/cai-dat/mo-cua.sh dong
 ```
 
 ```bash
-systemctl --user disable --now mot-moi mot-moi-capnhat.timer mot-moi-capnhat.path
-rm -rf ~/mot-moi ~/mot-moi.cu ~/nguon-mot-moi ~/.config/systemd/user/mot-moi*
+bash ~/.config/mot-moi/cap-nhat.sh go
+systemctl --user disable --now mot-moi
+rm -rf ~/mot-moi ~/mot-moi.cu ~/nguon-mot-moi ~/.config/mot-moi ~/.config/systemd/user/mot-moi*
+systemctl --user daemon-reload
 ```
 
 Lệnh dưới đây xoá toàn bộ tin nhắn và tệp trên máy chủ, **không lấy lại được**:
@@ -301,6 +307,7 @@ Chuyển sang máy chủ mới: cài lại từ bước 1, đăng nhập đúng 
 | Lấy chứng chỉ https không được | Cổng 80, 443 chưa mở ở trang quản lý của nhà cung cấp, hoặc tên miền chưa trỏ đúng IP |
 | Messenger báo phải xác minh | Mở Facebook bằng trình duyệt, làm xong bước xác minh rồi nối lại trong app |
 | WeChat báo máy tính đang tắt | Bật máy tính Windows đã cài phần nối, đăng nhập Windows, đợi vài phút |
+| Có bản mới mà app không tự lên | Xem lý do ở **Cài đặt**, mục **Phiên bản**, hoặc `journalctl --user -u mot-moi-capnhat -n 30` |
 | Gọi trong app không nghe gì | Nhà cung cấp máy chủ chặn UDP đi ra |
 
 ## Xem thử, sửa mã
