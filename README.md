@@ -150,7 +150,11 @@ sudo bash ~/mot-moi/cai-dat/mo-cua.sh ten-cua-ban
 
 Lệnh này chỉ dùng cho Ubuntu, Debian. Nó làm bốn việc với quyền quản trị: cài Caddy từ kho chính thức và cho máy tự cập nhật Caddy, mở cổng 80 và 443, xin chứng chỉ https, đặt một lệnh chỉnh đồng hồ mỗi giờ (đồng hồ lệch thì mã 2 lớp sai). Máy đang dùng Caddy cho trang khác thì lệnh dừng lại, không ghi đè. Máy chủ thuê ở AWS, Oracle, Google thì phải mở thêm hai cổng đó ở trang quản lý của họ. Máy Oracle thường còn chặn bằng `iptables` ở trong máy, phải tự mở thêm (chưa thử trên Oracle). Xong thì mở `https://ten-cua-ban.duckdns.org` trên điện thoại, chọn **Thêm vào màn hình chính**.
 
-**Điện thoại Android** có app riêng, mở tệp và chia sẻ tệp tiện hơn: [tải Mot-moi.apk](https://github.com/pvl2k3/mot-moi/raw/tai-app/Mot-moi.apk). Link này cố định, lúc nào cũng ra bản mới nhất. Cài xong thì gõ địa chỉ `ten-cua-ban.duckdns.org`. Cách cài: [tai-app](https://github.com/pvl2k3/mot-moi/tree/tai-app).
+**Điện thoại Android** có app riêng, mở tệp và chia sẻ tệp tiện hơn: [tải Mot-moi.apk](https://github.com/pvl2k3/mot-moi/raw/tai-app/Mot-moi.apk). Link này cố định, lúc nào cũng ra bản mới nhất. Cài xong thì gõ địa chỉ `ten-cua-ban.duckdns.org`.
+
+**Máy tính Windows** (Windows 10 trở lên, 64 bit) cũng có app riêng, chạy nền và báo khi có người gọi: [tải Cai-Mot-moi.exe](https://github.com/pvl2k3/mot-moi/raw/tai-app/Cai-Mot-moi.exe) (98 MB). File chưa có chữ ký số nên Windows hiện bảng xanh cảnh báo, bấm **More info** rồi **Run anyway**. Địa chỉ gõ giống trên điện thoại. Chưa mở cửa ra internet thì để đường hầm SSH ở bước 4 chạy rồi gõ `http://localhost:8787`.
+
+Cách cài và mã kiểm tra của hai app: [tai-app](https://github.com/pvl2k3/mot-moi/tree/tai-app).
 
 Đóng cửa lại, bỏ luôn lệnh chỉnh đồng hồ: `sudo bash ~/mot-moi/cai-dat/mo-cua.sh dong`
 
