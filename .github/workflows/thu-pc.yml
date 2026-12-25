@@ -1,0 +1,39 @@
+name: Thử file cài Windows
+# Mỗi lần file cài đổi thì cài thử trên Windows sạch rồi mở app lên xem.
+on:
+  push:
+    branches: [tai-app]
+    paths: ['Cai-Mot-moi.exe', '.github/workflows/thu-pc.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  thu:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Đối chiếu mã kiểm tra
+        shell: bash
+        run: grep -q "$(sha256sum Cai-Mot-moi.exe | cut -c1-64)" README.md && ls -la Cai-Mot-moi.exe
+      - name: Cài rồi mở thử
+        shell: bash
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+        run: |
+          mkdir -p "$RUNNER_TEMP/thu"; cp Cai-Mot-moi.exe "$RUNNER_TEMP/thu/"; cd "$RUNNER_TEMP/thu"; npm init -y >/dev/null; npm i --silent playwright@1.56.1
+          cat > thu.cjs <<'J'
+          const { _electron } = require('playwright'), { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os'), assert = require('assert/strict');
+          (async () => {
+            const g = path.join(process.env.LOCALAPPDATA, 'Programs', 'mot-moi-pc'), exe = path.join(g, 'Mot moi.exe');
+            for (const lan of ['cài mới', 'cài đè']) { execFileSync('Cai-Mot-moi.exe', ['/S'], { timeout: 240000 }); assert(fs.existsSync(exe), lan); console.log('đạt  ', lan); try { execFileSync('taskkill', ['/F', '/IM', 'Mot moi.exe', '/T'], { stdio: 'ignore' }); } catch {} await new Promise(r => setTimeout(r, 2000)); }
+            const E = await _electron.launch({ executablePath: exe, env: { ...process.env, MM_THU: '1', MM_DULIEU: fs.mkdtempSync(path.join(os.tmpdir(), 'mm-')) } });
+            const w = await E.firstWindow(); await w.waitForSelector('#dia'); console.log('bản', await E.evaluate(({ app }) => app.getVersion()));
+            assert.equal(await w.inputValue('#dia'), ''); console.log('đạt   mở lên, ô địa chỉ máy chủ để trống'); await w.fill('#dia', 'localhost:1'); await w.click('#nut'); await w.waitForSelector('#loi:not([hidden])'); assert.match(await w.textContent('#loi'), /Không thấy/); console.log('đạt   địa chỉ sai thì báo');
+            await w.screenshot({ path: 'man-hinh.png' }); await E.evaluate(({ app }) => { app.exit(0); }).catch(() => {}); await new Promise(r => setTimeout(r, 2000));
+            execFileSync(path.join(g, 'Uninstall Mot moi.exe'), ['/S'], { timeout: 120000 }); for (let i = 0; i < 40 && fs.existsSync(exe); i++) await new Promise(r => setTimeout(r, 500)); assert(!fs.existsSync(exe)); console.log('đạt   gỡ được'); process.exit(0);
+          })().catch(e => { console.log('HỎNG', e.stack); process.exit(1); });
+          J
+          node thu.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: man-hinh, path: '${{ runner.temp }}/thu/man-hinh.png', if-no-files-found: ignore }
