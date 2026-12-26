@@ -1,13 +1,13 @@
 {
- "ban": "21x",
- "so": 2026122502,
+ "ban": "21y",
+ "so": 2026122601,
  "node": "22.16.0",
  "nodeGoc": "24.24.0",
  "nodeSha": {
   "x64": "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17",
   "arm64": "1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31"
  },
- "ghi": "Chuyển tiếp, xoá, thu hồi cả cụm ảnh một lần, giữ đúng thứ tự người gửi xếp. Ảnh rất lớn không còn làm app tốn nhiều bộ nhớ. Messenger đi ra mạng qua máy tính Windows của bạn được, để đỡ bị Facebook đăng xuất.",
+ "ghi": "Sửa lỗi tin mình gửi trên Zalo hiện hai lần sau khi lấy tin cũ từ điện thoại. Các tin đã lỡ trùng được tự gộp lại một lần, vài phút sau khi app mở.",
  "tep": {
   "LICENSE": "a7710da42dc6e0b673a76695a72c86f2793b2f433da158412d6f3fb46f09366e",
   "NOTICE.md": "3854e22d83ac84e8e0a2bbd78d92333b83365bad56d3e24284b8f5da24ebf0d3",
@@ -46,7 +46,7 @@
   "lib/goi-noi.mjs": "d178d7b0e1a52a01ffbd4f9f722aab4991a8038b1b5910e8124b905e435be64a",
   "lib/goi-zalo.mjs": "537baa9a6e7988c0c8252604f8e64f16f3af8301eb76c33b41cc21297696dc92",
   "lib/goi.mjs": "d5d59dadf5d4425ebd27f6037de7b87078f0308443ac38b400d154d35f39ce51",
-  "lib/gop-tin.mjs": "0d0654d9e8f2db12bdb176eef553c0a9dab9efe4858351dd20f5504c33559a88",
+  "lib/gop-tin.mjs": "5b0865feb27eeefde8f7ac1d51bdb672c50b81a3271ce461d107ea8b5d97cb52",
   "lib/gui.mjs": "ae757669b360bf5319119f6208f1e2ed9ce9c1715ce451728de01d4d1f06263b",
   "lib/kem.mjs": "678fbcc3d1bf7f29f96168191b313f4e2363bbbea4db3840b7f53ed18af41189",
   "lib/kho.mjs": "ae809ad9a8add2c861e5c09b26c9f1d2d0831612edfea2d49ccdd62333648b1c",
@@ -91,9 +91,9 @@
   "lib/wechat.mjs": "966f4c091df0af47b6e27582607e9118db5f491f11d6ea8b2069989e76577d86",
   "lib/wx-emoji.json": "e59c29e364a977cb6c4c9a1b55a8582e6a3c87d2f57eda0f32f306debf840bf6",
   "lib/zalo-het.mjs": "17b8c7131089a5ae9e80bd779c18b245da05394da042c10ff60839f5baca09ce",
-  "lib/zalo-kin.mjs": "f056fe82f3eb19cf75118989d792bee322edca0877511bb7196227784f5bc3d0",
+  "lib/zalo-kin.mjs": "5842f8e9124ce2048696d88ea4dd9cdd48862affc094e6daf660c97bd463f598",
   "lib/zalo-nhom.mjs": "9d06087021c41e849dd36df4b37b4bf3fb6fa4c53f95682c6b123638961c2858",
-  "lib/zalo.mjs": "75f5cf155aa09b5d42ab3440cbfe06a886426eab5d794364f66273df9d36ef8c",
+  "lib/zalo.mjs": "1eb9f58bfb60827693246d3543a55549e076b98dd81f8c438d541fe241569970",
   "may-tinh/GhiAmZalo.cs": "463c35a7e09aaa24df7e4fad070184beef46896bf3b4a5061846299db5934014",
   "may-tinh/README.md": "73e569a7434b878e8b254d65b7df9496854352f01d3350998488b01efff111c3",
   "may-tinh/dung.sh": "e1bc98f0f41b63fa8b8c954b60f3060fbc38c23126b7deb9867bf164288419eb",
