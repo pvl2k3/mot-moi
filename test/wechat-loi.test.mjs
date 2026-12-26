@@ -122,3 +122,30 @@ bai('màn hình biết ai nhắn riêng được, ai đổi tên gợi nhớ đ�
   G.tin(NH, { tu: 'wxid_la', body: '@所有人 họp' }); const m = await X.tin(N, x => /họp/.test(x.text)); assert.equal(m.x.tag?.length, 1); await doi(async () => (await X.goi(`tt?id=${encodeURIComponent(N)}`)).j.tv?.du); const ds = (await X.goi(`tt?id=${encodeURIComponent(N)}`)).j.tv.ds; assert.equal(ds.find(v => v.uid === S('wxid_la')).nhan, false); assert.equal(ds.find(v => v.uid === S(MEI)).nhan, true); assert.equal(ds.find(v => v.me).vai, 2);
   assert.equal((await X.conv(D)).conv.ban, true); G.tin('wxid_nguoila', { body: 'chào' }); const c = `w1:0:${S('wxid_nguoila')}`; await X.tin(c, x => x.text === 'chào'); assert.equal((await X.conv(c)).conv.ban, undefined); t.nguoi.set('wxid_la', { ...G.ban('wxid_la', 'Người Lạ'), relation: 'non_contact' }); const v = (await X.goi(`nguoi/them?acc=w1&uid=${S('wxid_la')}`)).j; assert.equal(v.nhan, false); assert.equal(v.ban, false);
 });
+
+bai('gửi nhãn dán: PC báo xong bằng chữ available thì là đã tới, tin sau không phải đợi', async ({ X, G, kho }) => {
+  const id = await X.tepLen('nhan-dan.png', PNG), n = G.daGui?.length || 0, t0 = Date.now(), a = await X.goi('gui', { id: D, tep: [id] }), b = await X.goi('gui', { id: D, text: 'chữ gửi ngay sau nhãn dán' }); assert.equal(a.st, 200); assert.equal(b.st, 200);
+  await doi(() => X.A.hang.dong(b.j.id).st === 'xong'); assert.equal(X.A.hang.dong(a.j.id).st, 'xong', X.A.hang.dong(a.j.id).err); assert.ok(Date.now() - t0 < 5000); assert.deepEqual(G.daGui.slice(n).map(x => x.kind || 'text'), ['sticker', 'text']);
+  await CHO(150); const l = (await X.conv(D)).tin.filter(x => x.self); assert.equal(l.filter(x => x.kind === 'sticker').length, 1, 'chỉ một nhãn dán'); assert.equal(kho.q("SELECT count(*) n FROM gui WHERE st='loi'").get().n, 0);
+});
+
+bai('đang gửi nhãn dán thì app khởi động lại: tin chưa đi không tự gửi, tin đã tới thì tự hết báo lỗi, bấm gửi lại không thành hai', async K => {
+  let { X, G } = K; G.giuDan = true; const id = await X.tepLen('nhan-dan.png', PNG), a = (await X.goi('gui', { id: D, tep: [id] })).j.id, b = (await X.goi('gui', { id: D, text: 'tin đứng đợi' })).j.id; await doi(() => G.xongDan); assert.equal(X.A.hang.dong(a).st, 'dang'); assert.equal(X.A.hang.dong(b).st, 'cho');
+  const n = G.daGui.length; await K.X.A.tat(); X = K.X = await may(K.dir, G); X.A.nick.w1.sauGuiMs = 50; assert.match(X.A.hang.dong(a).err, /không rõ tin đã đi chưa/); assert.equal(X.A.hang.dong(b).err, 'App khởi động lại trước khi gửi'); await X.ok('w1');
+  await CHO(300); assert.equal(X.A.hang.dong(a).st, 'loi', 'PC chưa báo xong thì vẫn để đó'); G.xongDan(); X.A.hang.daSoat.clear(); await doi(() => X.A.hang.dong(a).st === 'xong'); assert.equal(X.A.hang.dong(a).err, null); assert.equal(X.A.hang.tep(id), null, 'tệp chờ gửi được dọn');
+  await CHO(200); assert.equal(X.A.hang.dong(b).st, 'loi', 'tin chưa đi thì để người dùng quyết'); assert.equal(G.daGui.length, n, 'không gửi thêm gì'); assert.equal((await X.conv(D)).tin.filter(x => x.self && x.kind === 'sticker').length, 1);
+  G.giuDan = false; X.A.kho.q("UPDATE gui SET st='loi',err='x',at=0 WHERE id=?").run(a); // bấm Gửi lại một tin thật ra đã tới: hỏi theo khoá cũ, không gửi lần hai
+  X.A.hang.tep = (f => x => f.call(X.A.hang, x) || (x === id ? { id, name: 'nhan-dan.png', path: 'không-còn', size: PNG.length } : null))(X.A.hang.tep); assert.equal((await X.goi('gui/lai', { id: a })).st, 200); await doi(() => X.A.hang.dong(a).st === 'xong'); assert.equal(G.daGui.length, n);
+});
+
+bai('tin không rõ mà PC cũng không biết: vẫn báo lỗi, tra vài lần rồi thôi', async ({ X, kho }) => {
+  const them = x => Number(kho.q("INSERT INTO gui(conv,text,at,st,err,x) VALUES(?,?,?,'loi','Không rõ tin đã đi chưa.',?)").run(D, 'một câu', Date.now(), JSON.stringify(x)).lastInsertRowid), a = them({ txn: '12345' }), b = them({}); let n = 0; const w = X.A.nick.w1, cu = w.daDi.bind(w); w.daDi = o => { n++; return cu(o); };
+  await doi(() => n === 1); await CHO(300); assert.equal(n, 1, 'mỗi phút một lần'); assert.equal(X.A.hang.dong(a).st, 'loi'); assert.equal(X.A.hang.dong(b).st, 'loi'); for (let i = 0; i < 8; i++) { const s = X.A.hang.daSoat.get(a); s.luc = 0; await X.A.hang.soat(); await CHO(80); } assert.equal(n, 5);
+});
+
+bai('trả lời kèm trích dẫn dài hai phần, app khởi động lại giữa chừng: không được báo đã gửi khi còn thiếu phần sau', async K => {
+  let { X, G } = K; const goc = await X.tin(D, x => x.text === 'Tin trước lúc nối'), w = X.A.nick.w1, cu = w.q.bind(w), b0 = G.bao.bind(G); let dung = false, s = ''; for (let i = 0; Buffer.byteLength(s) < 15_450; i++) s += `Dòng số ${i}, đủ cả khối lượng và đơn giá.\n`; s += 'PHẦN KẾT ở đây.';
+  w.sauGuiMs = 150; G.bao = (tk, loai, d) => { if (loai === 'send.updated' && d.state === 'accepted') dung = true; return b0(tk, loai, d); }; w.q = (...a) => (dung ? new Promise(() => {}) : cu(...a)); const n = (G.daGui || []).length, id = (await X.goi('gui', { id: D, text: s, trich: goc.r })).j.id; await doi(() => dung); await CHO(20); assert.equal(G.daGui.length, n + 1, 'mới đi phần đầu');
+  await Promise.race([X.A.tat(), CHO(3000)]); G.bao = b0; X = K.X = await may(K.dir, G); await X.ok('w1'); await CHO(400); assert.equal(X.A.hang.dong(id).st, 'loi', 'phần sau chưa đi thì phải còn báo để bấm gửi lại');
+  assert.equal((await X.goi('gui/lai', { id })).st, 200); await doi(() => X.A.hang.dong(id).st === 'xong'); const L = G.daGui.slice(n).map(x => x.text); assert.equal(L.length, 2); assert.match(L[0], /^「.*Tin trước lúc nối」\n/); assert.equal(L.join('\n').replace(/^「.*」\n[- ]+\n/, ''), s, 'đủ chữ, không lặp phần đầu');
+});

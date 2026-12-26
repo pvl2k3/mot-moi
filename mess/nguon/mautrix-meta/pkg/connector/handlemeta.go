@@ -20,6 +20,7 @@ import (
 
 	"go.mau.fi/mautrix-meta/pkg/messagix"
 	"go.mau.fi/mautrix-meta/pkg/messagix/dgw"
+	"go.mau.fi/mautrix-meta/pkg/messagix/socket"
 	"go.mau.fi/mautrix-meta/pkg/messagix/table"
 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
 	"go.mau.fi/mautrix-meta/pkg/metaid"
@@ -488,6 +489,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
 	tbl.LSUpsertReaction = slices.DeleteFunc(tbl.LSUpsertReaction, func(r *table.LSUpsertReaction) bool {
 		return r.Reaction == ""
 	})
+	m.observeMentionFormats(ctx, tbl)
 	upsert, insert := tbl.WrapMessages()
 	insert = slices.DeleteFunc(insert, m.handlePendingPoll)
 	for _, data := range tbl.WrapPollData() {
@@ -638,6 +640,23 @@ func wrapMessageDelete(portal networkid.PortalKey, uncertain bool, messageID str
 
 func (m *MetaClient) handleDeleteMessage(tk handlerParams, msg *table.LSDeleteMessage) bridgev2.RemoteEvent {
 	return wrapMessageDelete(tk.Portal, tk.IsUncertainReceiver(), msg.MessageId)
+}
+
+func (m *MetaClient) observeMentionFormats(ctx context.Context, tbl *table.LSTable) {
+	observe := func(threadID, senderID int64, ids, offsets, lengths, types string) {
+		m.Main.MsgConv.ObserveMentionFormat(ctx, &socket.MentionData{
+			MentionIDs: ids, MentionOffsets: offsets, MentionLengths: lengths, MentionTypes: types,
+		}, threadID, senderID)
+	}
+	for _, msg := range tbl.LSInsertMessage {
+		observe(msg.ThreadKey, msg.SenderId, msg.MentionIds, msg.MentionOffsets, msg.MentionLengths, msg.MentionTypes)
+	}
+	for _, msg := range tbl.LSUpsertMessage {
+		observe(msg.ThreadKey, msg.SenderId, msg.MentionIds, msg.MentionOffsets, msg.MentionLengths, msg.MentionTypes)
+	}
+	for _, msg := range tbl.LSDeleteThenInsertMessage {
+		observe(msg.ThreadKey, msg.SenderId, msg.MentionIds, msg.MentionOffsets, msg.MentionLengths, msg.MentionTypes)
+	}
 }
 
 func (m *MetaClient) handleDeleteThenInsertMessage(tk handlerParams, msg *table.LSDeleteThenInsertMessage) bridgev2.RemoteEvent {

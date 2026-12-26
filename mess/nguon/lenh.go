@@ -26,6 +26,10 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
 	"maunium.net/go/mautrix/mediaproxy"
+
+	"go.mau.fi/mautrix-meta/pkg/messagix/table"
+	"go.mau.fi/mautrix-meta/pkg/metaid"
+	"go.mau.fi/mautrix-meta/pkg/msgconv/textfmt"
 )
 
 const (
@@ -46,6 +50,8 @@ type nhacAi struct {
 	Uid string `json:"uid"`
 	Vt  int    `json:"vt"` // vị trí trong chuỗi, đếm như JavaScript
 	Dai int    `json:"dai"`
+	// Loai rỗng là nhắc một người. "t": gọi cả nhóm, "s": gửi không báo, "ai": hỏi Meta AI. Ba loại này không có uid.
+	Loai string `json:"loai"`
 }
 
 // khongChac: không biết Facebook đã nhận hay chưa. App phải nói đúng như vậy, không được tự gửi lại.
@@ -160,7 +166,7 @@ func (c *Cau) gui(ctx context.Context, q *Lenh) (any, error) {
 	defer bo()
 	nd.RelatesTo = rel()
 	kem := false
-	if q.Chu != "" {
+	if q.Chu != "" && len(q.Nhac) == 0 { // chữ kèm ảnh, tệp không mang được chỗ nhắc tên, nên có nhắc ai thì gửi chữ thành tin riêng
 		loai := nd.MsgType
 		if nd.Info.MimeType == "image/gif" {
 			loai = event.CapMsgGIF
@@ -175,7 +181,7 @@ func (c *Cau) gui(ctx context.Context, q *Lenh) (any, error) {
 		return nil, err
 	}
 	ghi(kq, ma)
-	if q.Chu != "" && !kem { // cuộc mã hoá: Messenger bỏ chữ kèm ảnh, nên gửi thành tin riêng
+	if q.Chu != "" && !kem { // có nhắc ai, hoặc cuộc mã hoá (Messenger bỏ chữ kèm ảnh), thì chữ là tin riêng
 		x := map[string]any{}
 		n := chuND()
 		n.RelatesTo = nil
@@ -189,6 +195,8 @@ func (c *Cau) gui(ctx context.Context, q *Lenh) (any, error) {
 	return kq, nil
 }
 
+var xuongDong = strings.NewReplacer("\r\n", "<br>", "\n", "<br>", "\r", "<br>")
+
 func ganNhac(nd *event.MessageEventContent, chu string, ds []nhacAi) {
 	if len(ds) == 0 {
 		return
@@ -198,20 +206,28 @@ func ganNhac(nd *event.MessageEventContent, chu string, ds []nhacAi) {
 	slices.SortFunc(ds, func(a, b nhacAi) int { return a.Vt - b.Vt })
 	var b strings.Builder
 	viet := func(x []uint16) {
-		b.WriteString(strings.ReplaceAll(html.EscapeString(string(utf16.Decode(x))), "\n", "<br>"))
+		b.WriteString(xuongDong.Replace(html.EscapeString(string(utf16.Decode(x)))))
 	}
 	het := 0
 	for _, n := range ds {
-		if n.Uid == "" || strings.Trim(n.Uid, "0123456789") != "" || n.Vt < het || n.Dai <= 0 || n.Vt+n.Dai > len(u) {
+		if n.Vt < het || n.Dai <= 0 || n.Vt+n.Dai > len(u) {
 			continue
 		}
-		mx := mxNguoi(networkid.UserID(n.Uid))
+		var mx id.UserID
+		switch {
+		case n.Loai == "t" || n.Loai == "s" || n.Loai == "ai":
+			mx = id.UserID(textfmt.CommandMentionPrefix + n.Loai + ":" + mien)
+		case n.Loai != "" || n.Uid == "" || strings.Trim(n.Uid, "0123456789") != "":
+			continue
+		default:
+			mx = mxNguoi(networkid.UserID(n.Uid))
+			nd.Mentions.UserIDs = append(nd.Mentions.UserIDs, mx)
+		}
 		viet(u[het:n.Vt])
 		fmt.Fprintf(&b, `<a href="%s">`, mx.URI().MatrixToURL())
 		viet(u[n.Vt : n.Vt+n.Dai])
 		b.WriteString("</a>")
 		het = n.Vt + n.Dai
-		nd.Mentions.UserIDs = append(nd.Mentions.UserIDs, mx)
 	}
 	if het == 0 {
 		return
@@ -531,7 +547,12 @@ func (c *Cau) thanhVien(ctx context.Context, q *Lenh) (any, error) {
 		kq = append(kq, map[string]any{"uid": uid, "ten": ten, "anh": anh, "toi": toi, "truong": quyen.GetUserLevel(mx) >= 50})
 	}
 	slices.SortFunc(kq, func(a, b map[string]any) int { return strings.Compare(a["ten"].(string), b["ten"].(string)) })
-	return map[string]any{"ds": kq}, nil
+	// kin: cuộc mã hoá đầu cuối, ở đó chưa gọi được Meta AI. Chưa biết loại cuộc thì để null, đừng nói đại là không.
+	var kin any
+	if pm, _ := p.Metadata.(*metaid.PortalMetadata); pm != nil && pm.ThreadType != table.UNKNOWN_THREAD_TYPE {
+		kin = pm.ThreadType.IsWhatsApp()
+	}
+	return map[string]any{"ds": kq, "kin": kin}, nil
 }
 
 // nguoi: tên và ảnh của vài người. Ai chưa có tên thì hỏi Facebook, mỗi lần tối đa 20 người.

@@ -56,7 +56,7 @@ test('Ảnh không có tên thì đặt theo ngày giờ, trùng tên thì đán
 });
 test('Nặng quá mức của thư thì báo ngay, chưa tải gì về và chưa gửi gì', async () => {
   const to = tepZ('Bộ bản vẽ.pdf', PDF, 60 * MB), nho = tepZ('Nhỏ.pdf'), n = xin.length, k = xep(); let r = await goi('keptu', { acc: 'm1', r: [to] }); assert.equal(r.st, 400); assert.equal(r.j.loi, 'Tệp này nặng 60 MB, mỗi thư chỉ kèm được tới 25 MB. Gửi qua Zalo, Telegram thì được.');
-  r = await goi('keptu', { acc: 'm1', r: [nho, to] }); assert.match(r.j.loi, /^Các tệp này nặng tổng cộng 60 MB/); assert.equal(xin.length, n); assert.equal(xep(), k);
+  r = await goi('keptu', { acc: 'm1', r: [nho, to] }); assert.match(r.j.loi, /^Các tệp này nặng tổng cộng 60 MB/); const cua = [to, nho].map(r => JSON.parse(A.kho.q('SELECT x FROM msg WHERE r=?').get(r).x).href); assert.deepEqual(xin.slice(n).filter(u => cua.includes(u)), [], 'tệp của các bài trước còn đang tải nền thì không tính'); assert.equal(xep(), k);
 });
 test('Cuộc trò chuyện đang ẩn: không lấy tệp ra và không gửi vào được khi chưa mở khoá', async () => {
   const r = them('z2:0:40002', { uid: '40002', kind: 'file', text: 'Kín.pdf', x: { name: 'Kín.pdf', size: PDF.length, href: 'https://f1.zdn.vn/tep-kin' } }), khac = tepZ('Thường.pdf'), k = xep(); A.kho.q("UPDATE conv SET kin=1 WHERE id='z2:0:40002'").run();

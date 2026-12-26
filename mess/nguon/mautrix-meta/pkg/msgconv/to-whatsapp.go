@@ -49,10 +49,11 @@ import (
 )
 
 func (mc *MessageConverter) TextToWhatsApp(ctx context.Context, portal *bridgev2.Portal, content *event.MessageEventContent) *waCommon.MessageText {
-	text, mentions := mc.HTMLParser.ParseWhatsApp(ctx, content, portal)
+	text, mentions, commands := mc.HTMLParser.ParseWhatsApp(ctx, content, portal)
 	return &waCommon.MessageText{
 		Text:         &text,
 		MentionedJID: mentions,
+		Commands:     commands,
 	}
 }
 

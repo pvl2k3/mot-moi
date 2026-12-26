@@ -17,6 +17,7 @@
 package textfmt
 
 import (
+	"cmp"
 	"context"
 	"regexp"
 	"slices"
@@ -26,7 +27,9 @@ import (
 
 	"github.com/rs/zerolog"
 	"go.mau.fi/util/random"
+	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/format"
@@ -44,7 +47,7 @@ type MatrixHTMLParser struct {
 func NewMatrixParser(b *bridgev2.Bridge) *MatrixHTMLParser {
 	mhp := &MatrixHTMLParser{b: b}
 	mhp.f = &format.HTMLParser{
-		TabsToSpaces:   4,
+		TabsToSpaces:   -1,
 		Newline:        "\n",
 		HorizontalLine: "\n---\n",
 		PillConverter:  mhp.convertPill,
@@ -70,13 +73,35 @@ func NewMatrixParser(b *bridgev2.Bridge) *MatrixHTMLParser {
 	return mhp
 }
 
+// CommandMentionPrefix is the start of the localpart of pseudo user IDs that stand for the things
+// other than people that can be mentioned on Messenger. The rest of the localpart is the mention type.
+// The text of the pill is sent as-is.
+const CommandMentionPrefix = "@mention."
+
+func parseCommandMention(mxid string) (socket.MentionType, bool) {
+	rest, ok := strings.CutPrefix(mxid, CommandMentionPrefix)
+	if !ok {
+		return "", false
+	}
+	localpart, _, _ := strings.Cut(rest, ":")
+	switch mentionType := socket.MentionType(localpart); mentionType {
+	case socket.MentionTypeThread, socket.MentionTypeSilent, socket.MentionTypeAI:
+		return mentionType, true
+	default:
+		return "", false
+	}
+}
+
+// Parse converts Matrix HTML to text and mentions. For mentions of the whole thread, silent messages and Meta AI,
+// the ID in the returned mention is zero and has to be filled by the caller.
 func (mhp *MatrixHTMLParser) Parse(ctx context.Context, content *event.MessageEventContent, portal *bridgev2.Portal) (string, socket.Mentions) {
 	if content.Format != event.FormatHTML {
 		return content.Body, nil
 	}
 	mentions := make([]*MetaMention, 0)
 
-	parseCtx := format.NewContext(ctx)
+	// Every line break in the input is a <br>, and spaces must be sent the way they were typed.
+	parseCtx := format.NewContext(ctx).WithWhitespace()
 	parseCtx.ReturnData["mentions"] = &mentions
 	parseCtx.ReturnData["portal"] = portal
 	parsed := mhp.f.Parse(content.FormattedBody, parseCtx)
@@ -96,7 +121,7 @@ func (mhp *MatrixHTMLParser) Parse(ctx context.Context, content *event.MessageEv
 			ID:     mention.UserID,
 			Offset: len(NewUTF16String(parsed[:mentionIndex])),
 			Length: len(NewUTF16String("@" + mention.Name)),
-			Type:   socket.MentionTypePerson,
+			Type:   cmp.Or(mention.Type, socket.MentionTypePerson),
 		})
 	}
 
@@ -135,18 +160,47 @@ func RoomMentionToMeta(text string, mentions socket.Mentions, threadID int64) (s
 	return text, mentions
 }
 
-func (mhp *MatrixHTMLParser) ParseWhatsApp(ctx context.Context, content *event.MessageEventContent, portal *bridgev2.Portal) (string, []string) {
+func (mhp *MatrixHTMLParser) ParseWhatsApp(ctx context.Context, content *event.MessageEventContent, portal *bridgev2.Portal) (string, []string, []*waCommon.Command) {
 	if content.Format != event.FormatHTML {
-		return content.Body, nil
+		return content.Body, nil, nil
 	}
 	mentions := make([]string, 0)
+	commandMentions := make([]*MetaMention, 0)
 
-	parseCtx := format.NewContext(ctx)
+	// Every line break in the input is a <br>, and spaces must be sent the way they were typed.
+	parseCtx := format.NewContext(ctx).WithWhitespace()
 	parseCtx.ReturnData["waMentions"] = &mentions
+	parseCtx.ReturnData["mentions"] = &commandMentions
 	parseCtx.ReturnData["portal"] = portal
 	parsed := mhp.f.Parse(content.FormattedBody, parseCtx)
 
-	return parsed, mentions
+	var commands []*waCommon.Command
+	for _, mention := range commandMentions {
+		index := strings.Index(parsed, mention.Locator)
+		if index == -1 {
+			zerolog.Ctx(ctx).Warn().Any("mention", mention).Msg("Mention not found in parsed body")
+			continue
+		}
+		text := "@" + mention.Name
+		parsed = parsed[:index] + text + parsed[index+len(mention.Locator):]
+		var commandType waCommon.Command_CommandType
+		switch mention.Type {
+		case socket.MentionTypeThread:
+			commandType = waCommon.Command_EVERYONE
+		case socket.MentionTypeSilent:
+			commandType = waCommon.Command_SILENT
+		default:
+			// Meta AI can't read encrypted chats, so there's nothing to call.
+			continue
+		}
+		commands = append(commands, &waCommon.Command{
+			CommandType: commandType.Enum(),
+			Offset:      proto.Uint32(uint32(len(NewUTF16String(parsed[:index])))),
+			Length:      proto.Uint32(uint32(len(NewUTF16String(text)))),
+		})
+	}
+
+	return parsed, mentions, commands
 }
 
 const mentionLocator = "meta_mention_"
@@ -155,6 +209,7 @@ type MetaMention struct {
 	Locator string
 	Name    string
 	UserID  int64
+	Type    socket.MentionType
 }
 
 func NewMetaMention(userID int64, name string) *MetaMention {
@@ -168,6 +223,13 @@ func NewMetaMention(userID int64, name string) *MetaMention {
 func (mhp *MatrixHTMLParser) convertPill(displayname, mxid, eventID string, ctx format.Context) string {
 	if len(mxid) == 0 || mxid[0] != '@' {
 		return format.DefaultPillConverter(displayname, mxid, eventID, ctx)
+	}
+	if mentionType, ok := parseCommandMention(mxid); ok {
+		mention := NewMetaMention(0, strings.TrimPrefix(displayname, "@"))
+		mention.Type = mentionType
+		mentions := ctx.ReturnData["mentions"].(*[]*MetaMention)
+		*mentions = append(*mentions, mention)
+		return mention.Locator
 	}
 	var userID int64
 	var username string

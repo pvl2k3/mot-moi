@@ -11,6 +11,8 @@ import (
 	"maunium.net/go/mautrix/bridgev2/networkid"
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
+
+	"go.mau.fi/mautrix-meta/pkg/msgconv"
 )
 
 // suTu đổi một sự kiện của cầu thành việc báo cho app. nil = không có gì để báo.
@@ -39,6 +41,9 @@ func (m *May) suTu(ctx context.Context, r id.RoomID, p *phong, acc, cuoc, uid st
 			if e := rel.GetNonFallbackReplyTo(); e != "" {
 				goc["tl"] = midCua(e)
 			}
+		}
+		if c.Raw[msgconv.SilentMessageKey] == true {
+			goc["im"] = true // người gửi chọn không báo: vẫn là tin mới, vẫn tính là nhắc tới mình, chỉ không hiện thông báo
 		}
 		if nd.Mentions != nil {
 			for _, u := range nd.Mentions.UserIDs {

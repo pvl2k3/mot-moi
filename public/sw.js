@@ -6,7 +6,8 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.t || 'Một mối', { body: d.b || '', tag: d.k || 'mm', renotify: true, icon: 'icon-192.png', data: { u: d.u || '', nv: d.nv }, requireInteraction: !!d.nv, actions: d.nv ? [{ action: 'xong', title: 'Xong' }, { action: 'hoan', title: '10 phút nữa' }] : [] }));
 });
 const mo = async u => {
-  const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0]; if (!c) return self.clients.openWindow(`/#${encodeURIComponent(u)}`);
+  /* Chỉ nhắm cửa sổ đang mở app. Tab đang xem một tệp hay một bức thư cũng thuộc trang này nhưng không biết mở cuộc trò chuyện. */
+  const c = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find(x => x.frameType !== 'nested' && /^\/(index\.html)?$/.test(new URL(x.url).pathname)); if (!c) return self.clients.openWindow(`/#${encodeURIComponent(u)}`);
   c.postMessage({ mo: u }); return c.focus();
 };
 self.addEventListener('notificationclick', e => {

@@ -24,11 +24,11 @@ test('đường chạy nền: chỉ nhận cuộc gọi và giờ nhắc, không
 test('chưa đăng nhập thì không nghe được đường chạy nền', async () => { assert.equal((await fetch(`${U}/api/nghe?nen=1`)).status, 401); });
 
 const maVo = fs.readFileSync(new URL('../public/vo.js', import.meta.url), 'utf8');
-const vo = (cua, ua = '') => { const w = { ...cua, location: {}, navigator: { userAgent: ua } }; w.window = w; vm.runInNewContext(maVo, w); return w; };
+const vo = (cua, ua = '') => { const w = { dispatchEvent: () => true, CustomEvent: class { constructor(k, o) { Object.assign(this, { k, ...o }); } }, ...cua, location: {}, navigator: { userAgent: ua } }; w.window = w; vm.runInNewContext(maVo, w); return w; };
 test('vo.js: trình duyệt thường thì không có gì, app thì gửi đúng lời và nhận trả lời', async () => {
   assert.equal(vo({}).MotMoi, undefined); const ra = [], w = vo({ MotMoiMay: { gui: s => ra.push(JSON.parse(s)) } }), M = w.MotMoi; assert.equal(M.may, 'android'); assert.deepEqual(ra, [{ v: 'san' }]);
   const p = M.mic(); M.nhan({ t: 'tra', i: ra.at(-1).i }); await p; const p2 = M.mic(); M.nhan({ t: 'tra', i: ra.at(-1).i, loi: 'Chưa cho phép micro' }); await assert.rejects(p2, /Chưa cho phép micro/); M.noi({ so: 5, ma: 'x', cam: false }); assert.deepEqual(ra.at(-1), { so: 5, ma: 'x', cam: false, v: 'noi' }); M.cuoc(null); assert.deepEqual(ra.at(-1), { v: 'cuoc', c: null });
-  const l = []; M.nhan({ t: 'goi', goi: { so: 5 } }); M.nghe = s => l.push(s); assert.deepEqual(l, [{ so: 5 }], 'gắn sau vẫn biết trạng thái trước đó'); M.nhan({ t: 'goi', goi: null }); assert.deepEqual(l, [{ so: 5 }, null]); M.nhan({ t: 'mo', u: 'viec' }); assert.equal(w.location.hash, 'viec');
+  const l = []; M.nhan({ t: 'goi', goi: { so: 5 } }); M.nghe = s => l.push(s); assert.deepEqual(l, [{ so: 5 }], 'gắn sau vẫn biết trạng thái trước đó'); M.nhan({ t: 'goi', goi: null }); assert.deepEqual(l, [{ so: 5 }, null]); M.nhan({ t: 'mo', u: 'viec' }); assert.equal(w.location.hash, 'viec'); const da = []; w.dispatchEvent = e => { da.push([e.k, e.detail]); return false; }; M.nhan({ t: 'mo', u: 'tin-z2:0:40001~7' }); assert.deepEqual(da, [['mobao', 'tin-z2:0:40001~7']]); assert.equal(w.location.hash, 'viec', 'trang đã tự lo thì thôi');
   const i = [], k = vo({ webkit: { messageHandlers: { motmoi: { postMessage: o => i.push(o) } } } }); assert.equal(k.MotMoi.may, 'iphone'); assert.equal(i[0].v, 'san');
 });
 test('vo.js: app điện thoại từ 1.0.1 mới có nút mở thư mục, và chỉ gửi mã tệp chứ không gửi đường dẫn', async () => {

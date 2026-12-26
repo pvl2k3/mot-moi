@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { dung } from '../server.mjs';
 import { CauMess, docCookie, docMess, thieuCookie } from '../lib/mess.mjs';
+import { META_AI } from '../public/goims.js';
 import { claudeGia, PNG } from './gia.mjs';
 import { MayTg, nguoi } from './gia-tg.mjs';
 import { fetchDan } from './gia-dan.mjs';
@@ -103,6 +104,40 @@ test('gửi: chữ, trả lời, nhắc tên, nhiều tệp kèm chữ, cuộc m
   await X.daGui(); const nd = await X.goi('gui', { id: D, dan: { id: 12, cate: 1, type: 1 } }); assert.equal(nd.st, 200); await doi(() => ['xong', 'loi'].includes(X.A.hang.dong(nd.j.id).st)); assert.equal(X.A.hang.dong(nd.j.id).err || '', ''); assert.match((await X.daGui()).find(x => x.startsWith('gui')) || '', /m\.image:nhan-dan/);
 });
 
+test('Meta AI: một câu trả lời chỉ thành một dòng, câu cũ cất kiểu tin lạ thì sửa lại, dòng lặp cũ thì gộp', { skip: BO }, async () => {
+  const D = 'f1:0:901', N = 'f1:1:555', { kho } = X.A, nhan = v => X.gia('f1', { viec: 'tin', loai: 'that', cuoc: '555', uid: META_AI, ...v }), so = id => kho.q('SELECT count(*) n FROM msg WHERE id=? OR id GLOB ?').get(`f1:${id}`, `f1:${id}|*`).n;
+  await nhan({ mid: 'fb:ai1', chu: 'Trời nắng.\n\n* Sáng 25 độ', tieu: 'Trời nắng.\n\n* Sáng 25 độ' }); let m = await X.tin(N, x => /^Trời nắng/.test(x.text)); assert.equal(m.who, 'Meta AI'); assert.equal(m.kind, 'text'); await NGU(150); assert.equal(so('fb:ai1'), 1);
+  await nhan({ mid: 'fb:ai2', chu: 'Có nguồn đây', nguon: 'https://www.example.com/tim?q=1' }); m = await X.tin(N, x => /^Có nguồn/.test(x.text)); assert.equal(m.text, 'Có nguồn đây\nhttps://www.example.com/tim?q=1');
+  // những dòng cất từ trước bản này: hai dòng cùng mã thì gộp, khác mã hay khác chữ thì để nguyên
+  const cu = (id, o = {}) => kho.add({ id: `f1:${id}`, conv: N, uid: META_AI, who: 'Meta AI', self: 0, ts: T, kind: 'text', text: 'Câu cũ', ...o }), T = Date.now() - 3e6, a = cu('fb:lap1'), b = cu('fb:lap1|1'); kho.setGoc(b, { cli: 'fb:lap1|1', type: 'me', c: null }); cu('fb:lap2'); cu('fb:lap3', { text: 'Ảnh đây' }); cu('fb:lap3|1', { text: 'Chữ kèm khác' }); cu('fb:lap4', { kind: 'photo', text: 'Câu cũ' }); cu('fb:lap4|1'); const tl = cu('fb:lap5', { uid: '901', who: 'Mẹ', text: 'Đúng rồi', reply: { who: 'Meta AI', text: 'Câu cũ', g: 'fb:lap1|1' } }); cu('fb:cuoi', { text: 'chừa dòng cuối' });
+  kho.set('nhac', { quyet: [{ id: 'x', src: [{ r: b, conv: N }] }] }); kho.emit('trung', 'f1'); await doi(() => so('fb:lap1') === 1); assert.ok(kho.q('SELECT 1 FROM msg WHERE r=?').get(a)); assert.deepEqual(['fb:lap2', 'fb:lap3', 'fb:lap4'].map(so), [1, 2, 2]); assert.equal(kho.get('nhac').quyet[0].src[0].r, a); assert.equal(kho.gocTrich(N, tl, { g: 'fb:lap1|1', text: 'Câu cũ' }).r, a, 'khung trích dẫn chỉ vào dòng đã gộp thì vẫn tới được'); assert.equal(X.A.nick.f1.trich('fb:lap1|1').text, 'Câu cũ'); assert.equal(kho.q("SELECT count(*) n FROM msg WHERE conv=? AND text='Câu cũ'").get(N).n, 4);
+  const C = `f1:0:${META_AI}`; kho.setConv({ acc: 'f1', zid: META_AI, type: 0, name: 'Meta AI' }); const c1 = cu('fb:d1', { conv: C, kind: 'other', text: 'https://www.example.com/a?b=1\n\nĐáp án dài\n\n* ý một' }), c2 = cu('fb:d2', { conv: C, kind: 'other', text: 'Tin dạng này xem trong Messenger.' }); kho.q("DELETE FROM kv WHERE k='va.messai:f1'").run();
+  assert.equal(X.A.nick.f1.vaAI(), 1); assert.equal(X.A.nick.f1.vaAI(), 0); const lay = r => ({ ...kho.q('SELECT kind,text FROM msg WHERE r=?').get(r) }); assert.deepEqual(lay(c1), { kind: 'text', text: 'Đáp án dài\n\n* ý một\nhttps://www.example.com/a?b=1' }); assert.equal(lay(c2).kind, 'other'); assert.ok(kho.timTin({ q: 'dap an dai' }).some(x => x.r === c1)); assert.ok(await X.conv(D));
+});
+
+test('gọi bằng @: mọi người, im lặng, Meta AI', { skip: BO }, async () => {
+  const D = 'f1:0:901', N = 'f1:1:555', gui = async (id, text, tag) => { await X.daGui(); const r = await X.goi('gui', { id, text, tag }); assert.equal(r.st, 200, r.j?.loi); await doi(() => ['xong', 'loi'].includes(X.A.hang.dong(r.j.id)?.st)); assert.equal(X.A.hang.dong(r.j.id).err || '', ''); return (await X.daGui()).find(x => x.startsWith('gui')); };
+  // chọn sau mà đứng trước trong câu thì vẫn đúng chỗ
+  assert.match(await gui(N, '😀 @mọi người họp nhé @Anh Hai', [{ uid: '902', ten: 'Anh Hai' }, { uid: '-1', ten: 'mọi người' }]), /nhac=t,p\|555,902\|3,22\|10,8$/);
+  assert.match(await gui(N, '@im lặng mai xem', [{ uid: '-2', ten: 'im lặng' }]), /nhac=s\|555\|0\|8$/); assert.match(await gui(N, 'nhờ @Meta AI tính', [{ uid: META_AI, ten: 'Meta AI' }]), new RegExp(`nhac=ai\\|${META_AI}\\|4\\|8$`)); assert.equal((await X.conv(N)).tin.at(-1).text, 'nhờ @Meta AI tính');
+  // một với một: có im lặng và Meta AI, không có cả nhóm, mã người khác thì bỏ
+  assert.match(await gui(D, '@im lặng ngủ đi', [{ uid: '-2', ten: 'im lặng' }]), /nhac=s\|901\|0\|8$/); assert.doesNotMatch(await gui(D, '@mọi người ơi @Anh Hai', [{ uid: '-1', ten: 'mọi người' }, { uid: '902', ten: 'Anh Hai' }]), /nhac=/);
+  await X.gia('f1', { viec: 'cuoc', cuoc: '855' }); await doi(() => X.A.kho.conv('f1:1:855')); const kin = async id => !!(await X.goi(`tt?id=${encodeURIComponent(id)}`)).j.kin; assert.equal(await kin('f1:1:855'), true); assert.equal(await kin(N), false); assert.equal(await kin(D), false); assert.match(await gui('f1:1:855', '@mọi người ơi', [{ uid: '-1', ten: 'mọi người' }]), /lenh=EVERYONE,0,10$/);
+  // đường dẫn có chữ giống hệt thì chỗ gọi vẫn là chữ ở ngoài
+  assert.match(await gui(N, 'https://www.example.com/@all.tv xem @all', [{ uid: '-1', ten: 'all' }]), /nhac=t\|555\|36\|4$/);
+  // cuộc mã hoá: chữ vẫn đi, chỉ không hỏi được Meta AI và người gửi được báo; chưa biết có mã hoá không thì hỏi rồi mới gửi
+  const K = 'f1:1:855', hoiAI = { id: K, text: 'nhờ @Meta AI tính', tag: [{ uid: META_AI, ten: 'Meta AI' }] }, xong = async r => { await doi(() => ['xong', 'loi'].includes(X.A.hang.dong(r.j.id)?.st)); return X.A.hang.dong(r.j.id); }; let g = await X.goi('gui', hoiAI); assert.match(g.j.nhac, /mã hoá đầu cuối/); assert.equal((await xong(g)).st, 'xong'); assert.doesNotMatch((await X.daGui()).find(x => x.startsWith('gui')), /nhac=/);
+  X.A.kho.bo(`mahoa:${K}`); g = await X.goi('gui', hoiAI); assert.equal(g.j.nhac, undefined); const h = await xong(g); assert.equal(h.st, 'loi'); assert.match(h.err, /mã hoá đầu cuối.*chưa gửi/); assert.equal((await X.daGui()).filter(x => x.startsWith('gui')).length, 0); assert.equal(X.A.kho.get(`mahoa:${K}`), true); await X.goi('gui/huy', { id: g.j.id }); assert.equal((await X.goi('gui', { ...hoiAI, id: N })).j.nhac, undefined); await NGU(200);
+  // im lặng: Facebook đánh dấu trên từng tin nên tệp và chữ quá dài thì từ chối ngay, không gửi nửa vời
+  const { Readable } = await import('node:stream'), q = Readable.from([PNG]); q.headers = { 'content-length': String(PNG.length) }; const anh = (await X.A.hang.nhan(q, 'a.png')).id, IM = [{ uid: '-2', ten: 'im lặng' }]; await X.daGui(); for (const o of [{ text: '@im lặng xem ảnh', tep: [anh] }, { text: `@im lặng ${'dài '.repeat(5000)}` }]) for (const id of [N, D]) { const r = await X.goi('gui', { id, tag: IM, ...o }); assert.equal(r.st, 400); assert.match(r.j.loi, /im lặng/); } assert.equal((await X.daGui()).filter(x => x.startsWith('gui')).length, 0);
+  // bản nháp giữ được chỗ gọi
+  await X.goi('nhap', { id: N, chu: '@im lặng', tag: [{ uid: '-2', ten: 'im lặng' }] });
+  // người khác gửi im lặng: tin vẫn về, vẫn tính chưa đọc, chỉ không hiện thông báo
+  const nghe = await X.lay('/api/nghe'), doc = nghe.body.getReader(); let s = ''; const cho = async f => { const h = Date.now() + 5000; while (!f(s)) { if (Date.now() > h) assert.fail('không thấy báo'); s += Buffer.from((await doc.read()).value).toString(); } };
+  const im = (mid, chu, types) => X.gia('f1', { viec: 'tin', loai: 'that', cuoc: '555', uid: '901', mid, chu, kieu: { mention_ids: '555', mention_types: types, mention_offsets: '0', mention_lengths: String(chu.split(' ').slice(0, 2).join(' ').length) } }); await X.goi('conv', { id: N, doc: true }); const truoc = (await X.conv(N)).conv.unread;
+  await im('fb:im1', '@im lặng khuya rồi', 's'); const t = await X.tin(N, x => x.text === '@im lặng khuya rồi'); assert.equal(t.x.im, 1); await im('fb:im2', '@mọi người dậy đi', 't'); await cho(x => x.includes('dậy đi')); await doc.cancel(); assert.ok(!/event: (tin|bao)[^\n]*\n[^\n]*khuya rồi/.test(s), s); assert.equal((await X.conv(N)).conv.unread, truoc + 2); assert.ok((await X.conv(N)).conv.goi > 0, 'gọi cả nhóm thì có cả mình');
+});
+
 test('chuyển tệp giữa Messenger và nguồn khác: tệp của Zalo sang Messenger, tệp trên Messenger lấy ra để gửi nơi khác', { skip: BO }, async () => {
   const D = 'f1:0:901', b = Buffer.from('%PDF-1.4 hoá đơn thử'), f = path.join(thuMuc(), 'x.pdf'), K = X.A.kho; fs.writeFileSync(f, b); K.setConv({ acc: 'z1', zid: '40009', type: 0, name: 'An Vật Tư' }); const r = K.add({ id: 'z1:909001', conv: 'z1:0:40009', uid: '40009', who: 'An', self: 0, ts: Date.now(), kind: 'file', text: 'Hoá đơn.pdf', x: { name: 'Hoá đơn.pdf', size: b.length } });
   X.A.tep.ghi(r, 0, { path: f, name: 'Hoá đơn.pdf', mime: 'application/pdf', size: b.length, st: 'ok' }); await X.daGui(); const n = K.q('SELECT max(id) n FROM gui').get().n; assert.deepEqual((await X.goi('chuyen', { r: [r], toi: [D], chu: 'Xem giúp nhé' })).j, { ok: true, n: 2 }); await doi(() => X.A.hang.dong(n + 2)?.st === 'xong'); assert.equal(X.A.hang.dong(n + 1).st, 'xong');
@@ -142,6 +177,12 @@ test('tắt mở lại app thì tự nối lại, thiếu chương trình thì b
   const data = thuMuc(); let Y = await may(data); await Y.vao(); await Y.ok('f1'); await Y.gia('f1', { viec: 'tin', cuoc: '901', uid: '901', mid: 'fb:m1', chu: 'Giữ lại' }); await Y.tin('f1:0:901', x => x.text === 'Giữ lại'); const p = Y.A.cauMess.p; await Y.A.tat(); assert.ok(p.exitCode !== null, 'tắt app thì chương trình nối cũng tắt'); assert.equal(p.exitCode, 0);
   Y = await may(data); await Y.ok('f1'); await Y.A.tat(); Y = await may(data, { mess: { bin: '/khong/co' } }); const s = (await Y.goi('state')).j; assert.equal(s.mess, undefined); assert.equal(s.accs.find(a => a.id === 'f1').tt.st, 'dut'); assert.match(s.accs.find(a => a.id === 'f1').tt.loi, /chưa cài/); assert.equal((await Y.conv('f1:0:901')).tin.length, 1); await Y.A.tat();
   Y = await may(data); await Y.ok('f1'); assert.equal((await Y.goi('ngat', { acc: 'f1' })).st, 200); assert.equal(fs.existsSync(path.join(data, 'mess')), false); assert.equal(Y.A.kho.get('mess.khoa'), null); assert.equal(Y.A.cauMess.p, null); assert.equal((await Y.conv('f1:0:901')).tin.length, 1); const k = await Y.goi('mess/vao', { hieu: true, chu: CK.replace('900', '902'), acc: 'f1' }); assert.equal(k.st, 400); assert.match(k.j.loi, /tài khoản Messenger khác/); assert.equal(await Y.vao(CK.replace('900', '902')), 'f2'); await Y.ok('f2'); assert.equal(await Y.vao(), 'f1'); await Y.ok('f1'); await Y.A.tat();
+});
+
+test('xoá khỏi danh sách mà giữ tin rồi nối lại: ô hiện ra ngay từ lúc bắt đầu, đăng nhập hỏng thì thấy vì sao', { skip: BO }, async () => {
+  const Y = await may(thuMuc()); await Y.vao(); await Y.ok('f1'); await Y.gia('f1', { viec: 'tin', cuoc: '901', uid: '901', mid: 'fb:m1', chu: 'Giữ lại' }); await Y.tin('f1:0:901', x => x.text === 'Giữ lại'); assert.equal((await Y.goi('acc/bo', { acc: 'f1', kieu: 'cat' })).st, 200); assert.equal(await Y.acc('f1'), undefined);
+  assert.equal(await Y.vao(CK.replace('xs=ok', 'xs=xacminh')), 'f1'); assert.ok(await Y.acc('f1'), 'thấy ô ngay, không chờ đăng nhập xong'); await doi(async () => (await Y.acc('f1')).tt.loiVao); assert.equal((await Y.conv('f1:0:901')).tin.length, 1); assert.equal(await Y.vao(), 'f1'); await Y.ok('f1');
+  await Y.goi('acc/bo', { acc: 'f1', kieu: 'cat' }); assert.equal(await Y.vao(CK.replace('900', '902')), 'f2', 'người khác thì không lấy ô đang cất'); assert.equal(await Y.acc('f1'), undefined); await Y.A.tat();
 });
 
 test('không có gì của Messenger trong kho Telegram: nhật ký, bản chụp, tệp', { skip: BO }, async () => {

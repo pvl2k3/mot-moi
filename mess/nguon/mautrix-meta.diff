@@ -10,6 +10,50 @@ index e18e7c1..956d651 100644
  		m.Client = messagix.NewClient(
  			m.LoginMeta.Cookies,
  			m.UserLogin.Log.With().Str("component", "messagix").Logger(),
+diff --git a/pkg/connector/handlemeta.go b/pkg/connector/handlemeta.go
+index fd4ff59..9bb4830 100644
+--- a/pkg/connector/handlemeta.go
++++ b/pkg/connector/handlemeta.go
+@@ -20,6 +20,7 @@ import (
+ 
+ 	"go.mau.fi/mautrix-meta/pkg/messagix"
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/dgw"
++	"go.mau.fi/mautrix-meta/pkg/messagix/socket"
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/table"
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
+ 	"go.mau.fi/mautrix-meta/pkg/metaid"
+@@ -488,6 +489,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
+ 	tbl.LSUpsertReaction = slices.DeleteFunc(tbl.LSUpsertReaction, func(r *table.LSUpsertReaction) bool {
+ 		return r.Reaction == ""
+ 	})
++	m.observeMentionFormats(ctx, tbl)
+ 	upsert, insert := tbl.WrapMessages()
+ 	insert = slices.DeleteFunc(insert, m.handlePendingPoll)
+ 	for _, data := range tbl.WrapPollData() {
+@@ -640,6 +642,23 @@ func (m *MetaClient) handleDeleteMessage(tk handlerParams, msg *table.LSDeleteMe
+ 	return wrapMessageDelete(tk.Portal, tk.IsUncertainReceiver(), msg.MessageId)
+ }
+ 
++func (m *MetaClient) observeMentionFormats(ctx context.Context, tbl *table.LSTable) {
++	observe := func(threadID, senderID int64, ids, offsets, lengths, types string) {
++		m.Main.MsgConv.ObserveMentionFormat(ctx, &socket.MentionData{
++			MentionIDs: ids, MentionOffsets: offsets, MentionLengths: lengths, MentionTypes: types,
++		}, threadID, senderID)
++	}
++	for _, msg := range tbl.LSInsertMessage {
++		observe(msg.ThreadKey, msg.SenderId, msg.MentionIds, msg.MentionOffsets, msg.MentionLengths, msg.MentionTypes)
++	}
++	for _, msg := range tbl.LSUpsertMessage {
++		observe(msg.ThreadKey, msg.SenderId, msg.MentionIds, msg.MentionOffsets, msg.MentionLengths, msg.MentionTypes)
++	}
++	for _, msg := range tbl.LSDeleteThenInsertMessage {
++		observe(msg.ThreadKey, msg.SenderId, msg.MentionIds, msg.MentionOffsets, msg.MentionLengths, msg.MentionTypes)
++	}
++}
++
+ func (m *MetaClient) handleDeleteThenInsertMessage(tk handlerParams, msg *table.LSDeleteThenInsertMessage) bridgev2.RemoteEvent {
+ 	if !msg.IsUnsent {
+ 		zerolog.Ctx(tk.ctx).Warn().
 diff --git a/pkg/connector/login.go b/pkg/connector/login.go
 index 7f77665..e7bf8c4 100644
 --- a/pkg/connector/login.go
@@ -311,3 +355,538 @@ index 0636407..2ed0c41 100644
  	IGID                   string                        `json:"igid,omitempty"`
  	NativeSession          *types.NativeSession          `json:"native_session,omitempty"`
  	NativePushKeys         *pushcrypto.NativePushKeys    `json:"native_push_keys,omitempty"`
+diff --git a/pkg/msgconv/from-matrix.go b/pkg/msgconv/from-matrix.go
+index 29ef7f1..c2433f4 100644
+--- a/pkg/msgconv/from-matrix.go
++++ b/pkg/msgconv/from-matrix.go
+@@ -110,6 +110,7 @@ func (mc *MessageConverter) ToMeta(
+ 	switch content.MsgType {
+ 	case event.MsgText, event.MsgNotice, event.MsgEmote:
+ 		text, mentions := mc.HTMLParser.Parse(ctx, content, portal)
++		mc.fillCommandMentions(ctx, mentions, task.ThreadId, metaid.ParseUserLoginID(portal.Receiver))
+ 		task.MentionData = mentions.ToData()
+ 		task.Text = text
+ 	case event.MsgImage, event.MsgVideo, event.MsgAudio, event.MsgFile, event.MessageType(event.EventSticker.Type):
+diff --git a/pkg/msgconv/from-meta.go b/pkg/msgconv/from-meta.go
+index 0e71b94..10e48c6 100644
+--- a/pkg/msgconv/from-meta.go
++++ b/pkg/msgconv/from-meta.go
+@@ -27,6 +27,7 @@ import (
+ 	_ "image/jpeg"
+ 	_ "image/png"
+ 	"net/url"
++	"slices"
+ 	"strings"
+ 	"time"
+ 
+@@ -151,6 +152,9 @@ func (mc *MessageConverter) ToMatrix(
+ 		importantPartIDs = append(importantPartIDs, partID)
+ 	}
+ 	var urlPreviews []*table.WrappedXMA
++	var repeatedXMAs int
++	var repeatedNoticeIDs []networkid.PartID
++	var externalURLs []string
+ 	for i, xmaAtt := range msg.XMAAttachments {
+ 		partID := networkid.PartID(fmt.Sprintf("xma_attachment_%d", i))
+ 		ctx := context.WithValue(ctx, mediadl.ContextKeyPartID, partID)
+@@ -161,7 +165,18 @@ func (mc *MessageConverter) ToMatrix(
+ 		} else if xmaAtt.CTA != nil && strings.HasPrefix(xmaAtt.CTA.Type_, "xma_poll_") {
+ 			continue
+ 		}
+-		cm.Parts = append(cm.Parts, mc.xmaAttachmentToMatrix(ctx, xmaAtt)...)
++		xmaParts := mc.xmaAttachmentToMatrix(ctx, xmaAtt)
++		if repeated, wasNotice, externalURL := repeatsText(msg, xmaAtt, xmaParts); repeated {
++			repeatedXMAs++
++			if wasNotice {
++				repeatedNoticeIDs = append(repeatedNoticeIDs, partID)
++			}
++			if externalURL != "" && !slices.Contains(externalURLs, externalURL) && !strings.Contains(msg.Text, externalURL) {
++				externalURLs = append(externalURLs, externalURL)
++			}
++			continue
++		}
++		cm.Parts = append(cm.Parts, xmaParts...)
+ 		importantPartIDs = append(importantPartIDs, partID)
+ 	}
+ 	for i, sticker := range msg.Stickers {
+@@ -170,7 +185,11 @@ func (mc *MessageConverter) ToMatrix(
+ 		cm.Parts = append(cm.Parts, mc.stickerToMatrix(ctx, sticker))
+ 		importantPartIDs = append(importantPartIDs, partID)
+ 	}
+-	hasRelationSnippet := msg.ReplySnippet != "" && len(msg.XMAAttachments) > 0 && len(msg.XMAAttachments) != len(urlPreviews)
++	if len(externalURLs) > 1 {
++		// There's only space for one URL in the metadata.
++		msg.Text += "\n" + strings.Join(externalURLs[1:], "\n")
++	}
++	hasRelationSnippet := msg.ReplySnippet != "" && len(msg.XMAAttachments) != len(urlPreviews)+repeatedXMAs
+ 	if msg.Text != "" || hasRelationSnippet || len(urlPreviews) > 0 {
+ 		mentions, _ := (&socket.MentionData{
+ 			MentionIDs:     msg.MentionIds,
+@@ -195,6 +214,12 @@ func (mc *MessageConverter) ToMatrix(
+ 			}
+ 		}
+ 		extra := make(map[string]any)
++		if len(externalURLs) > 0 {
++			extra["external_url"] = externalURLs[0]
++		}
++		if slices.ContainsFunc(mentions, func(m socket.Mention) bool { return m.Type == socket.MentionTypeSilent }) {
++			extra[SilentMessageKey] = true
++		}
+ 		if hasRelationSnippet {
+ 			extra["com.beeper.relation_snippet"] = msg.ReplySnippet
+ 			// This is extremely hacky
+@@ -294,12 +319,21 @@ func (mc *MessageConverter) ToMatrix(
+ 		}
+ 	}
+ 
++	copySilentFlag(cm.Parts)
++	textPart := cm.Parts[len(cm.Parts)-1]
+ 	if cm.MergeCaption() {
+ 		// The MergeCaption method only does something if there are exactly two
+ 		// parts in the message, and we don't add text parts to the "important"
+ 		// slice, so we are safe to assume that if it returns true, then there is
+ 		// exactly one item in the slice and it is the media part ID.
+ 		cm.Parts[0].ID = importantPartIDs[0]
++		if _, hasExternalURL := cm.Parts[0].Extra["external_url"]; !hasExternalURL && len(externalURLs) > 0 {
++			cm.Parts[0].Extra["external_url"] = externalURLs[0]
++		}
++	} else if len(cm.Parts) == 1 && len(repeatedNoticeIDs) == 1 && repeatedXMAs == 1 && textPart.ID == metaid.MakeMessagePartID(0) {
++		// Before repeated notices were dropped, the text was merged into the notice as a caption.
++		// Keep the part ID it had then, so that messages in existing databases still match.
++		textPart.ID = repeatedNoticeIDs[0]
+ 	}
+ 	if len(urlPreviews) > 0 {
+ 		mc.reuploadURLPreviewImages(ctx, cm.Parts[len(cm.Parts)-1], urlPreviews)
+@@ -307,6 +341,64 @@ func (mc *MessageConverter) ToMatrix(
+ 	return cm, nil
+ }
+ 
++// SilentMessageKey marks messages whose sender asked Messenger not to notify anyone.
++const SilentMessageKey = "fi.mau.meta.silent"
++
++const metaAIMessengerID = 156025504001094
++
++// copySilentFlag makes sure that all parts of a silent message are marked as silent, not only the text.
++func copySilentFlag(parts []*bridgev2.ConvertedMessagePart) {
++	if !slices.ContainsFunc(parts, func(part *bridgev2.ConvertedMessagePart) bool { return part.Extra[SilentMessageKey] == true }) {
++		return
++	}
++	for _, part := range parts {
++		if part.Extra == nil {
++			part.Extra = make(map[string]any)
++		}
++		part.Extra[SilentMessageKey] = true
++	}
++}
++
++// repeatsText checks if an attachment has nothing to show that isn't already in the text of the message itself.
++//
++// Meta AI replies in group chats have the same reply both as the message text and as the title of an
++// attachment that has no media, and replies with a source have an attachment with only a link.
++// The official clients only show the reply once.
++func repeatsText(msg *table.WrappedMessage, att *table.WrappedXMA, parts []*bridgev2.ConvertedMessagePart) (repeated, wasNotice bool, externalURL string) {
++	text := strings.Join(strings.Fields(msg.Text), " ")
++	if text == "" || len(parts) != 1 {
++		return
++	}
++	part, content := parts[0], parts[0].Content
++	if part.Type != event.EventMessage || content == nil || content.URL != "" || content.File != nil || len(content.BeeperLinkPreviews) > 0 || content.BeeperActionMessage != nil {
++		return
++	}
++	fromAI := msg.SenderId == metaAIMessengerID
++	switch content.MsgType {
++	case event.MsgText:
++		partText := strings.Join(strings.Fields(content.Body), " ")
++		repeated = partText == text
++		if !repeated && fromAI && partText != "" {
++			// The attachment title and the text may be updated at different times while the reply is generated.
++			if strings.HasPrefix(text, partText) {
++				repeated = true
++			} else if strings.HasPrefix(partText, text) {
++				msg.Text = content.Body
++				repeated = true
++			}
++		}
++	case event.MsgNotice:
++		// If there was a URL, the notice means that the media couldn't be downloaded.
++		unsupported, _ := part.Extra["fi.mau.unsupported"].(bool)
++		wasNotice = fromAI && unsupported && att.PlayableUrl == "" && att.PreviewUrl == ""
++		repeated = wasNotice
++	}
++	if repeated {
++		externalURL, _ = part.Extra["external_url"].(string)
++	}
++	return
++}
++
+ func errorToNotice(err error, attachmentContainerType string) *bridgev2.ConvertedMessagePart {
+ 	errMsg := "Failed to transfer attachment"
+ 	if errors.Is(err, mediadl.ErrURLNotFound) {
+diff --git a/pkg/msgconv/from-whatsapp.go b/pkg/msgconv/from-whatsapp.go
+index c34dc7a..2ea6051 100644
+--- a/pkg/msgconv/from-whatsapp.go
++++ b/pkg/msgconv/from-whatsapp.go
+@@ -89,18 +89,20 @@ func (mc *MessageConverter) WhatsAppTextToMatrix(ctx context.Context, text *waCo
+ 				zerolog.Ctx(ctx).Err(err).Str("jid", jid).Msg("Failed to get user info for mentioned JID")
+ 				continue
+ 			}
+-			if !silent {
+-				content.Mentions.UserIDs = append(content.Mentions.UserIDs, mxid)
+-			}
++			content.Mentions.UserIDs = append(content.Mentions.UserIDs, mxid)
+ 			mentionText := "@" + jid
+ 			content.Body = strings.ReplaceAll(content.Body, mentionText, displayname)
+ 			content.FormattedBody = strings.ReplaceAll(content.FormattedBody, mentionText, fmt.Sprintf(`<a href="%s">%s</a>`, mxid.URI().MatrixToURL(), event.TextToHTML(displayname)))
+ 		}
+ 	}
+-	return &bridgev2.ConvertedMessagePart{
++	part := &bridgev2.ConvertedMessagePart{
+ 		Type:    event.EventMessage,
+ 		Content: content,
+ 	}
++	if silent {
++		part.Extra = map[string]any{SilentMessageKey: true}
++	}
++	return part
+ }
+ 
+ type MediaTransportContainer interface {
+@@ -959,6 +961,7 @@ func (mc *MessageConverter) WhatsAppToMatrix(
+ 			}}
+ 		}
+ 	}
++	copySilentFlag(cm.Parts)
+ 	if qm := evt.FBApplication.GetMetadata().GetQuotedMessage(); qm != nil {
+ 		pcp, _ := types.ParseJID(qm.GetParticipant())
+ 		// TODO what if participant is not set?
+diff --git a/pkg/msgconv/mentionformat.go b/pkg/msgconv/mentionformat.go
+new file mode 100644
+index 0000000..ddc86aa
+--- /dev/null
++++ b/pkg/msgconv/mentionformat.go
+@@ -0,0 +1,134 @@
++// mautrix-meta - A Matrix-Facebook Messenger and Instagram DM puppeting bridge.
++// Copyright (C) 2026 Tulir Asokan
++//
++// This program is free software: you can redistribute it and/or modify
++// it under the terms of the GNU Affero General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// This program is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU Affero General Public License for more details.
++//
++// You should have received a copy of the GNU Affero General Public License
++// along with this program.  If not, see <https://www.gnu.org/licenses/>.
++
++package msgconv
++
++import (
++	"context"
++	"strings"
++
++	"github.com/rs/zerolog"
++	"maunium.net/go/mautrix/bridgev2/database"
++
++	"go.mau.fi/mautrix-meta/pkg/messagix/socket"
++)
++
++// Mentions of the whole thread, silent messages and Meta AI don't have a documented format. The defaults below are
++// overridden by what the official clients of the people in the chats are seen using.
++
++type mentionIDKind string
++
++const (
++	mentionIDThread mentionIDKind = "thread"
++	mentionIDSender mentionIDKind = "sender"
++	mentionIDAI     mentionIDKind = "ai"
++	mentionIDZero   mentionIDKind = "zero"
++	mentionIDOther  mentionIDKind = "other"
++)
++
++type mentionFormat struct {
++	Type socket.MentionType
++	ID   mentionIDKind
++}
++
++var defaultMentionFormats = map[socket.MentionType]mentionFormat{
++	socket.MentionTypeThread: {socket.MentionTypeThread, mentionIDThread},
++	socket.MentionTypeSilent: {socket.MentionTypeSilent, mentionIDThread},
++	socket.MentionTypeAI:     {socket.MentionTypeAI, mentionIDAI},
++}
++
++const mentionFormatKeyPrefix database.Key = "meta_mention_format_"
++
++func (mc *MessageConverter) getMentionFormat(ctx context.Context, what socket.MentionType) mentionFormat {
++	if cached, ok := mc.mentionFormats.Load(what); ok {
++		return cached.(mentionFormat)
++	}
++	format := defaultMentionFormats[what]
++	mentionType, idKind, ok := strings.Cut(mc.Bridge.DB.KV.Get(ctx, mentionFormatKeyPrefix+database.Key(what)), " ")
++	if ok {
++		format = mentionFormat{socket.MentionType(mentionType), mentionIDKind(idKind)}
++	}
++	mc.mentionFormats.Store(what, format)
++	return format
++}
++
++// fillCommandMentions adds the IDs to the mentions that the HTML parser returned without one.
++func (mc *MessageConverter) fillCommandMentions(ctx context.Context, mentions socket.Mentions, threadID, selfID int64) {
++	for i := range mentions {
++		if _, ok := defaultMentionFormats[mentions[i].Type]; !ok || mentions[i].ID != 0 {
++			continue
++		}
++		format := mc.getMentionFormat(ctx, mentions[i].Type)
++		mentions[i].Type = format.Type
++		switch format.ID {
++		case mentionIDThread:
++			mentions[i].ID = threadID
++		case mentionIDSender:
++			mentions[i].ID = selfID
++		case mentionIDAI:
++			mentions[i].ID = metaAIMessengerID
++		}
++	}
++}
++
++// ObserveMentionFormat remembers how the official clients mention things other than people.
++// Only the kinds of the mentions are logged, not the IDs or the text.
++func (mc *MessageConverter) ObserveMentionFormat(ctx context.Context, data *socket.MentionData, threadID, senderID int64) {
++	if data.MentionIDs == "" {
++		return
++	}
++	mentions, err := data.Parse()
++	if err != nil {
++		return
++	}
++	for _, mention := range mentions {
++		what := mention.Type
++		if what == "" || what == socket.MentionTypeUnknown {
++			continue
++		} else if mention.ID == metaAIMessengerID {
++			what = socket.MentionTypeAI
++		} else if what == socket.MentionTypePerson {
++			continue
++		}
++		seen := mentionFormat{Type: mention.Type, ID: mentionIDOther}
++		switch mention.ID {
++		case metaAIMessengerID:
++			seen.ID = mentionIDAI
++		case threadID:
++			seen.ID = mentionIDThread
++		case senderID:
++			seen.ID = mentionIDSender
++		case 0:
++			seen.ID = mentionIDZero
++		}
++		if _, alreadySeen := mc.seenMentionFormats.LoadOrStore(seen, true); !alreadySeen {
++			zerolog.Ctx(ctx).Warn().Msgf("Saw mention format: type %q, id %s", seen.Type, seen.ID)
++		}
++		if _, ok := defaultMentionFormats[what]; !ok || seen.ID == mentionIDOther {
++			continue
++		}
++		current := mc.getMentionFormat(ctx, what)
++		if threadID == senderID && seen.ID == mentionIDThread {
++			// In a DM the thread has the same ID as the other user, so this doesn't tell which one is right.
++			seen.ID = current.ID
++		}
++		if seen == current || (what == socket.MentionTypeAI && seen.Type != socket.MentionTypeAI && seen.Type != socket.MentionTypePerson) {
++			continue
++		}
++		mc.mentionFormats.Store(what, seen)
++		mc.Bridge.DB.KV.Set(ctx, mentionFormatKeyPrefix+database.Key(what), string(seen.Type)+" "+string(seen.ID))
++	}
++}
+diff --git a/pkg/msgconv/msgconv.go b/pkg/msgconv/msgconv.go
+index c150f4a..db976af 100644
+--- a/pkg/msgconv/msgconv.go
++++ b/pkg/msgconv/msgconv.go
+@@ -17,6 +17,8 @@
+ package msgconv
+ 
+ import (
++	"sync"
++
+ 	"maunium.net/go/mautrix/bridgev2"
+ 
+ 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
+@@ -33,6 +35,9 @@ type MessageConverter struct {
+ 	HTMLParser      *textfmt.MatrixHTMLParser
+ 	DB              *metadb.MetaDB
+ 	DirectMedia     bool
++
++	mentionFormats     sync.Map
++	seenMentionFormats sync.Map
+ }
+ 
+ func New(br *bridgev2.Bridge, db *metadb.MetaDB) *MessageConverter {
+diff --git a/pkg/msgconv/textfmt/from-matrix.go b/pkg/msgconv/textfmt/from-matrix.go
+index 9000750..2d41aa5 100644
+--- a/pkg/msgconv/textfmt/from-matrix.go
++++ b/pkg/msgconv/textfmt/from-matrix.go
+@@ -17,6 +17,7 @@
+ package textfmt
+ 
+ import (
++	"cmp"
+ 	"context"
+ 	"regexp"
+ 	"slices"
+@@ -26,7 +27,9 @@ import (
+ 
+ 	"github.com/rs/zerolog"
+ 	"go.mau.fi/util/random"
++	"go.mau.fi/whatsmeow/proto/waCommon"
+ 	"go.mau.fi/whatsmeow/types"
++	"google.golang.org/protobuf/proto"
+ 	"maunium.net/go/mautrix/bridgev2"
+ 	"maunium.net/go/mautrix/event"
+ 	"maunium.net/go/mautrix/format"
+@@ -44,7 +47,7 @@ type MatrixHTMLParser struct {
+ func NewMatrixParser(b *bridgev2.Bridge) *MatrixHTMLParser {
+ 	mhp := &MatrixHTMLParser{b: b}
+ 	mhp.f = &format.HTMLParser{
+-		TabsToSpaces:   4,
++		TabsToSpaces:   -1,
+ 		Newline:        "\n",
+ 		HorizontalLine: "\n---\n",
+ 		PillConverter:  mhp.convertPill,
+@@ -70,13 +73,35 @@ func NewMatrixParser(b *bridgev2.Bridge) *MatrixHTMLParser {
+ 	return mhp
+ }
+ 
++// CommandMentionPrefix is the start of the localpart of pseudo user IDs that stand for the things
++// other than people that can be mentioned on Messenger. The rest of the localpart is the mention type.
++// The text of the pill is sent as-is.
++const CommandMentionPrefix = "@mention."
++
++func parseCommandMention(mxid string) (socket.MentionType, bool) {
++	rest, ok := strings.CutPrefix(mxid, CommandMentionPrefix)
++	if !ok {
++		return "", false
++	}
++	localpart, _, _ := strings.Cut(rest, ":")
++	switch mentionType := socket.MentionType(localpart); mentionType {
++	case socket.MentionTypeThread, socket.MentionTypeSilent, socket.MentionTypeAI:
++		return mentionType, true
++	default:
++		return "", false
++	}
++}
++
++// Parse converts Matrix HTML to text and mentions. For mentions of the whole thread, silent messages and Meta AI,
++// the ID in the returned mention is zero and has to be filled by the caller.
+ func (mhp *MatrixHTMLParser) Parse(ctx context.Context, content *event.MessageEventContent, portal *bridgev2.Portal) (string, socket.Mentions) {
+ 	if content.Format != event.FormatHTML {
+ 		return content.Body, nil
+ 	}
+ 	mentions := make([]*MetaMention, 0)
+ 
+-	parseCtx := format.NewContext(ctx)
++	// Every line break in the input is a <br>, and spaces must be sent the way they were typed.
++	parseCtx := format.NewContext(ctx).WithWhitespace()
+ 	parseCtx.ReturnData["mentions"] = &mentions
+ 	parseCtx.ReturnData["portal"] = portal
+ 	parsed := mhp.f.Parse(content.FormattedBody, parseCtx)
+@@ -96,7 +121,7 @@ func (mhp *MatrixHTMLParser) Parse(ctx context.Context, content *event.MessageEv
+ 			ID:     mention.UserID,
+ 			Offset: len(NewUTF16String(parsed[:mentionIndex])),
+ 			Length: len(NewUTF16String("@" + mention.Name)),
+-			Type:   socket.MentionTypePerson,
++			Type:   cmp.Or(mention.Type, socket.MentionTypePerson),
+ 		})
+ 	}
+ 
+@@ -135,18 +160,47 @@ func RoomMentionToMeta(text string, mentions socket.Mentions, threadID int64) (s
+ 	return text, mentions
+ }
+ 
+-func (mhp *MatrixHTMLParser) ParseWhatsApp(ctx context.Context, content *event.MessageEventContent, portal *bridgev2.Portal) (string, []string) {
++func (mhp *MatrixHTMLParser) ParseWhatsApp(ctx context.Context, content *event.MessageEventContent, portal *bridgev2.Portal) (string, []string, []*waCommon.Command) {
+ 	if content.Format != event.FormatHTML {
+-		return content.Body, nil
++		return content.Body, nil, nil
+ 	}
+ 	mentions := make([]string, 0)
++	commandMentions := make([]*MetaMention, 0)
+ 
+-	parseCtx := format.NewContext(ctx)
++	// Every line break in the input is a <br>, and spaces must be sent the way they were typed.
++	parseCtx := format.NewContext(ctx).WithWhitespace()
+ 	parseCtx.ReturnData["waMentions"] = &mentions
++	parseCtx.ReturnData["mentions"] = &commandMentions
+ 	parseCtx.ReturnData["portal"] = portal
+ 	parsed := mhp.f.Parse(content.FormattedBody, parseCtx)
+ 
+-	return parsed, mentions
++	var commands []*waCommon.Command
++	for _, mention := range commandMentions {
++		index := strings.Index(parsed, mention.Locator)
++		if index == -1 {
++			zerolog.Ctx(ctx).Warn().Any("mention", mention).Msg("Mention not found in parsed body")
++			continue
++		}
++		text := "@" + mention.Name
++		parsed = parsed[:index] + text + parsed[index+len(mention.Locator):]
++		var commandType waCommon.Command_CommandType
++		switch mention.Type {
++		case socket.MentionTypeThread:
++			commandType = waCommon.Command_EVERYONE
++		case socket.MentionTypeSilent:
++			commandType = waCommon.Command_SILENT
++		default:
++			// Meta AI can't read encrypted chats, so there's nothing to call.
++			continue
++		}
++		commands = append(commands, &waCommon.Command{
++			CommandType: commandType.Enum(),
++			Offset:      proto.Uint32(uint32(len(NewUTF16String(parsed[:index])))),
++			Length:      proto.Uint32(uint32(len(NewUTF16String(text)))),
++		})
++	}
++
++	return parsed, mentions, commands
+ }
+ 
+ const mentionLocator = "meta_mention_"
+@@ -155,6 +209,7 @@ type MetaMention struct {
+ 	Locator string
+ 	Name    string
+ 	UserID  int64
++	Type    socket.MentionType
+ }
+ 
+ func NewMetaMention(userID int64, name string) *MetaMention {
+@@ -169,6 +224,13 @@ func (mhp *MatrixHTMLParser) convertPill(displayname, mxid, eventID string, ctx
+ 	if len(mxid) == 0 || mxid[0] != '@' {
+ 		return format.DefaultPillConverter(displayname, mxid, eventID, ctx)
+ 	}
++	if mentionType, ok := parseCommandMention(mxid); ok {
++		mention := NewMetaMention(0, strings.TrimPrefix(displayname, "@"))
++		mention.Type = mentionType
++		mentions := ctx.ReturnData["mentions"].(*[]*MetaMention)
++		*mentions = append(*mentions, mention)
++		return mention.Locator
++	}
+ 	var userID int64
+ 	var username string
+ 	ghost, err := mhp.b.GetGhostByMXID(ctx.Ctx, id.UserID(mxid))
+diff --git a/pkg/msgconv/to-whatsapp.go b/pkg/msgconv/to-whatsapp.go
+index 871e1d5..8571a6e 100644
+--- a/pkg/msgconv/to-whatsapp.go
++++ b/pkg/msgconv/to-whatsapp.go
+@@ -49,10 +49,11 @@ import (
+ )
+ 
+ func (mc *MessageConverter) TextToWhatsApp(ctx context.Context, portal *bridgev2.Portal, content *event.MessageEventContent) *waCommon.MessageText {
+-	text, mentions := mc.HTMLParser.ParseWhatsApp(ctx, content, portal)
++	text, mentions, commands := mc.HTMLParser.ParseWhatsApp(ctx, content, portal)
+ 	return &waCommon.MessageText{
+ 		Text:         &text,
+ 		MentionedJID: mentions,
++		Commands:     commands,
+ 	}
+ }
+ 

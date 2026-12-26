@@ -2,7 +2,12 @@
 
 Chương trình nối Messenger của tài khoản Facebook cá nhân vào app Một mối. Chạy thành một tiến trình riêng cạnh app, nói chuyện với app qua stdin và stdout, mỗi dòng một JSON. Không mở cổng mạng nào.
 
-Phần nói chuyện với Facebook là của [mautrix-meta](https://github.com/mautrix/meta) và [mautrix-go](https://github.com/mautrix/go) (Tulir Asokan và những người đóng góp), phiên bản ghi trong `go.mod`. Thư mục `mautrix-meta/` là mã nguồn mautrix-meta commit fcd011b4fe66 có sửa một chỗ, đúng như `mautrix-meta.diff`: phiên đăng nhập nhớ trình duyệt đã sinh ra nó và khai đúng trình duyệt đó, thay cho một tên trình duyệt cố định.
+Phần nói chuyện với Facebook là của [mautrix-meta](https://github.com/mautrix/meta) và [mautrix-go](https://github.com/mautrix/go) (Tulir Asokan và những người đóng góp), phiên bản ghi trong `go.mod`. Thư mục `mautrix-meta/` là mã nguồn mautrix-meta commit fcd011b4fe66 có sửa mấy chỗ, đúng như `mautrix-meta.diff`:
+
+- Phiên đăng nhập nhớ trình duyệt đã sinh ra nó và khai đúng trình duyệt đó, thay cho một tên trình duyệt cố định.
+- Câu trả lời của Meta AI trong nhóm mang chữ ở hai chỗ (thân tin và phần kèm), chỉ lấy một.
+- Gửi được ba kiểu gọi không phải là người: cả nhóm, gửi không báo, Meta AI (tên giả `@mention.t`, `@mention.s`, `@mention.ai`). Cách Facebook ghi hai kiểu sau không có tài liệu, nên chương trình nhớ cách ghi của tin thật nhận về.
+- Tin có nhắc tên giữ nguyên khoảng trắng như lúc gõ.
 
 ## Giấy phép
 

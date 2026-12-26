@@ -247,3 +247,68 @@ test('hai tài khoản cùng ở một nhóm, ngắt một bên không đụng b
   n.xoa(); await n.gia('f1', { viec: 'tin', cuoc: '555', uid: '901', mid: 'fb:chung', chu: 'Cả nhà ơi' }); await n.doi(s => s.mid === 'fb:chung' && s.viec === 'tin');
   await n.dung();
 });
+
+const AI = '156025504001094', KIEU = (mention_types, mention_ids, mention_offsets = '0', mention_lengths = '8') => ({ mention_types, mention_ids, mention_offsets, mention_lengths });
+
+test('câu trả lời của Meta AI chỉ thành một tin, tin của người khác không bị gộp nhầm', async () => {
+  const n = await mo(); let so = 0;
+  const nhan = async (v, mid = `fb:mid.$ai${++so}`) => { await n.gia('f1', { viec: 'tin', loai: 'that', cuoc: '555', uid: AI, mid, ...v }); await n.doi(s => s.viec === 'tin' && s.mid.split('|')[0] === mid); await n.yen(120); return n.su.filter(s => s.viec === 'tin' && s.mid.split('|')[0] === mid); };
+  const dai = 'Trời hôm nay nắng.\n\n* Sáng: 25 độ\n* Chiều: 31 độ 😀';
+  let l = await nhan({ chu: dai, tieu: dai }); assert.equal(l.length, 1, JSON.stringify(l)); assert.equal(l[0].chu, dai); assert.equal(l[0].loai, 'text'); assert.equal(l[0].uid, AI); assert.equal(l[0].ai, 'Meta AI');
+  l = await nhan({ chu: dai, tieu: dai.replace(/\s+/g, ' ') }); assert.equal(l.length, 1); assert.equal(l[0].chu, dai); // khác nhau mỗi chỗ xuống dòng
+  l = await nhan({ chu: dai, tieu: dai.slice(0, 20) }); assert.equal(l.length, 1); assert.equal(l[0].chu, dai); // một bên mới có nửa câu thì giữ bên đủ
+  l = await nhan({ chu: dai.slice(0, 20), tieu: dai }); assert.equal(l.length, 1); assert.equal(l[0].chu, dai);
+  l = await nhan({ chu: '', tieu: dai }); assert.equal(l.length, 1); assert.equal(l[0].chu, dai); // chỉ có phần kèm thì không được mất
+  l = await nhan({ chu: dai, nguon: 'https://www.example.com/tim?q=1' }); assert.equal(l.length, 1); assert.equal(l[0].loai, 'text'); assert.equal(l[0].chu, dai); assert.equal(l[0].mo, 'https://www.example.com/tim?q=1');
+  // mã của câu có một nguồn giữ như trước, để tin cũ kéo về lại không thành tin thứ hai
+  assert.ok(l[0].mid.endsWith('|xma_attachment_0'), l[0].mid);
+  l = await nhan({ chu: dai, nguon: 'https://a.example/1 https://b.example/2 https://c.example/3' }); assert.equal(l.length, 1); assert.equal(l[0].mo, 'https://a.example/1'); assert.equal(l[0].chu, `${dai}\nhttps://b.example/2\nhttps://c.example/3`);
+  l = await nhan({ chu: 'Tranh đây', anh: 'xma', nguon: 'https://b.example/2' }); assert.equal(l.length, 1); assert.equal(l[0].loai, 'photo'); assert.equal(l[0].chu, 'Tranh đây'); assert.equal(l[0].mo, 'https://b.example/2');
+  l = await nhan({ chu: 'Tranh đây', anh: 'hong' }); assert.ok(l.some(s => s.loai === 'note' && /tệp/.test(s.chu)), JSON.stringify(l)); // ảnh không lấy được thì phải nói
+  // người thường: hai phần khác chữ nhau thì vẫn đủ hai phần, dù phần này là đầu của phần kia
+  l = await nhan({ uid: '901', chu: 'Xem bài này', tieu: 'Xem bài này hay lắm' }); assert.deepEqual(l.map(s => s.chu).sort(), ['Xem bài này', 'Xem bài này hay lắm']);
+  l = await nhan({ uid: '901', chu: 'Giống nhau', tieu: 'Giống nhau' }); assert.equal(l.length, 1);
+  l = await nhan({ uid: '901', chu: 'Missed video call', tieu: 'Missed video call', cta: 'xma_rtc_missed_video' }); assert.ok(l.some(s => s.loai === 'call' && s.goi.nho && s.goi.video), JSON.stringify(l)); // cuộc gọi vẫn là cuộc gọi
+  // hai tin khác nhau cùng một câu vẫn là hai tin
+  await nhan({ uid: '901', chu: 'Ok' }, 'fb:mid.$k1'); await nhan({ uid: '901', chu: 'Ok' }, 'fb:mid.$k2'); assert.equal(n.su.filter(s => s.viec === 'tin' && s.chu === 'Ok').length, 2);
+  await n.dung();
+});
+
+test('gọi cả nhóm, gửi không báo, hỏi Meta AI', async () => {
+  let n = await mo(); await n.gia('f1', { viec: 'cuoc', cuoc: '555' }); await n.gia('f1', { viec: 'cuoc', cuoc: '855' }); await n.gia('f1', { viec: 'cuoc', cuoc: '903' });
+  await n.doi(s => s.viec === 'phong' && s.conv === '855'); await n.doi(s => s.viec === 'phong' && s.conv === '903'); await n.yen(200); let t = 0;
+  const gui = async (conv, chu, nhac) => { await n.goi('gialay'); await n.goi('gui', { acc: 'f1', conv, chu, nhac, txn: String(7200000000000000000n + BigInt(++t)) }); const g = (await n.goi('gialay')).ds.find(x => x.startsWith('gui')); console.log('   ', g); return g; };
+  let g = await gui('555', '😀 @mọi người họp nhé @Mẹ', [{ loai: 't', vt: 3, dai: 10 }, { uid: '901', vt: 22, dai: 3 }]);
+  assert.ok(g.endsWith('that="😀 @mọi người họp nhé @Mẹ" nhac=t,p|555,901|3,22|10,3'), g);
+  g = await gui('555', '@im lặng để mai xem', [{ loai: 's', vt: 0, dai: 8 }]); assert.ok(g.endsWith('that="@im lặng để mai xem" nhac=s|555|0|8'), g);
+  g = await gui('555', '@Meta AI <b>1 & 2</b>\nxuống dòng', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith(`that="@Meta AI <b>1 & 2</b>\\nxuống dòng" nhac=ai|${AI}|0|8`), g);
+  g = await gui('555', '@Meta AI  hai  cách\n  thụt lề\n\n* gạch *đậm* _x_ [a](b)', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.includes('that="@Meta AI  hai  cách\\n  thụt lề\\n\\n* gạch *đậm* _x_ [a](b)"'), g); // chữ đi đúng như đã gõ
+  g = await gui('555', 'không nhắc ai @mọi người', undefined); assert.ok(!g.includes('nhac=') && !g.includes('html='), g);
+  g = await gui('555', '@bậy bạ', [{ loai: 'x', vt: 0, dai: 7 }, { loai: 't', vt: 3, dai: 90 }]); assert.ok(!g.includes('nhac='), g);
+  g = await gui('555', '@Meta AI\r\nmột\thai', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.includes('that="@Meta AI\\nmột\\thai"'), g);
+  // cuộc mã hoá đi đường khác
+  g = await gui('855', '😀 @mọi người ơi', [{ loai: 't', vt: 3, dai: 10 }]); assert.ok(g.endsWith('that="😀 @mọi người ơi" lenh=EVERYONE,3,10'), g);
+  g = await gui('903', '@im lặng ngủ đi', [{ loai: 's', vt: 0, dai: 8 }]); assert.ok(g.endsWith('that="@im lặng ngủ đi" lenh=SILENT,0,8'), g);
+  // có nhắc ai mà kèm tệp thì chữ đi thành tin riêng, để chỗ nhắc không mất
+  { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cau-nhac-')), anh = path.join(d, 'a.png'); fs.writeFileSync(anh, 'xxxxxx'); await n.goi('gialay'); const r = await n.goi('gui', { acc: 'f1', conv: '555', chu: '@Meta AI ảnh gì đây', nhac: [{ loai: 'ai', vt: 0, dai: 8 }], tep: { path: anh, ten: 'a.png', mime: 'image/png' }, txn: String(7300000000000000001n) }); assert.ok(r.chu.mid); const [x, y] = (await n.goi('gialay')).ds.filter(x => x.startsWith('gui')); assert.ok(/^gui 555 "" .*tep=m\.image/.test(x), x); assert.ok(y.endsWith(`nhac=ai|${AI}|0|8`), y); fs.rmSync(d, { recursive: true }); }
+  g = await gui('855', '@Meta AI ơi', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith('that="@Meta AI ơi"'), g);
+  for (const [c, kin] of [['555', false], ['855', true], ['903', true]]) assert.equal((await n.goi('tv', { acc: 'f1', conv: c })).kin, kin, c);
+  // máy của người khác gửi kiểu nào thì từ đó theo kiểu ấy, và nhớ qua lần mở sau
+  const nhan = async (mid, uid, chu, kieu) => { await n.gia('f1', { viec: 'tin', loai: 'that', cuoc: '555', uid, mid, chu, kieu }); return n.doi(s => s.viec === 'tin' && s.mid === mid); };
+  let s = await nhan('fb:n1', '901', '@Meta AI chào', KIEU('p', AI)); assert.ok(!s.nhac);
+  g = await gui('555', '@Meta AI chào', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith(`nhac=p|${AI}|0|8`), g);
+  s = await nhan('fb:n2', '901', '@mọi người ơi', KIEU('t', '555', '0', '10')); assert.equal(s.nhac, true); assert.ok(!s.im);
+  s = await nhan('fb:n3', '901', '@im lặng ơi', KIEU('s', '901')); assert.equal(s.im, true); assert.ok(!s.nhac);
+  g = await gui('555', '@im lặng ơi', [{ loai: 's', vt: 0, dai: 8 }]); assert.ok(g.endsWith('nhac=s|900|0|8'), g); // kiểu kèm mã người gửi thì mình gửi mã của mình
+  // một với một thì mã cuộc cũng là mã người gửi, không đủ để đổi điều đã biết
+  await n.gia('f1', { viec: 'tin', loai: 'that', cuoc: '901', uid: '901', mid: 'fb:n5', chu: '@im lặng ơi', kieu: KIEU('s', '901') }); await n.doi(s => s.mid === 'fb:n5'); g = await gui('555', '@im lặng ơi', [{ loai: 's', vt: 0, dai: 8 }]); assert.ok(g.endsWith('nhac=s|900|0|8'), g);
+  await nhan('fb:n6', '901', '@Meta AI chào', KIEU('', AI)); g = await gui('555', '@Meta AI chào', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith(`nhac=p|${AI}|0|8`), g); // kiểu để trống thì không học theo
+  // im lặng mà có nhắc tên mình thì vẫn là nhắc mình, ảnh gửi im lặng thì cả tin là im lặng
+  s = await nhan('fb:n7', '901', '@im lặng @Tôi mai nhé', { mention_ids: '901,900', mention_types: 's,p', mention_offsets: '0,9', mention_lengths: '8,4' }); assert.equal(s.im, true); assert.equal(s.nhac, true);
+  await n.gia('f1', { viec: 'tin', loai: 'that', cuoc: '555', uid: '901', mid: 'fb:n8', chu: '@im lặng xem ảnh', anh: 'kem', kieu: KIEU('s', '901') }); s = await n.doi(s => s.viec === 'tin' && s.mid?.startsWith('fb:n8')); assert.equal(s.loai, 'photo'); assert.equal(s.im, true);
+  s = await nhan('fb:n4', '901', '@gì đó', KIEU('t', '123456', '0', '6')); // mã lạ thì chỉ ghi nhật ký, không theo
+  g = await gui('555', '@mọi người', [{ loai: 't', vt: 0, dai: 10 }]); assert.ok(g.endsWith('nhac=t|555|0|10'), g);
+  const { dir, khoa: k } = n; await n.dung(); n = new Noi(BIN); await n.goi('mo', { dir, khoa: k }); await n.doi(s => s.viec === 'tt' && s.st === 'ok');
+  g = await gui('555', '@Meta AI chào', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith(`nhac=p|${AI}|0|8`), g);
+  await n.dung();
+});

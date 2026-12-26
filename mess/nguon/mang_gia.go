@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"go.mau.fi/util/configupgrade"
+	"go.mau.fi/util/exhttp"
 	"go.mau.fi/util/l10n"
 	"go.mau.fi/util/ptr"
 	"maunium.net/go/mautrix/bridgev2"
@@ -27,7 +28,13 @@ import (
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/mediaproxy"
 
+	"go.mau.fi/mautrix-meta/pkg/connector"
 	"go.mau.fi/mautrix-meta/pkg/messagix/loginerrors"
+	"go.mau.fi/mautrix-meta/pkg/messagix/socket"
+	"go.mau.fi/mautrix-meta/pkg/messagix/table"
+	"go.mau.fi/mautrix-meta/pkg/metaid"
+	"go.mau.fi/mautrix-meta/pkg/msgconv"
+	"go.mau.fi/mautrix-meta/pkg/msgconv/mediadl"
 )
 
 type MangGia struct {
@@ -38,6 +45,7 @@ type MangGia struct {
 	hong string // "chac" | "khongro": lần gửi kế tiếp hỏng kiểu nào
 	tep  map[string][]byte
 	cu   map[string][]*bridgev2.BackfillMessage // tin cũ từng cuộc, mới nhất nằm cuối
+	mc   *msgconv.MessageConverter              // phần đổi tin THẬT của thư viện, để thử đúng thứ sẽ chạy
 }
 
 var mangGia *MangGia
@@ -50,7 +58,9 @@ func moMang() (Mang, error) {
 	return mangGia, nil
 }
 
-var tenGia = map[string]string{"900": "Chủ Tài Khoản", "901": "Mẹ", "902": "Anh Hai", "903": "Bạn Cũ"}
+var tenGia = map[string]string{"900": "Chủ Tài Khoản", "901": "Mẹ", "902": "Anh Hai", "903": "Bạn Cũ", metaAI: "Meta AI"}
+
+const metaAI = "156025504001094"
 
 func (g *MangGia) ghi(f string, a ...any) {
 	g.mu.Lock()
@@ -66,13 +76,13 @@ func (g *MangGia) lay() []string {
 	return x
 }
 
-func (g *MangGia) Init(br *bridgev2.Bridge)    { g.br = br }
+func (g *MangGia) Init(br *bridgev2.Bridge)    { g.br, g.mc = br, msgconv.New(br, nil) }
 func (g *MangGia) Start(context.Context) error { return nil }
 func (g *MangGia) GetName() bridgev2.BridgeName {
 	return bridgev2.BridgeName{NetworkID: "gia", DisplayName: "Giả"}
 }
 func (g *MangGia) GetDBMetaTypes() database.MetaTypes {
-	return database.MetaTypes{}
+	return (&connector.MetaConnector{}).GetDBMetaTypes()
 }
 func (g *MangGia) GetCapabilities() *bridgev2.NetworkGeneralCapabilities {
 	return &bridgev2.NetworkGeneralCapabilities{ImplicitReadReceipts: true, DeleteAllParts: true}
@@ -204,6 +214,21 @@ func (k *KhachGia) thongTinCuoc(cuoc string, con bool) *bridgev2.ChatInfo {
 		x.Members.OtherUserID = networkid.UserID(cuoc)
 	}
 	x.Type = &loai
+	kieu := table.ONE_TO_ONE
+	switch {
+	case cuoc == "903":
+		kieu = table.ENCRYPTED_OVER_WA_ONE_TO_ONE
+	case cuoc[0] == '8': // nhóm mã hoá
+		kieu = table.ENCRYPTED_OVER_WA_GROUP
+	case loai == database.RoomTypeDefault:
+		kieu = table.GROUP_THREAD
+	}
+	x.ExtraUpdates = func(_ context.Context, p *bridgev2.Portal) bool {
+		pm := p.Metadata.(*metaid.PortalMetadata)
+		doi := pm.ThreadType != kieu
+		pm.ThreadType = kieu
+		return doi
+	}
 	for _, u := range ds {
 		x.Members.Members = append(x.Members.Members, bridgev2.ChatMember{EventSender: k.ai(u), UserInfo: thongTin(u)})
 	}
@@ -255,6 +280,25 @@ func (k *KhachGia) HandleMatrixMessage(ctx context.Context, m *bridgev2.MatrixMe
 	chu := m.Content.Body
 	if m.Content.URL != "" {
 		chu = m.Content.GetCaption()
+	}
+	if m.Content.FormattedBody != "" { // đúng thứ thư viện sẽ gửi cho Facebook
+		if m.Portal.Metadata.(*metaid.PortalMetadata).ThreadType.IsWhatsApp() {
+			t := k.g.mc.TextToWhatsApp(ctx, m.Portal, m.Content)
+			tl += fmt.Sprintf(" that=%q", t.GetText())
+			for _, l := range t.GetCommands() {
+				tl += fmt.Sprintf(" lenh=%s,%d,%d", l.GetCommandType(), l.GetOffset(), l.GetLength())
+			}
+		} else {
+			viec, err := k.g.mc.ToMeta(ctx, nil, m.Event, m.Content, nil, nil, 1, false, m.Portal, 0)
+			if err != nil {
+				return nil, err
+			}
+			t := viec[0].(*socket.SendMessageTask)
+			tl += fmt.Sprintf(" that=%q", t.Text)
+			if d := t.MentionData; d != nil {
+				tl += fmt.Sprintf(" nhac=%s|%s|%s|%s", d.MentionTypes, d.MentionIDs, d.MentionOffsets, d.MentionLengths)
+			}
+		}
 	}
 	k.g.ghi("gui %s %q txn=%s%s%s", m.Portal.ID, chu, m.InputTransactionID, tep, tl)
 	return &bridgev2.MatrixMessageResponse{DB: &database.Message{ID: networkid.MessageID(fmt.Sprintf("fb:gui%d", so)), SenderID: networkid.UserID(k.l.ID), Timestamp: time.Now()}}, nil
@@ -339,6 +383,49 @@ type viecGia struct {
 	So   int    `json:"so"`
 	St   string `json:"st"`
 	Nhac bool   `json:"nhac"`
+	// Loai "that": tin dựng từ bảng của Facebook, đổi bằng đúng mã của thư viện
+	Tieu  string              `json:"tieu"`  // tiêu đề của phần kèm không có ảnh
+	Nguon string              `json:"nguon"` // link nguồn của phần kèm, nhiều link thì cách nhau một khoảng trắng
+	Cta   string              `json:"cta"`   // loại nút của phần kèm, như xma_rtc_missed_video là cuộc gọi
+	Anh   string              `json:"anh"`   // "kem": tin có ảnh gửi kèm, "xma": phần kèm có ảnh, "hong": phần kèm có ảnh mà không tải được
+	Kieu  *socket.MentionData `json:"kieu"`
+}
+
+// that dựng một tin như bảng Facebook gửi về rồi đổi bằng mã thật của thư viện.
+func (g *MangGia) that(ctx context.Context, k *KhachGia, p *bridgev2.Portal, y bridgev2.MatrixAPI, v *viecGia) (*bridgev2.ConvertedMessage, error) {
+	so := func(s string) int64 { n, _ := strconv.ParseInt(s, 10, 64); return n }
+	m := &table.WrappedMessage{LSInsertMessage: &table.LSInsertMessage{Text: v.Chu, SenderId: so(v.Uid), ThreadKey: so(v.Cuoc), MessageId: v.Mid}}
+	if d := v.Kieu; d != nil {
+		m.MentionIds, m.MentionTypes, m.MentionOffsets, m.MentionLengths = d.MentionIDs, d.MentionTypes, d.MentionOffsets, d.MentionLengths
+		g.mc.ObserveMentionFormat(ctx, d, m.ThreadKey, m.SenderId)
+	}
+	xma := func(tieu, nguon, anh string) {
+		x := &table.WrappedXMA{LSInsertXmaAttachment: &table.LSInsertXmaAttachment{TitleText: tieu, PreviewUrl: anh}}
+		if nguon != "" || v.Cta != "" {
+			x.CTA = &table.LSInsertAttachmentCta{ActionUrl: nguon, Type_: v.Cta}
+		}
+		m.XMAAttachments = append(m.XMAAttachments, x)
+	}
+	g.mc.DirectMedia = v.Anh != "hong"
+	switch v.Anh {
+	case "kem":
+		m.BlobAttachments = append(m.BlobAttachments, &table.LSInsertBlobAttachment{AttachmentType: table.AttachmentTypeImage, AttachmentFbid: "1", Filename: "a.png", PreviewUrl: "https://example.com/a.png", PreviewUrlMimeType: "image/png"})
+	case "xma":
+		xma("", "", "https://example.com/a.png")
+	case "hong":
+		mediadl.SetHTTP(exhttp.SensibleClientSettings)
+		xma("", "", "http://127.0.0.1:9/a.png")
+	}
+	for i, n := range strings.Fields(v.Nguon) {
+		xma(v.Tieu, n, "")
+		if i == 0 {
+			v.Tieu = ""
+		}
+	}
+	if v.Tieu != "" || (v.Cta != "" && v.Nguon == "") {
+		xma(v.Tieu, "", "")
+	}
+	return g.mc.ToMatrix(ctx, p, nil, k.l, y, networkid.MessageID(v.Mid), m)
 }
 
 func (g *MangGia) khach(acc string) *KhachGia {
@@ -447,6 +534,13 @@ func (g *MangGia) dua(acc string, v *viecGia) error {
 	case "tin":
 		m := meta(bridgev2.RemoteEventMessage)
 		m.CreatePortal = true
+		if v.Loai == "that" {
+			e = &simplevent.Message[any]{EventMeta: m, ID: networkid.MessageID(v.Mid),
+				ConvertMessageFunc: func(ctx context.Context, p *bridgev2.Portal, y bridgev2.MatrixAPI, _ any) (*bridgev2.ConvertedMessage, error) {
+					return g.that(ctx, k, p, y, v)
+				}}
+			break
+		}
 		if v.Loai == "nangcap" { // tin mã hoá tới lại, lần này mở được
 			m.Type = bridgev2.RemoteEventMessageUpsert
 			v.Loai = ""

@@ -17,6 +17,8 @@
 package msgconv
 
 import (
+	"sync"
+
 	"maunium.net/go/mautrix/bridgev2"
 
 	"go.mau.fi/mautrix-meta/pkg/messagix/types"
@@ -33,6 +35,9 @@ type MessageConverter struct {
 	HTMLParser      *textfmt.MatrixHTMLParser
 	DB              *metadb.MetaDB
 	DirectMedia     bool
+
+	mentionFormats     sync.Map
+	seenMentionFormats sync.Map
 }
 
 func New(br *bridgev2.Bridge, db *metadb.MetaDB) *MessageConverter {

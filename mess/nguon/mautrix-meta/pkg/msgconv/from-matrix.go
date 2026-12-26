@@ -110,6 +110,7 @@ func (mc *MessageConverter) ToMeta(
 	switch content.MsgType {
 	case event.MsgText, event.MsgNotice, event.MsgEmote:
 		text, mentions := mc.HTMLParser.Parse(ctx, content, portal)
+		mc.fillCommandMentions(ctx, mentions, task.ThreadId, metaid.ParseUserLoginID(portal.Receiver))
 		task.MentionData = mentions.ToData()
 		task.Text = text
 	case event.MsgImage, event.MsgVideo, event.MsgAudio, event.MsgFile, event.MessageType(event.EventSticker.Type):

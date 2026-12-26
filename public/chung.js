@@ -1,5 +1,5 @@
 /* Phần dùng chung: tiện ích, gọi máy chủ, hộp thoại. Mọi chữ lấy từ tin nhắn đều qua esc() trước khi vào HTML. */
-import { MA } from './bieu.js';
+import { VE, doiMa, veV } from './bieu.js';
 export const $ = (s, r = document) => r.querySelector(s), MAIN = $('#main');
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const p2 = n => String(n).padStart(2, '0'), so = n => Number(n || 0).toLocaleString('vi-VN');
@@ -11,14 +11,17 @@ export const tm = x => { const b = back(x); return b <= 0 ? hm(x) : b === 1 ? 'H
 export const cho = x => { const m = Math.max(1, Math.round((Date.now() - x) / 6e4)); return m < 60 ? m + ' phút' : m < 1440 ? Math.round(m / 60) + ' giờ' : Math.round(m / 1440) + ' ngày'; };
 export const mb = b => !b ? '' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : b < 1073741824 ? (b / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' MB' : (b / 1073741824).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' GB';
 /** Chữ của tin: link bấm được, mã biểu cảm của Zalo thành hình */
-/** dai: chữ của liên kết dài hơn mức này thì cắt bớt, bấm vào vẫn mở đúng địa chỉ đầy đủ */
-export const link = (s, dai = 0) => esc(s).replace(/https?:\/\/[^\s<]+|\/-[a-z]+/g, u => { if (u[0] === '/') return MA[u] || u; const c = /(?:&quot;|&#39;|&gt;|[.,;:!?)\]])+$/.exec(u)?.[0] || '', h = u.slice(0, u.length - c.length); return `<a href="${h}" target="_blank" rel="noopener noreferrer"${dai && h.length > dai ? ` title="${h}"` : ''}>${dai && h.length > dai ? `${h.slice(0, dai).replace(/&[^;]*$/, '')}…` : h}</a>${c}`; });
-/** Mã biểu cảm trong dòng tóm tắt, chưa qua esc */
-export const bieu = s => String(s ?? '').replace(/\/-[a-z]+/g, u => MA[u] || u);
+/** dai: chữ của liên kết dài hơn mức này thì cắt bớt, bấm vào vẫn mở đúng địa chỉ đầy đủ. conv: cuộc trò chuyện chứa chữ này, để biết có phải mã biểu cảm của Zalo không */
+export const link = (s, dai = 0, conv = '') => String(s ?? '').split(/(https?:\/\/\S+)/).map((t, i) => { if (i % 2 === 0) return bieuH(t, conv); const u = esc(t), c = /(?:&quot;|&#39;|&gt;|[.,;:!?)\]])+$/.exec(u)?.[0] || '', h = u.slice(0, u.length - c.length); return `<a href="${h}" target="_blank" rel="noopener noreferrer"${dai && h.length > dai ? ` title="${h}"` : ''}>${dai && h.length > dai ? `${h.slice(0, dai).replace(/&[^;]*$/, '')}…` : h}</a>${c}`; }).join('');
+/** Mã biểu cảm thành hình, còn là chữ thường, chưa qua esc */
+export const bieu = (s, conv = '') => doiMa(s, conv);
+/** Như bieu nhưng ra HTML đã qua esc, có cả hình tự vẽ */
+export const bieuH = (s, conv = '') => esc(doiMa(s, conv, VE)).replaceAll(VE, veV);
 const I = {
   may: '<path d="M7.500 18.500a4 4 0 0 1-.6-7.950 5.500 5.500 0 0 1 10.500-1.050 4.500 4.500 0 0 1-.4 9z"/>',
   trang: '<path d="M19.5 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
   nay: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>', thu: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 2.5h4l1-2.5h5"/>',
+  mat: '<path d="M3 12s3.400-6 9-6 9 6 9 6-3.400 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.600"/>', kenh: '<path d="M4 10v4h3l8 4.500V5.500L7 10z"/><path d="M18 9.500a3.500 3.500 0 0 1 0 5M7.500 14.500 9 19h2"/>',
   ttin: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11.500v4.500"/><path d="M12 8.200h.01" stroke-width="2.400"/>', hoi: '<path d="M4 5h16v11H11l-4.5 4V16H4z"/><path d="M9.8 9.2a2.2 2.2 0 1 1 2.9 2.1c-.5.2-.7.5-.7 1M12 13.9v.1"/>', cai: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   zalo: '<path d="M4 5h16v11H11l-4.5 4V16H4z"/>', mess: '<path d="M12 4c-4.700 0-8.300 3.300-8.300 7.600 0 2.300 1 4.300 2.800 5.700v3.400l3-1.700c.8.200 1.600.3 2.500.3 4.700 0 8.300-3.400 8.300-7.700S16.700 4 12 4z"/><path d="m7.500 13.700 3-3.300 2.600 2 3.400-2.300-3 3.300-2.600-2z"/>', wx: '<path d="M9.500 4C5.900 4 3 6.400 3 9.400c0 1.700.9 3.200 2.400 4.200l-.6 2 2.300-1.200c.8.200 1.600.3 2.400.3"/><path d="M16 9.400c-3.100 0-5.500 2-5.500 4.600s2.400 4.600 5.500 4.600c.7 0 1.300-.1 1.900-.3l1.900 1-.5-1.700c1-.8 1.700-2.100 1.700-3.600 0-2.600-2.300-4.600-5-4.600z"/><path d="M9.500 14.700C9.400 11 12.300 8.900 16 9.400 15.300 6.300 12.700 4 9.500 4M7.200 8h.01M11.600 8h.01M14.200 13h.01M17.800 13h.01"/>', tele: '<path d="M20 5 3.5 11.500l5 2L18 7l-7 8 5.500 4z"/><path d="m8.500 13.500 1 5.500 2.300-3.300"/>', mail: '<path d="M3.5 6h17v12h-17z"/><path d="m4 7 8 6 8-6"/>', tim: '<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>', lui: '<path d="M15 5l-7 7 7 7"/>', vao: '<path d="m9 5 7 7-7 7"/>',
   gio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>', file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', khoa: '<path d="M6 11h12v9H6z"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -62,7 +65,13 @@ export const acc = id => ST.accs.find(a => a.id === id) || { id, name: id, tu: i
 /** Hiện thông báo của máy. Điện thoại Android chỉ cho hiện qua service worker, chỗ khác thì hiện thẳng. u là chỗ mở ra khi bấm. */
 export const hienTB = async (t, o, u) => {
   const r = await navigator.serviceWorker?.getRegistration().catch(() => null); if (r?.active) return r.showNotification(t, { icon: 'icon-192.png', ...o, data: { u } });
-  const n = new Notification(t, { icon: 'icon.svg', ...o }); n.onclick = () => { focus(); H.go(u); n.close(); };
+  const n = new Notification(t, { icon: 'icon.svg', ...o, data: { u } }); n.onclick = () => { focus(); denBao(u); n.close(); }; // data.u: app Windows đọc để biết bấm vào thì mở đâu
+};
+/** Bấm vào thông báo thì phải thấy ngay chỗ đó: khung xem ảnh, bảng đang che thì đóng. Bảng còn gì chưa lưu hay đang chờ quét mã thì giữ lại và nói rõ. */
+export const denBao = u => {
+  u ||= 'viec'; if (!ST || $('#app').hidden) return history.replaceState(null, '', '#' + encodeURIComponent(u)); // chưa vào app thì để dành, vào xong là mở
+  S.xem = false; H.go(u); if (!D.open) return; const c = doDang() || (D.querySelector('[data-giu]') && 'Bảng này đang chờ.'); if (c) { nhun(); return toast(`${c} Chỗ cần xem đang mở sẵn phía sau, đóng bảng là thấy.`, null, 9000); }
+  D.addEventListener('close', () => { if (D.open && VELAI[D.className]) D.close(); }, { once: true }); D.close(); // bảng mở đè lên khung xem ảnh thì đóng xong khung xem tự hiện lại, đóng luôn
 };
 export const hash = () => decodeURIComponent(location.hash.slice(1));
 export const moTin = (c, r) => H.go(`tin-${c}${r ? '~' + r : ''}`);
@@ -104,7 +113,8 @@ export const dlg = (h, b, k = '') => moBang(k, `<div><div class="row"><h2 id="dl
    Cả lúc nhấn lẫn lúc thả đều phải ở ngoài, và bảng mở được một lúc rồi, để người quen bấm đúp không làm bảng vừa hiện đã tắt. */
 const O_NHAP = 'input:not([type=search],[type=hidden],[type=checkbox],[type=radio],[readonly],[data-c]),textarea:not([readonly]),select:not([data-c])', nhun = () => { if (!matchMedia('(prefers-reduced-motion:reduce)').matches) D.animate([{ scale: 1 }, { scale: 1.015 }, { scale: 1 }], 180); };
 /** Bảng còn gì chưa lưu không. Công tắc và ô có data-c thì bấm là lưu ngay nên không tính. */
-const doDang = () => DD.hoi?.() || ([...D.querySelectorAll('input:not([type=search],[type=hidden],[data-c]),textarea')].some(x => !x.closest('[popover]') && (['checkbox', 'radio'].includes(x.type) ? x.checked !== x.defaultChecked : x.value !== x.defaultValue)) && 'Bảng còn chữ chưa lưu.');
+const doDang = () => DD.hoi?.() || ([...D.querySelectorAll('input:not([type=search],[type=hidden],[data-c]),textarea,select:not([data-c]),[contenteditable]')].some(x => !x.closest('[popover]') && (x.matches('select,[contenteditable]') ? x.daSua : ['checkbox', 'radio'].includes(x.type) ? x.checked !== x.defaultChecked : x.value !== x.defaultValue)) && 'Bảng còn chữ chưa lưu.');
+D.addEventListener('input', e => { const x = e.target.closest?.('select,[contenteditable]'); if (x) x.daSua = true; }); // ô chọn và ô chữ có kiểu không tự nhớ lúc mở là gì, nên ghi lại khi có người sửa
 const giuBang = () => !['pic', 'kk', 'pdf'].includes(D.className) && ([...D.querySelectorAll(`[data-giu],${O_NHAP}`)].some(x => !x.closest('[popover]')) || !!doDang());
 /** Viền trong của bảng cũng tính là D, nên phải so toạ độ mới biết là ở ngoài thật */
 const oNgoai = e => { if (e.target !== D) return false; const r = D.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };

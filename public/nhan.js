@@ -65,7 +65,7 @@ const suaNhan = (t, gan = '') => { const hex = (t.hex || MAU[6][0]).toUpperCase(
 export const formNhan = async (k, d, f) => { if (k !== 'the') return false; const [id, ...c] = f.dataset.v.split(' '), conv = c.join(' '), san = conv && ST.the.find(t => flat(t.ten) === flat(d.ten.trim())), r = san ? { id: san.id, ds: ST.the } : await api('the', { id: Number(id) || undefined, ten: d.ten, hex: d.hex }); ST.the = r.ds; if (conv) { D.close(); await ganBao(conv, r.id, true, S.ds.find(x => x.id === conv)?.the || []); } else veQL(); veDau(); H.veLai(); return true; };
 
 export const ANH = {
-  nhanloc: async (x, e) => { if (Date.now() - dong < 400 && e.closest('.nhb')) { dong = 0; return; } const p = canh(e); if (S.acc && DEM?.acc !== S.acc) await napDem(); mo({ k: 'loc' }, ...p); return napDem(); },
+  nhanloc: async (x, e) => { if (Date.now() - dong < 400 && e.closest('.nhb')) { dong = 0; return; } const p = e.closest('#menu') ? noiMo() : canh(e); if (S.acc && DEM?.acc !== S.acc) await napDem(); mo({ k: 'loc' }, ...p); return napDem(); },
   nhtt: async x => { await khoiAn(); S.tab = x; return loc(); }, nhbo: () => { boNhan(); if (['goi', 'luutru'].includes(S.tab)) S.tab = 'all'; return loc(); },
   nhloc: async x => { await khoiAn(); if (x === 'la') S.la = !S.la; else { const t = Number(x); S.the = S.the.includes(t) ? S.the.filter(i => i !== t) : [...S.the, t]; } return loc(); },
   gankthe: async (x, e) => { const id = x || S.conv, p = e.closest('#menu') ? noiMo() : canh(e); anMenu(); const c = S.ds.find(c => c.id === id) || (S.c?.id === id && S.c); let co = c && c.the; if (!c) co = (await api(`tt?id=${encodeURIComponent(id)}`)).the; mo({ k: 'gan', id, co: co || [], mot: laZalo(id) }, ...p); },

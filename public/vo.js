@@ -11,7 +11,7 @@
     cuoc: c => gui({ v: 'cuoc', c: c && { so: c.so, st: c.st, ten: c.ten, anh: typeof c.anh === 'string' ? c.anh : '', di: !!c.di, video: !!c.video, giay: c.giay || 0, cam: !!c.cam, ghi: c.ghi || '', ly: c.ly || '' } }),
     get nghe() { return f; }, set nghe(g) { f = g; if (cuoi !== undefined) g(cuoi); },
     nhan(d) {
-      if (d.t === 'tra') { const c = cho.get(d.i); cho.delete(d.i); if (d.loi) c?.[1](new Error(d.loi)); else c?.[0](d.kq); } else if (d.t === 'goi') { cuoi = d.goi || null; f?.(cuoi); } else if (d.t === 'mo') location.hash = d.u; else if (d.t === 'tep') ngheTep?.(d.d); else if (d.t === 'vao') { vao = d.d; ngheVao?.(vao); }
+      if (d.t === 'tra') { const c = cho.get(d.i); cho.delete(d.i); if (d.loi) c?.[1](new Error(d.loi)); else c?.[0](d.kq); } else if (d.t === 'goi') { cuoi = d.goi || null; f?.(cuoi); } else if (d.t === 'mo') { if (dispatchEvent(new CustomEvent('mobao', { detail: d.u, cancelable: true }))) location.hash = encodeURIComponent(d.u); } else if (d.t === 'tep') ngheTep?.(d.d); else if (d.t === 'vao') { vao = d.d; ngheVao?.(vao); }
     },
   };
   /* Đồ chia sẻ từ app khác vào Một mối (app từ bản 1.0.2). App báo { ma, tep: [{ ten, size, kieu }], chu } mỗi lần trang mở, cho tới khi trang nói xong.

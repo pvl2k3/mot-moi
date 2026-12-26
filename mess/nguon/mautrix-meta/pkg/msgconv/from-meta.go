@@ -27,6 +27,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -151,6 +152,9 @@ func (mc *MessageConverter) ToMatrix(
 		importantPartIDs = append(importantPartIDs, partID)
 	}
 	var urlPreviews []*table.WrappedXMA
+	var repeatedXMAs int
+	var repeatedNoticeIDs []networkid.PartID
+	var externalURLs []string
 	for i, xmaAtt := range msg.XMAAttachments {
 		partID := networkid.PartID(fmt.Sprintf("xma_attachment_%d", i))
 		ctx := context.WithValue(ctx, mediadl.ContextKeyPartID, partID)
@@ -161,7 +165,18 @@ func (mc *MessageConverter) ToMatrix(
 		} else if xmaAtt.CTA != nil && strings.HasPrefix(xmaAtt.CTA.Type_, "xma_poll_") {
 			continue
 		}
-		cm.Parts = append(cm.Parts, mc.xmaAttachmentToMatrix(ctx, xmaAtt)...)
+		xmaParts := mc.xmaAttachmentToMatrix(ctx, xmaAtt)
+		if repeated, wasNotice, externalURL := repeatsText(msg, xmaAtt, xmaParts); repeated {
+			repeatedXMAs++
+			if wasNotice {
+				repeatedNoticeIDs = append(repeatedNoticeIDs, partID)
+			}
+			if externalURL != "" && !slices.Contains(externalURLs, externalURL) && !strings.Contains(msg.Text, externalURL) {
+				externalURLs = append(externalURLs, externalURL)
+			}
+			continue
+		}
+		cm.Parts = append(cm.Parts, xmaParts...)
 		importantPartIDs = append(importantPartIDs, partID)
 	}
 	for i, sticker := range msg.Stickers {
@@ -170,7 +185,11 @@ func (mc *MessageConverter) ToMatrix(
 		cm.Parts = append(cm.Parts, mc.stickerToMatrix(ctx, sticker))
 		importantPartIDs = append(importantPartIDs, partID)
 	}
-	hasRelationSnippet := msg.ReplySnippet != "" && len(msg.XMAAttachments) > 0 && len(msg.XMAAttachments) != len(urlPreviews)
+	if len(externalURLs) > 1 {
+		// There's only space for one URL in the metadata.
+		msg.Text += "\n" + strings.Join(externalURLs[1:], "\n")
+	}
+	hasRelationSnippet := msg.ReplySnippet != "" && len(msg.XMAAttachments) != len(urlPreviews)+repeatedXMAs
 	if msg.Text != "" || hasRelationSnippet || len(urlPreviews) > 0 {
 		mentions, _ := (&socket.MentionData{
 			MentionIDs:     msg.MentionIds,
@@ -195,6 +214,12 @@ func (mc *MessageConverter) ToMatrix(
 			}
 		}
 		extra := make(map[string]any)
+		if len(externalURLs) > 0 {
+			extra["external_url"] = externalURLs[0]
+		}
+		if slices.ContainsFunc(mentions, func(m socket.Mention) bool { return m.Type == socket.MentionTypeSilent }) {
+			extra[SilentMessageKey] = true
+		}
 		if hasRelationSnippet {
 			extra["com.beeper.relation_snippet"] = msg.ReplySnippet
 			// This is extremely hacky
@@ -294,17 +319,84 @@ func (mc *MessageConverter) ToMatrix(
 		}
 	}
 
+	copySilentFlag(cm.Parts)
+	textPart := cm.Parts[len(cm.Parts)-1]
 	if cm.MergeCaption() {
 		// The MergeCaption method only does something if there are exactly two
 		// parts in the message, and we don't add text parts to the "important"
 		// slice, so we are safe to assume that if it returns true, then there is
 		// exactly one item in the slice and it is the media part ID.
 		cm.Parts[0].ID = importantPartIDs[0]
+		if _, hasExternalURL := cm.Parts[0].Extra["external_url"]; !hasExternalURL && len(externalURLs) > 0 {
+			cm.Parts[0].Extra["external_url"] = externalURLs[0]
+		}
+	} else if len(cm.Parts) == 1 && len(repeatedNoticeIDs) == 1 && repeatedXMAs == 1 && textPart.ID == metaid.MakeMessagePartID(0) {
+		// Before repeated notices were dropped, the text was merged into the notice as a caption.
+		// Keep the part ID it had then, so that messages in existing databases still match.
+		textPart.ID = repeatedNoticeIDs[0]
 	}
 	if len(urlPreviews) > 0 {
 		mc.reuploadURLPreviewImages(ctx, cm.Parts[len(cm.Parts)-1], urlPreviews)
 	}
 	return cm, nil
+}
+
+// SilentMessageKey marks messages whose sender asked Messenger not to notify anyone.
+const SilentMessageKey = "fi.mau.meta.silent"
+
+const metaAIMessengerID = 156025504001094
+
+// copySilentFlag makes sure that all parts of a silent message are marked as silent, not only the text.
+func copySilentFlag(parts []*bridgev2.ConvertedMessagePart) {
+	if !slices.ContainsFunc(parts, func(part *bridgev2.ConvertedMessagePart) bool { return part.Extra[SilentMessageKey] == true }) {
+		return
+	}
+	for _, part := range parts {
+		if part.Extra == nil {
+			part.Extra = make(map[string]any)
+		}
+		part.Extra[SilentMessageKey] = true
+	}
+}
+
+// repeatsText checks if an attachment has nothing to show that isn't already in the text of the message itself.
+//
+// Meta AI replies in group chats have the same reply both as the message text and as the title of an
+// attachment that has no media, and replies with a source have an attachment with only a link.
+// The official clients only show the reply once.
+func repeatsText(msg *table.WrappedMessage, att *table.WrappedXMA, parts []*bridgev2.ConvertedMessagePart) (repeated, wasNotice bool, externalURL string) {
+	text := strings.Join(strings.Fields(msg.Text), " ")
+	if text == "" || len(parts) != 1 {
+		return
+	}
+	part, content := parts[0], parts[0].Content
+	if part.Type != event.EventMessage || content == nil || content.URL != "" || content.File != nil || len(content.BeeperLinkPreviews) > 0 || content.BeeperActionMessage != nil {
+		return
+	}
+	fromAI := msg.SenderId == metaAIMessengerID
+	switch content.MsgType {
+	case event.MsgText:
+		partText := strings.Join(strings.Fields(content.Body), " ")
+		repeated = partText == text
+		if !repeated && fromAI && partText != "" {
+			// The attachment title and the text may be updated at different times while the reply is generated.
+			if strings.HasPrefix(text, partText) {
+				repeated = true
+			} else if strings.HasPrefix(partText, text) {
+				msg.Text = content.Body
+				repeated = true
+			}
+		}
+	case event.MsgNotice:
+		// If there was a URL, the notice means that the media couldn't be downloaded.
+		unsupported, _ := part.Extra["fi.mau.unsupported"].(bool)
+		wasNotice = fromAI && unsupported && att.PlayableUrl == "" && att.PreviewUrl == ""
+		repeated = wasNotice
+	}
+	if repeated {
+		externalURL, _ = part.Extra["external_url"].(string)
+	}
+	return
 }
 
 func errorToNotice(err error, attachmentContainerType string) *bridgev2.ConvertedMessagePart {

@@ -70,9 +70,9 @@ test('bấm @tên: bot thì mở khung chat của đúng bot đó, người thì
   const k = await X.goi('tele/mo', { acc: 't1', ten: 'khong_co_ai' }); assert.equal(k.st, 502); assert.match(k.j.loi, /không có tài khoản nào tên @khong_co_ai/); assert.equal((await X.goi('tele/mo', { acc: 't1', ten: 'a b' })).st, 502); assert.equal((await X.goi('tele/mo', { acc: 'm1', ten: 'shop_viet' })).st, 400);
 });
 
-test('kênh và nhóm chưa vào: chỉ cho xem giới thiệu, bấm Vào nhóm mới vào', async () => {
+test('kênh và nhóm chưa vào: chỉ cho xem giới thiệu, bấm Vào nhóm, Theo dõi mới vào', async () => {
   assert.deepEqual((await X.goi('tele/mo', { acc: 't1', ten: 'kenh_tin' })).j, { k: 'kenh', ten: 'Kênh tin', un: 'kenh_tin', n: 1200, mota: 'Tin hằng ngày' }); assert.equal((await X.goi('tele/mo', { acc: 't1', ten: 'nhom_mo' })).j.conv, undefined); assert.equal(M.goi.includes('channels.JoinChannel'), false);
-  assert.equal((await X.goi('tele/vaonhom', { acc: 't1', ten: 'kenh_tin' })).st, 502); assert.deepEqual((await X.goi('tele/vaonhom', { acc: 't1', ten: 'nhom_duyet' })).j, { doi: true }); assert.equal((await X.goi('tele/vaonhom', { acc: 't1', ten: 'nhom_mo' })).j.conv, 't1:1:-100778'); M.toi(S.nhom2, { message: 'chào người mới', tu: '602' }); await doi(async () => (await tin('t1:1:-100778')).tin.length === 1);
+  assert.equal((await X.goi('tele/vaonhom', { acc: 't1', ten: 'shop_viet' })).st, 502); assert.equal((await X.goi('tele/vaonhom', { acc: 't1', ten: 'kenh_tin' })).j.conv, 't1:1:-100777'); assert.equal((await X.goi('tele/mo', { acc: 't1', ten: 'kenh_tin' })).j.conv, 't1:1:-100777'); assert.deepEqual((await X.goi('tele/vaonhom', { acc: 't1', ten: 'nhom_duyet' })).j, { doi: true }); assert.equal((await X.goi('tele/vaonhom', { acc: 't1', ten: 'nhom_mo' })).j.conv, 't1:1:-100778'); M.toi(S.nhom2, { message: 'chào người mới', tu: '602' }); await doi(async () => (await tin('t1:1:-100778')).tin.length === 1);
 });
 
 test('Bắt đầu: gửi đúng một /start, mã trong link đi kèm, bot đang bị chặn thì bỏ chặn trước', async () => {

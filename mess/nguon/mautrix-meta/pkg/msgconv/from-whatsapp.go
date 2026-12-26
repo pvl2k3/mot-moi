@@ -89,18 +89,20 @@ func (mc *MessageConverter) WhatsAppTextToMatrix(ctx context.Context, text *waCo
 				zerolog.Ctx(ctx).Err(err).Str("jid", jid).Msg("Failed to get user info for mentioned JID")
 				continue
 			}
-			if !silent {
-				content.Mentions.UserIDs = append(content.Mentions.UserIDs, mxid)
-			}
+			content.Mentions.UserIDs = append(content.Mentions.UserIDs, mxid)
 			mentionText := "@" + jid
 			content.Body = strings.ReplaceAll(content.Body, mentionText, displayname)
 			content.FormattedBody = strings.ReplaceAll(content.FormattedBody, mentionText, fmt.Sprintf(`<a href="%s">%s</a>`, mxid.URI().MatrixToURL(), event.TextToHTML(displayname)))
 		}
 	}
-	return &bridgev2.ConvertedMessagePart{
+	part := &bridgev2.ConvertedMessagePart{
 		Type:    event.EventMessage,
 		Content: content,
 	}
+	if silent {
+		part.Extra = map[string]any{SilentMessageKey: true}
+	}
+	return part
 }
 
 type MediaTransportContainer interface {
@@ -959,6 +961,7 @@ func (mc *MessageConverter) WhatsAppToMatrix(
 			}}
 		}
 	}
+	copySilentFlag(cm.Parts)
 	if qm := evt.FBApplication.GetMetadata().GetQuotedMessage(); qm != nil {
 		pcp, _ := types.ParseJID(qm.GetParticipant())
 		// TODO what if participant is not set?

@@ -51,7 +51,7 @@ export const vuaGiu = () => da;
 // Chọn một mục rồi thì menu tắt, trừ khi chính việc đó vừa mở menu hay bảng khác vào cùng chỗ. Đợi việc chạy trước đã, vì nó còn hỏi vị trí của mục vừa bấm.
 M.addEventListener('click', e => { if (M.className || !e.target.closest('button')) return; const l = luot; setTimeout(() => { if (l === luot) anMenu(); }); });
 /** Bấm ra ngoài để tắt menu thì cú bấm đó chỉ tắt menu, đừng làm gì ở bên dưới: trên điện thoại, và khi đang trong khung xem ảnh */
-let bo = 0, ngoai = false;
+let bo = 0, ngoai = false; export const vuaTatMenu = () => !!bo && Date.now() - bo < 900;
 addEventListener('pointerdown', e => { ngon = e.pointerType !== 'mouse'; ngoai = moMenu() && !M.contains(e.target); bo = ngoai && (D.open || (ngon && ['', 'nhm'].includes(M.className))) ? Date.now() : 0; if (ngoai && (bo || !M.className)) { anMenu(); ngoai = false; } }, true);
 // Bảng chọn (nhãn dán, lịch, người gửi) thì đợi nhả tay ra mới tắt, để còn cuộn được khung ở dưới
 addEventListener('pointerup', e => { if (ngoai && !M.contains(e.target)) anMenu(); ngoai = false; }, true); addEventListener('pointercancel', () => { ngoai = false; }, true);
