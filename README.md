@@ -15,9 +15,9 @@ Mã kiểm tra sha256: `7dfe5f308fba07cd2d2695c755280b544137626b7291d5fbd9083c93
 
 ## Máy tính Windows
 
-**[Tải Cai-Mot-moi.exe](https://github.com/pvl2k3/mot-moi/raw/tai-app/Cai-Mot-moi.exe)** (bản PC 1.0.5, Windows 10 trở lên, 64 bit, 98 MB)
+**[Tải Cai-Mot-moi.exe](https://github.com/pvl2k3/mot-moi/raw/tai-app/Cai-Mot-moi.exe)** (bản PC 1.0.7, Windows 10 trở lên, 64 bit, 98 MB)
 
 1. Trình duyệt báo file ít người tải thì chọn Giữ lại (Keep).
 2. Bấm đúp vào file. Windows hiện bảng xanh vì app chưa mua chữ ký số, bấm More info, rồi Run anyway.
 
-Mã kiểm tra sha256 của bản PC: `421224cf16a9847f633e4cd2bd80f7fdb7affeea34c581dd3ba82c469ae5208e`
+Mã kiểm tra sha256 của bản PC: `07d9624e63a589a5ab2726a69b09813fbd5eab3b1e988224584c076d0b71a1b5`
