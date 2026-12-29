@@ -17,6 +17,7 @@ test('luật: dạ, ok, cảm ơn, nhãn dán, tin tự động là khỏi trả
   for (const t of ['dạ', 'Dạ vâng anh', 'ok', 'Ok em', 'oke nha', 'Dạ em cảm ơn anh nhiều ạ', 'vâng ạ 😀', '👍', 'ừ', 'dạ rồi anh', 'Được em', 'ok Nam']) { const k = xet([t]); assert.deepEqual([k.loai, k.chac], [THOI, true], t); }
   assert.equal(xet([m('', { kind: 'sticker' })]).y, 'Chỉ gửi nhãn dán'); assert.equal(xet([m('Hôm nay là sinh nhật của Tài', { kind: 'note' })]).y, 'Báo sinh nhật'); assert.deepEqual([xet(['[Tin nhắn tự động] Shop sẽ trả lời bạn sau']).loai, xet(['[Tin nhắn tự động] Shop sẽ trả lời bạn sau']).chac], [THOI, true]);
   for (const t of ['ok?', 'dạ được không anh', 'ok chưa']) assert.equal(xet([t]).loai, CAN, t);
+  for (const type of [0, 1]) { const k = xet([m('', { kind: 'other', x: { type: 'webchat' } }), m('', { kind: 'other' })], [], { type }); assert.deepEqual([k.loai, k.chac], [THOI, true], 'tin Zalo không kèm nội dung nào thì không có gì để trả lời'); } assert.equal(xet(['gửi em báo giá nhé', m('', { kind: 'other' })]).loai, CAN);
 });
 test('luật: trả lời cụt câu mình vừa hỏi thì chuyện đã xong', () => {
   for (const [hoi, dap] of [['bên em còn hàng không', 'hết hàng anh'], ['có nhận chưa', 'có anh'], ['đi được không', 'dạ được']]) { const k = xet([dap], [hoi]); assert.deepEqual([k.loai, k.chac], [THOI, true], dap); }

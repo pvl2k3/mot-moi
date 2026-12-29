@@ -786,10 +786,14 @@ func (r *FBChatResync) CheckNeedsBackfill(ctx context.Context, lastMessage *data
 	lastActivity := r.getLastActivityTimestampMs()
 	if r.Backfill == nil && lastActivity != 0 && lastMessage != nil {
 		lastMessageTS := lastMessage.Timestamp.UnixMilli()
-		if _, isWA := metaid.ParseMessageID(lastMessage.ID).(metaid.ParsedWAMessageID); isWA && lastMessageTS > 0 && lastMessageTS%1000 == 0 {
+		_, isWA := metaid.ParseMessageID(lastMessage.ID).(metaid.ParsedWAMessageID)
+		if isWA && lastMessageTS > 0 && lastMessageTS%1000 == 0 {
 			lastMessageTS += 999
 		}
 		if lastActivity > lastMessageTS {
+			if !isWA {
+				r.m.Main.reportHistoryGap(r.PortalKey, lastActivity)
+			}
 			zerolog.Ctx(ctx).Debug().
 				Int64("last_message_ts", lastMessage.Timestamp.UnixMilli()).
 				Int64("thread_last_activity_ts", lastActivity).

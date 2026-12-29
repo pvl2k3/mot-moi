@@ -27,7 +27,7 @@ const danh = () => { for (const x of noi) x.emit('flags', {}); };
 let A, U, ck, data; const goi = async (k, b) => { const r = await fetch(`${U}/api/${k}`, { method: b === undefined ? 'GET' : 'POST', headers: { cookie: ck || '', ...(b === undefined ? {} : { 'content-type': 'application/json', 'x-mm': '1' }) }, body: b === undefined ? undefined : JSON.stringify(b) }); return { st: r.status, j: await r.json().catch(() => null), r }; };
 const cuoc = id => A.kho.q('SELECT c.* FROM conv c JOIN msg m ON m.conv=c.id WHERE m.id=?').get(`m1:<${id}@ban>`), coS = (f, id) => { const m = HOP[f].find(m => m[1].includes(`<${id}@ban>`)); return m ? m[2].has(S) : null; };
 before(async () => {
-  data = fs.mkdtempSync(path.join(os.tmpdir(), 'mmdoi-')); A = await dung({ data, port: 0, bot: '', tele: null, claude: { co: false }, log: () => {}, mail: { tao: async () => may(), choCat: 20, nghiBu: 1 } }); U = `http://127.0.0.1:${A.port}`; const r = await goi('vao', { mk: 'mat-khau-thu' }); ck = r.r.headers.get('set-cookie').split(';')[0];
+  data = fs.mkdtempSync(path.join(os.tmpdir(), 'mmdoi-')); A = await dung({ data, port: 0, bot: '', tele: null, claude: { co: false }, log: () => {}, mail: { tao: async () => may(), choCat: 20, nghiBu: 1 } }); U = `http://127.0.0.1:${A.port}`; const r = await goi('vao', { mk: 'mat-khau-thu' }); ck = r.r.headers.get('set-cookie').split(';')[0]; await goi('set', { gui: true });
   assert.equal((await goi('mail', { acc: 'm1', hang: 'google', user: 'toi@gmail.com', pass: 'a' })).st, 200); await doi(() => A.kho.q("SELECT count(*) n FROM msg WHERE kind='mail'").get().n === 4 && A.hop.m1.buXong); A.kho.q('UPDATE conv SET unread=1').run();
 });
 after(async () => { await A.tat(); fs.rmSync(data, { recursive: true, force: true }); });
@@ -51,4 +51,9 @@ test('báo thư rác vào mục Thư rác; thư đã bị xoá hẳn thì báo r
 });
 test('đánh dấu đã đọc hết cả hộp mail rồi hoàn tác', async () => {
   A.kho.q("UPDATE conv SET unread=1 WHERE id=?").run(cuoc('b1').id); HOP.INBOX.find(m => m[0] === 2)[2].delete(S); const r = await goi('dochet', { acc: 'm1' }); assert.ok(r.j.n >= 2); await doi(() => coS('INBOX', 'b1') && coS('INBOX', 'a1')); await goi('dochet', { lai: r.j.cu }); await doi(() => coS('INBOX', 'b1') === false); assert.equal(cuoc('b1').unread, 1);
+});
+test('tắt gửi: đọc, đánh dấu, dời thư không đụng vào hộp mail thật; dấu chưa đọc giữ tới lúc bật lại', async () => {
+  const c = cuoc('b1'), id = c.id; await doi(() => !Object.keys(A.kho.get('mail.cx:m1') || {}).length); HOP.INBOX.find(m => m[1].includes('<a1@ban>'))[2].add(S); A.kho.q('UPDATE conv SET unread=0 WHERE id=?').run(cuoc('a1').id); await goi('set', { gui: false }); const cu = JSON.stringify(Object.entries(HOP).map(([k, l]) => [k, l.map(m => [m[0], [...m[2]]])])), nguyen = () => JSON.stringify(Object.entries(HOP).map(([k, l]) => [k, l.map(m => [m[0], [...m[2]]])])) === cu;
+  assert.equal(coS('INBOX', 'b1'), false); assert.equal((await goi('conv', { id, doc: true })).st, 200); assert.equal(cuoc('b1').unread, 0); assert.equal((await goi('dochet', { acc: 'm1' })).st, 200); const r = await goi('maildoi', { id, toi: 'rac' }); assert.equal(r.st, 403); assert.match(r.j.loi, /^Đang tắt gửi tin/); assert.equal(cuoc('b1').an, 0); danh(); await new Promise(r => setTimeout(r, 200)); assert.ok(nguyen()); assert.equal(cuoc('b1').unread, 0);
+  assert.equal((await goi('conv', { id: cuoc('a1').id, chuadoc: true })).st, 200); danh(); await new Promise(r => setTimeout(r, 200)); assert.ok(nguyen()); assert.equal(cuoc('a1').unread, 1, 'lần đồng bộ sau không gỡ dấu vừa đánh'); assert.equal(coS('INBOX', 'a1'), true); await goi('set', { gui: true }); danh(); await doi(() => coS('INBOX', 'a1') === false);
 });

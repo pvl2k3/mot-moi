@@ -8,6 +8,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { dung } from '../server.mjs';
 import { Claude } from '../lib/ai.mjs';
 import { Kem, chonDoan, loaiKem } from '../lib/kem.mjs';
+import { tenSach } from '../lib/gui.mjs';
 import { botGia, claudeGia } from './gia.mjs';
 
 const MAU = path.join(import.meta.dirname, 'mau'), doc = f => fs.readFileSync(path.join(MAU, f)); let A, B, U, ck, data;
@@ -70,4 +71,21 @@ test('gọi Claude thật: có tệp thì đưa qua dạng khối, báo giờ c�
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-')), bin = path.join(d, 'claude'); fs.writeFileSync(bin, `#!${process.execPath}\nlet s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const a=process.argv.join(' '),j=x=>console.log(JSON.stringify(x));if(s.includes('HET')){j({type:'rate_limit_event',rate_limit_info:{status:'rejected',resetsAt:4102444800,rateLimitType:'seven_day'}});j({type:'result',is_error:true,result:"You've hit your limit"});return;}j({type:'rate_limit_event',rate_limit_info:{status:'allowed_warning',utilization:.95,resetsAt:4102444800,rateLimitType:'seven_day'}});let m;try{m=JSON.parse(s)}catch{}j({type:'result',result:JSON.stringify([/--input-format stream-json/.test(a),m?m.message.content.map(x=>x.type).join():s])});});\n`, { mode: 0o755 });
   const c = new Claude({ bin, cwd: d, ma: path.join(d, 'khong-co') }), o = { system: 's', prompt: 'câu hỏi', model: 'm' }; assert.deepEqual(JSON.parse((await c.hoi(o)).text), [false, 'câu hỏi']); assert.deepEqual(JSON.parse((await c.hoi({ ...o, khoi: [{ type: 'text', text: 'x' }, { type: 'image', source: {} }] })).text), [true, 'text,image,text']); assert.deepEqual([c.hanMuc.dung, c.hanMuc.tuan, c.hanMuc.den], [.95, true, 4102444800000]);
   await assert.rejects(c.hoi({ ...o, prompt: 'HET' }), e => e.han && e.den === 4102444800000); assert.equal(c.hanMuc.dung, 1); fs.rmSync(d, { recursive: true, force: true });
+});
+test('chưa khai CLAUDE_BIN: Windows tìm claude.exe, Linux vẫn tìm claude; đã khai thì theo đúng chỗ khai', async t => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-')), cu = Object.getOwnPropertyDescriptor(process, 'platform'), { HOME, USERPROFILE, CLAUDE_BIN } = process.env, dat = (k, v) => (v === undefined ? delete process.env[k] : process.env[k] = v), may = value => Object.defineProperty(process, 'platform', { ...cu, value });
+  t.after(() => { Object.defineProperty(process, 'platform', cu); dat('HOME', HOME); dat('USERPROFILE', USERPROFILE); dat('CLAUDE_BIN', CLAUDE_BIN); fs.rmSync(d, { recursive: true, force: true }); }); dat('HOME', d); dat('USERPROFILE', d); dat('CLAUDE_BIN'); const B = path.join(d, '.local/bin'), moi = () => new Claude({ cwd: d }); fs.mkdirSync(B, { recursive: true });
+  may('win32'); assert.equal(moi().co, false); fs.writeFileSync(path.join(B, 'claude.cmd'), '@echo off'); assert.equal(moi().co, false, 'claude.cmd không gọi thẳng được'); fs.writeFileSync(path.join(B, 'claude.exe'), `#!${process.execPath}\nconsole.log(JSON.stringify({type:'result',result:'chạy được'}));\n`, { mode: 0o755 });
+  const c = moi(); assert.equal(c.bin, path.join(B, 'claude.exe')); assert.equal(c.co, true); Object.defineProperty(process, 'platform', cu); assert.equal((await c.hoi({ system: 's', prompt: 'hỏi', model: 'm' })).text, 'chạy được');
+  may('linux'); assert.equal(moi().bin, path.join(B, 'claude')); assert.equal(moi().co, false); for (const p of ['linux', 'win32']) { may(p); dat('CLAUDE_BIN', path.join(d, 'cho-khac')); assert.equal(moi().bin, path.join(d, 'cho-khac')); dat('CLAUDE_BIN'); }
+});
+test('tệp trong tin có tên lạ: dấu Windows cấm, tên quá dài tính theo byte, tên Windows giữ riêng đều cất và đọc được, trợ lý vẫn thấy tên thật', t => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-ten-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); const L = [], k = new Kem({ dir: path.join(d, 'kem'), log: x => L.push(x) }), goc = path.join(d, 'goc'); fs.writeFileSync(goc, 'nội dung');
+  const T = ['Báo giá: đợt 2?.pdf', 'a|b<c>*.TXT', '材'.repeat(120) + '.pdf', '😀'.repeat(80) + '.jpg', 'Khối lượng tầng hầm '.repeat(20) + '.xlsx', 'CON.txt', 'nul.pdf', 'COM1.docx', 'Biên bản.pdf. ', '../../ra ngoài.csv'];
+  for (const [i, ten] of T.entries()) {
+    const x = k.tuTin(i + 1, 0, ten, goc); assert.ok(x, ten); assert.equal(x.loai, loaiKem(ten.trim().replace(/\.$/, '')), ten); assert.ok(x.loai); assert.equal(x.name, ten.replace(/\s+/g, ' ').slice(0, 300)); const [dia] = fs.readdirSync(path.join(d, 'kem', x.k)); assert.equal(fs.readFileSync(path.join(d, 'kem', x.k, dia), 'utf8'), 'nội dung');
+    assert.doesNotMatch(dia, /[\u0000-\u001f/\\:*?"<>|]|[. ]$|^\./, dia); assert.ok(Buffer.byteLength(dia) <= 255); assert.ok(dia.isWellFormed()); assert.doesNotMatch(dia, /^(con|nul|com1)\./i); assert.deepEqual(k.tuTin(i + 1, 0, ten, goc), x, 'lần sau lấy lại đúng tệp đã cất');
+  }
+  assert.deepEqual(fs.readdirSync(d).sort(), ['goc', 'kem']); assert.equal(k.tuTin(99, 0, 'a.pdf', path.join(d, 'da-xoa')), null); assert.match(L[0], /không cất được tệp của tin 99/); // tệp vừa bị dọn thì bỏ tệp đó, câu trả lời vẫn đi tiếp
+  assert.equal(tenSach('console.log'), 'console.log'); assert.equal(tenSach('Bản vẽ T2.PDF'), 'Bản vẽ T2.pdf'); assert.equal(tenSach('...'), 'tep'); const t0 = Date.now(); assert.equal(tenSach(`a${' '.repeat(100_000)}b.pdf`), 'b.pdf'); assert.ok(Date.now() - t0 < 200);
 });

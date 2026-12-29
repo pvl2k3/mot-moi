@@ -1,11 +1,10 @@
 // Xoá các tin chỉ có bên Telegram rồi cho app đọc lại nhóm từ đầu. Dừng app trước khi chạy. Không đụng Telegram và không đụng kho của bot.
-import path from 'node:path';
-import os from 'node:os';
 import fs from 'node:fs';
 import { Kho } from '../lib/kho.mjs';
 import { flat, timDuoc } from '../lib/norm.mjs';
+import { noiDuLieu } from './noi-du-lieu.mjs';
 
-const kho = new Kho(process.env.MM_DATA || path.join(os.homedir(), 'mot-moi-data')); let n = 0;
+const kho = new Kho(noiDuLieu()); let n = 0;
 kho.tx(() => {
   for (const m of kho.db.prepare("SELECT m.r,m.text,m.x,m.who,c.text chu FROM msg m LEFT JOIN chu c ON c.r=m.r WHERE m.id LIKE 'z1:tg%'").all()) {
     kho.q("INSERT INTO tim(tim,rowid,norm,who,them) VALUES('delete',?,?,?,?)").run(m.r, timDuoc(m, JSON.parse(m.x)), flat(m.who), flat(m.chu || ''));

@@ -66,6 +66,11 @@ test('đã xem thì tính một lượt, mở lại không tính thêm; con số
   S.b1.views = 2100; S.b1.reactions = cx(['👍', 40]); S.b1.message = 'Giá thép hôm nay, đã sửa'; S.b1.editDate = 9; const lo = M.bo(S.tin, { message: 'Bài lỡ mất lúc rớt mạng', post: true, views: 7 }); n.lucKenh.clear(); await n.xemKenh(TIN); const d = await xem(TIN), b = d.tin.find(m => m.r === r(S.b1)); assert.equal(b.x.xm, 2100); assert.equal(b.text, 'Giá thép hôm nay, đã sửa'); assert.deepEqual(b.cx.map(c => c.n), [40]); assert.ok(d.tin.some(m => m.text === 'Bài lỡ mất lúc rớt mạng')); assert.equal(l().length, so + 1);
   const g = M.goi.length; await n.xemKenh(TIN); assert.equal(M.goi.length, g); assert.ok(r(lo));
 });
+test('tắt Cho phép gửi: mở kênh vẫn thấy bài mới nhưng không tính lượt xem', async () => {
+  const n = X.A.nick.t1, so = () => (M.dem || []).flatMap(d => d[1]).length, truoc = so(); await X.goi('set', { gui: false });
+  try { M.bo(S.tin, { message: 'Bài đọc lúc tắt gửi', post: true, views: 3 }); n.lucKenh.clear(); await n.xemKenh(TIN); assert.ok((await xem(TIN)).tin.some(m => m.text === 'Bài đọc lúc tắt gửi')); assert.equal(so(), truoc); } finally { await X.goi('set', { gui: true }); }
+  n.lucKenh.clear(); await n.xemKenh(TIN); assert.equal(so(), truoc + 1);
+});
 
 test('Telegram báo đổi lượt xem và cảm xúc giữa chừng', async () => {
   const c = `t1:1:-100701`; M.day('raw', new A.UpdateChannelMessageViews({ channelId: B(701), id: S.b2.id, views: 5000 })); await doi(async () => (await xem(c)).tin.find(m => m.r === r(S.b2)).x.xm === 5000);

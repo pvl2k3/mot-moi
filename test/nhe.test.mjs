@@ -120,6 +120,13 @@ test('Nhật ký lúc app đứng: đếm được kho chạy mấy câu, câu n
   const bao = []; kho.on('cham', e => bao.push(e.sql)); kho.nguongCham = -1; kho.db.exec('SELECT 2'); kho.nguongCham = 250; assert.deepEqual(bao, ['SELECT 2']);
 });
 
+test('Bản mới thêm bảng sau khi phần lưu trữ đã mở: vẫn chụp lại cả kho ngay lần đầu, không đợi tới lần khởi động sau', async t => {
+  const kho = moKho(t), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmcot-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); kho.set('luu.kenh', 'x'); kho.set('luu.ai', 'x'); kho.set('luu.ro', true); const mo = () => new Luu({ kho, khoa: new Khoa(dir), dir, log() {} }), chup = L => L.hang().filter(x => x.loai === 'db').length;
+  const L1 = mo(); await L1.nhip(); assert.equal(chup(L1), 1); for (const x of L1.hang()) fs.rmSync(x.path); L1.tat(); for (const x of L1.hang()) fs.rmSync(x.path);
+  const L2 = mo(); await L2.nhip(); assert.equal(chup(L2), 0, 'không có gì mới thì không chụp lại'); L2.tat(); for (const x of L2.hang()) fs.rmSync(x.path);
+  const L3 = mo(); kho.db.exec('CREATE TABLE bangmoi(k TEXT PRIMARY KEY)'); await L3.nhip(); assert.equal(chup(L3), 1); for (const x of L3.hang()) fs.rmSync(x.path); await L3.nhip(); assert.equal(chup(L3), 0, 'chỉ chụp lại một lần'); L3.tat();
+});
+
 test('Kho bị ghi dồn thì nhật ký lấy ra từng khúc, ghép lại vẫn dựng đúng như thật, sắp tắt cũng không mất', async t => {
   const kho = moKho(t), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mmnk-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); kho.q("INSERT INTO acc(id,kind,name) VALUES('f1','mess','Mess')").run(); kho.set('luu.kenh', 'x'); kho.set('luu.ai', 'x');
   kho.tx(() => { for (let i = 0; i < 400; i++) tin(kho, 'z1', 1, 'g1', '700', T + i); for (let i = 0; i < 20; i++) tin(kho, 'f1', 0, '901', '901', T + i, { text: 'chuyện nhà' }); });

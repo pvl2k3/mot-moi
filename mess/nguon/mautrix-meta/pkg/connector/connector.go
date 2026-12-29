@@ -8,6 +8,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/commands"
+	"maunium.net/go/mautrix/bridgev2/networkid"
 	"maunium.net/go/mautrix/bridgev2/status"
 
 	"go.mau.fi/mautrix-meta/pkg/metadb"
@@ -24,6 +25,20 @@ type MetaConnector struct {
 
 	mediaEditCache     MediaEditCache
 	mediaEditCacheLock sync.RWMutex
+
+	historyGap func(portalKey networkid.PortalKey, lastActivityMS int64)
+}
+
+// SetHistoryGapHandler sets a function that is called when messages may be missing from the end of a chat:
+// catching up failed (activity is zero), or the chat has newer activity but no messages came with it.
+func (m *MetaConnector) SetHistoryGapHandler(fn func(portalKey networkid.PortalKey, lastActivityMS int64)) {
+	m.historyGap = fn
+}
+
+func (m *MetaConnector) reportHistoryGap(portalKey networkid.PortalKey, lastActivityMS int64) {
+	if m.historyGap != nil {
+		m.historyGap(portalKey, lastActivityMS)
+	}
 }
 
 var (

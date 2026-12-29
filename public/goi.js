@@ -2,29 +2,33 @@
    Trong app cài trên điện thoại (vo.js có VO) thì mã gốc của app giữ micro, loa và đường nối, vì khoá màn hình là trang bị ngưng. Trang chỉ hiện nút và làm theo trạng thái app báo. */
 import { $, D, S, ST, acc, api, av, dlg, esc, hienTB, ic, nut, toast } from './chung.js';
 import { banKhi } from './banmoi.js';
+import { chuaKhoa } from './khoaman.js';
 
 const VO = window.MotMoi;
 /** C: cuộc gọi máy chủ đang báo. T: micro và đường tiếng của riêng cửa sổ này. */
 let C = null, T = null, moc = 0, hen = 0, nho = false, xin = null, R = null, cuHtml = '';
-const ngu = ms => new Promise(r => setTimeout(r, ms)), cuaToi = () => !!(T && (!T.so || T.so === C?.so)), dangGoi = () => !!C && C.st !== 'het'; banKhi(() => dangGoi() || !!xin || !!T);
+const ngu = ms => new Promise(r => setTimeout(r, ms)), cuaToi = () => !!(T && (!T.so || T.so === C?.so)), dangGoi = () => !!C && C.st !== 'het'; for (const f of [banKhi, chuaKhoa]) f(() => dangGoi() || !!xin || !!T);
 const dem = s => `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, giay = () => Math.max(0, Math.floor((performance.now() - moc) / 1000));
 
 /* ---------- bảng cuộc gọi: luôn nổi trên cùng, kể cả khi đang mở hộp thoại ---------- */
 const P = document.createElement('section'); P.id = 'goiv'; P.popover = 'manual'; P.setAttribute('aria-label', 'Cuộc gọi'); document.body.append(P);
 // Hộp thoại đang mở làm mọi thứ ngoài nó không bấm được, nên bảng phải nằm trong hộp thoại rồi về chỗ cũ khi hộp đóng.
-const datCho = () => { const n = D.open ? D : document.body; if (P.parentNode !== n) n.append(P); const hien = !!(C || xin); if (hien && !P.matches(':popover-open')) P.showPopover(); else if (!hien && P.matches(':popover-open')) P.hidePopover(); };
-new MutationObserver(datCho).observe(D, { childList: true, attributes: true, attributeFilter: ['open'] });
+const datCho = () => { const kh = $('#khoam'), n = kh?.open ? kh : D.open ? D : document.body; if (P.parentNode !== n) n.append(P); const hien = !!(C || xin); if (hien && !P.matches(':popover-open')) P.showPopover(); else if (!hien && P.matches(':popover-open')) P.hidePopover(); };
+new MutationObserver(datCho).observe(D, { childList: true, attributes: true, attributeFilter: ['open'] }); addEventListener('khoaman', datCho);
 const nutG = (a, i, chu, k = '', bam) => `<button type="button" class="b${k}" data-a="${a}"${bam === undefined ? '' : ` aria-pressed="${bam}"`}>${ic(i)}<span>${chu}</span></button>`;
 const chuTT = c => ({ moi: 'Đang mở đường tiếng', goi: 'Đang nối', chuong: 'Đang đổ chuông', do: `Gọi tới ${esc(acc(c.acc).name)}`, nhan: 'Đang nối', noi: `<span class="goitg">${dem(giay())}</span>` }[c.st] || esc(c.ly || 'Cuộc gọi đã kết thúc'));
 const canh = c => {
   if (!dangGoi()) return ''; if (T?.dut) return 'Mất kết nối tới máy chủ, đang nối lại tiếng.'; if (c.st === 'do') return c.video ? 'Họ gọi video. Nghe trong app thì chỉ có tiếng, không có hình.' : ''; if (c.st !== 'noi') return ''; if (c.roi) return cuaToi() ? 'Đang nối lại tiếng.' : 'Cửa sổ đang giữ cuộc gọi bị rớt tiếng.';
   if (c.im) return 'Không nhận được tiếng bên kia, mạng có thể đang yếu.'; if (T?.treo) return 'Trình duyệt đang tạm ngưng tiếng. Bấm vào bảng này để nói tiếp.'; if (T?.cam0 && !c.cam) return 'Micro không bắt được tiếng nào. Xem micro có đang tắt hay chưa cắm không.'; if (c.loiGhi) return esc(c.loiGhi); return c.kiaCam ? 'Bên kia đang tắt micro.' : '';
 };
+/** Điện thoại, đang thu nhỏ: bảng thành một thanh mỏng sát mép trên, cả trang lẫn khung xem ảnh, PDF lùi xuống dưới nó nên không nút nào bị che. Cao bao nhiêu thì đo, vì có lúc thêm một dòng cảnh báo. */
+const doThanh = () => { const h = document.documentElement, on = nho && !!C && C.st !== 'do'; h.classList.toggle('goinho', on); if (on) h.style.setProperty('--goi', `${P.offsetHeight}px`); else h.style.removeProperty('--goi'); };
+new ResizeObserver(doThanh).observe(P);
 const ve = () => {
-  datCho(); if (!C && !xin) { P.innerHTML = cuHtml = ''; return; } const c = C || { ...xin, st: 'xin' }, m = cuaToi(), het = c.st === 'het', loi = canh(c);
+  datCho(); if (!C && !xin) { P.innerHTML = cuHtml = ''; return doThanh(); } const c = C || { ...xin, st: 'xin' }, m = cuaToi(), het = c.st === 'het', loi = canh(c);
   const nutM = c.st === 'xin' ? nutG('goithoi', 'x', 'Thôi') : het ? '' : c.st === 'do' ? nutG('goinghe', 'goi', 'Nghe', ' p') + nutG('goitat', 'cup', 'Từ chối', ' p do') : (m ? nutG('goimic', c.cam ? 'mictat' : 'mic', c.cam ? 'Bật micro' : 'Tắt micro', '', !!c.cam) + (T.vo ? nutG('goiloa', 'loa', 'Loa ngoài', '', !!T.loa) : '') : c.st === 'noi' ? nutG('goinghe', 'loa', 'Nói ở đây') : '') + (c.st === 'noi' ? nutG('goighi', 'ghiam', c.ghi === 'dang' ? 'Dừng ghi âm' : c.ghi ? 'Ghi âm tiếp' : 'Ghi âm', '', c.ghi === 'dang') : '') + nutG('goitat', 'cup', 'Kết thúc', ' p do');
   const h = `<div class="row goih">${av({ name: c.ten || '?', anh: c.anh, type: 0 })}<div class="grow"><h2>${esc(c.ten)}</h2><p class="sm dim" role="status">${c.st === 'xin' ? 'Đang mở micro. Trình duyệt hỏi thì bấm Cho phép.' : chuTT(c)}${c.st === 'noi' && c.ghi === 'dang' ? `<span class="goir">Đang ghi${nho ? '' : ' âm'}</span>` : ''}</p></div>${het ? nut('goidong', 'x', 'Đóng') : ''}${dangGoi() && c.st !== 'do' ? `<button type="button" class="ib" data-a="goinho" aria-expanded="${!nho}" aria-label="${nho ? 'Mở rộng' : 'Thu nhỏ'}" title="${nho ? 'Mở rộng' : 'Thu nhỏ'}">${ic(nho ? 'cvl' : 'cvx')}</button>` : ''}${nho && dangGoi() && c.st !== 'do' ? `<button type="button" class="ib p do" data-a="goitat" aria-label="Kết thúc" title="Kết thúc">${ic('cup')}</button>` : ''}</div>${loi ? `<p class="sm warn">${loi}</p>` : ''}${nutM && !(nho && dangGoi() && c.st !== 'do') ? `<div class="goin">${nutM}</div>` : ''}`;
-  if (h === cuHtml) return; const f = P.contains(document.activeElement) && document.activeElement.dataset.a; P.innerHTML = cuHtml = h; if (f) (P.querySelector(`[data-a=${f}]`) || P.querySelector('button'))?.focus();
+  if (h === cuHtml) return doThanh(); const f = P.contains(document.activeElement) && document.activeElement.dataset.a; P.innerHTML = cuHtml = h; if (f) (P.querySelector(`[data-a=${f}]`) || P.querySelector('button'))?.focus(); doThanh();
 };
 setInterval(() => { if (T?.may) { const treo = T.ctx.state !== 'running'; if (treo) T.ctx.resume().catch(() => {}); T.lau = treo ? (T.lau || 0) + 1 : 0; if ((T.lau > 4) !== !!T.treo) { T.treo = T.lau > 4; ve(); } } if (C?.st !== 'noi') return; const e = $('.goitg', P); if (e) e.textContent = dem(giay()); }, 500);
 
@@ -96,7 +100,7 @@ const goi = async (x, ten, anh) => {
 };
 const nghe = async () => { const so = C?.so; if (!so || T) return; try { const p = moMic(); reng(); const t = await p, r = await api('cuocgoi/vao', { so }); if (T === t) noi(t, r); } catch (e) { if (!e.message) return; dongTieng(); if (e.st === 410) nhanGoi(null); throw e; } finally { ve(); reng(); } };
 export const AGOI = {
-  goidien: (x, e) => { const ten = e?.dataset.n || S.c?.name || '', anh = e?.dataset.n ? e.dataset.anh || '' : S.c?.anh; if (localStorage['mm.goi']) return goi(x, ten, anh); dlg(`Gọi ${esc(ten)}?`, `<p>Gọi trong app đi bằng nick ${esc(acc(x.split(':')[0]).name)} mà app đang giữ. Đọc ba điều này trước lần đầu:</p><ul class="ddau"><li>Zalo không có đường chính thức cho việc này. Nick này có thể bị Zalo hạn chế hoặc khoá.</li><li>${ST.ghi?.app ? 'Nối máy là app ghi âm và đọc nhỏ câu “Cuộc gọi này được ghi âm” cho cả hai bên nghe. Muốn không ghi thì tắt trong Cài đặt.' : 'Cuộc gọi không được ghi âm. Cần ghi thì bấm Ghi âm trong lúc gọi, app sẽ đọc nhỏ câu “Cuộc gọi này được ghi âm” cho cả hai bên nghe.'}</li><li>Tiếng đi qua máy chủ của app tới Zalo. Zalo mã hoá đường truyền, nhưng không phải kiểu chỉ hai bên giải được.</li></ul><div class="row"><button class="b p" data-a="goidien2" data-v="${esc(x)}">Tôi hiểu, gọi</button><button class="b" data-a="dong">Thôi</button></div>`); },
+  goidien: (x, e) => { const ten = e?.dataset.n || S.c?.name || '', anh = e?.dataset.n ? e.dataset.anh || '' : S.c?.anh; if (!ST.set.gui) throw Object.assign(new Error('Đang tắt gửi tin. Bật trong Cài đặt nếu muốn gọi từ app.'), { st: 403 }); if (localStorage['mm.goi']) return goi(x, ten, anh); dlg(`Gọi ${esc(ten)}?`, `<p>Gọi trong app đi bằng nick ${esc(acc(x.split(':')[0]).name)} mà app đang giữ. Đọc ba điều này trước lần đầu:</p><ul class="ddau"><li>Zalo không có đường chính thức cho việc này. Nick này có thể bị Zalo hạn chế hoặc khoá.</li><li>${ST.ghi?.app ? 'Nối máy là app ghi âm và đọc nhỏ câu “Cuộc gọi này được ghi âm” cho cả hai bên nghe. Muốn không ghi thì tắt trong Cài đặt.' : 'Cuộc gọi không được ghi âm. Cần ghi thì bấm Ghi âm trong lúc gọi, app sẽ đọc nhỏ câu “Cuộc gọi này được ghi âm” cho cả hai bên nghe.'}</li><li>Tiếng đi qua máy chủ của app tới Zalo. Zalo mã hoá đường truyền, nhưng không phải kiểu chỉ hai bên giải được.</li></ul><div class="row"><button class="b p" data-a="goidien2" data-v="${esc(x)}">Tôi hiểu, gọi</button><button class="b" data-a="dong">Thôi</button></div>`); },
   goidien2: x => { localStorage['mm.goi'] = '1'; D.close(); return goi(x, S.c?.name, S.c?.anh); }, goinghe: nghe, goidong: an, goithoi: () => boGoi(), goinho: () => { nho = !nho; ve(); },
   goitat: async () => { const so = C?.so; if (!so) return; if (cuaToi()) T.may?.port.postMessage({ cam: true }); try { await api('cuocgoi/tat', { so }); } catch (e) { if (e.st === 410) nhanGoi(null); else throw e; } },
   goiloa: () => { if (!T?.vo) return; T.loa = !T.loa; VO.loa(T.loa); ve(); },

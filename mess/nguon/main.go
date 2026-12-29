@@ -75,6 +75,7 @@ type Cau struct {
 
 	mu   sync.Mutex
 	dang map[string]*dangLam
+	ngo  map[networkid.PortalKey]ngo // cuộc có thể đang thiếu tin ở cuối, đợi soát
 }
 
 func cauHinhCau() *bridgeconfig.BridgeConfig {
@@ -112,13 +113,26 @@ func moCau(ctx context.Context, ong *Ong, dir, khoa string, mang Mang, log zerol
 	m := moMay(kho, ong, dir, log)
 	_ = os.RemoveAll(m.thuMucTam())
 	_ = os.Setenv("TMPDIR", m.thuMucTam())
-	c := &Cau{ong: ong, log: log, m: m, mang: mang, luong: "facebook", dang: map[string]*dangLam{}}
+	c := &Cau{ong: ong, log: log, m: m, mang: mang, luong: "facebook", dang: map[string]*dangLam{}, ngo: map[networkid.PortalKey]ngo{}}
 	c.br = bridgev2.NewBridge("mess", kho, log, cauHinhCau(), m, mang, commands.NewProcessor)
 	if d, ok := mang.(interface{ SetUseDirectMedia() }); ok {
 		d.SetUseDirectMedia()
 	}
 	if d, ok := mang.(bridgev2.MaxFileSizeingNetwork); ok {
-		d.SetMaxFileSize(tranGui)
+		d.SetMaxFileSize(tranNhan)
+	}
+	if err = c.bangHo(ctx); err != nil {
+		return nil, fmt.Errorf("không ghi được mốc lấy bù: %w", err)
+	}
+	m.matNoi = func(chu string) {
+		if err := c.ghiMoc(ctx, chu); err != nil && ctx.Err() == nil {
+			log.Err(err).Msg("Không ghi được mốc lấy bù")
+		}
+	}
+	if d, ok := mang.(interface {
+		SetHistoryGapHandler(func(networkid.PortalKey, int64))
+	}); ok {
+		d.SetHistoryGapHandler(func(k networkid.PortalKey, hd int64) { c.ngoSot(ctx, k, hd) })
 	}
 	if err = c.br.Start(log.WithContext(ctx)); err != nil {
 		c.br.StopWithTimeout(3 * time.Second)
@@ -126,6 +140,7 @@ func moCau(ctx context.Context, ong *Ong, dir, khoa string, mang Mang, log zerol
 	}
 	cx, dung := context.WithCancel(ctx)
 	go m.ra.chay(cx)
+	go c.chayBu(cx)
 	c.dong = func() {
 		dung()
 		c.br.StopWithTimeout(5 * time.Second)

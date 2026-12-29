@@ -54,6 +54,9 @@ type May struct {
 	im     map[string]bool            // đang ngắt: đừng báo từng cuộc bị xoá
 	tt     map[string]map[string]any  // trạng thái mới nhất từng chỗ nối
 	tepGui map[string]string          // mã tạm → đường dẫn tệp app nhờ gửi
+	noi    map[string]time.Time       // số tài khoản Facebook → nối được từ lúc nào, đang mất nối thì không có
+
+	matNoi func(chu string) // vừa mất nối
 }
 
 const mien = "may"
@@ -65,6 +68,7 @@ func moMay(kho *dbutil.Database, ong *Ong, thuMuc string, log zerolog.Logger) *M
 		kho: kho, ong: ong, ra: moHangRa(kho, ong, log), log: log, thuMuc: thuMuc,
 		choKQ: map[id.EventID]chan ketQua{}, cho: map[string]string{}, tu: map[string]int64{},
 		im: map[string]bool{}, tt: map[string]map[string]any{}, tepGui: map[string]string{},
+		noi: map[string]time.Time{}, matNoi: func(string) {},
 	}
 }
 
@@ -244,8 +248,11 @@ func (m *May) quenTK(ctx context.Context, chu string) {
 	delete(m.cho, chu)
 	delete(m.tu, chu)
 	delete(m.im, chu)
+	delete(m.noi, chu)
 	m.mu.Unlock()
 	_, _ = m.kho.Exec(ctx, "DELETE FROM mm_tk WHERE chu=$1", chu)
+	_, _ = m.kho.Exec(ctx, "DELETE FROM mm_ho WHERE chu=$1", chu)
+	_, _ = m.kho.Exec(ctx, "DELETE FROM mm_soat WHERE chu=$1", chu)
 }
 
 // tenNguoi đọc thẳng từ kho, không qua bộ nhớ đệm của cầu: hàm này chạy cả bên trong giao dịch, mà đệm có ổ khoá riêng,
@@ -393,6 +400,9 @@ func (m *May) BatchSend(ctx context.Context, r id.RoomID, req *mautrix.ReqBeeper
 				su["moi"] = true
 			}
 			su["lo"] = true
+			if !req.Forward {
+				su["xua"] = true // kéo lên hoặc lấy bù: không bao giờ là tin mới, kể cả tin của mình
+			}
 		}
 		sus = append(sus, su)
 	}
@@ -428,9 +438,26 @@ func (m *May) SendBridgeStatus(ctx context.Context, s *status.BridgeState) error
 		return nil
 	}
 	m.tt[acc] = x
+	_, dangNoi := m.noi[string(s.RemoteID)]
+	if x["st"] != "ok" {
+		delete(m.noi, string(s.RemoteID))
+	} else if !dangNoi {
+		m.noi[string(s.RemoteID)] = time.Now()
+	}
 	m.mu.Unlock()
 	m.ong.nhanh("tt", saoMap(x))
+	if dangNoi && x["st"] != "ok" {
+		m.matNoi(string(s.RemoteID))
+	}
 	return nil
+}
+
+// noiDuoc: tài khoản này đang nối liên tục từ d trở lên.
+func (m *May) noiDuoc(chu string, d time.Duration) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.noi[chu]
+	return ok && time.Since(t) >= d
 }
 
 func saoMap(x map[string]any) map[string]any {

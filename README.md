@@ -31,7 +31,7 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 - **Messenger**: tài khoản Facebook cá nhân, nhận và gửi chữ, ảnh, tệp, kể cả tin mã hoá đầu cuối. Tối đa 5 tài khoản. Phần thử nghiệm, đọc kỹ mục 2 ở trên trước khi nối.
 - **WeChat**: nick cá nhân, nhận và gửi chữ, ảnh, tệp, trả lời, nhắc tên. Cần thêm một máy tính Windows bật thường xuyên. Phần thử nghiệm, đọc kỹ mục 3 ở trên, cách cài ở [WeChat](#wechat).
 - **Hôm nay**: ai đang chờ trả lời, việc quá hạn, lịch trong ngày. Việc nào tin nhắn cho thấy đã xong thì tự bỏ, kèm tin làm căn cứ (cần Claude).
-- **Tìm kiếm**: một ô tìm ra người, tin nhắn, tệp, và chữ nằm trong tệp Word, Excel, PDF, ảnh.
+- **Tìm kiếm**: một ô tìm ra người, tin nhắn, tệp, và chữ nằm trong tệp Word, Excel, PDF, ảnh. Chưa gõ gì thì có sẵn người vừa tìm và hai nút lọc: tin nhắc tên bạn, tin của bạn được thả cảm xúc.
 - **Chuyển tiếp** qua lại giữa Zalo, Telegram, Messenger, WeChat và mail.
 - **Kho**: mọi ảnh, video, tệp, link từ mọi nguồn, có tìm và lọc.
 - **Kho dự phòng trên Telegram**: ảnh và tệp để nguyên tên, mở Telegram là xem được. Máy chủ hỏng thì cài máy mới và lấy lại.
@@ -39,6 +39,11 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 - **Đọc chữ trong ảnh, chép tin thoại ra chữ**: chạy ngay trên máy chủ của bạn (cài thêm).
 - **Gọi Zalo trong app và ghi âm**: phần thử nghiệm. Ghi âm tắt sẵn, bật thì luôn đọc câu báo cho cả hai bên.
 - **Đặt tên gợi nhớ** cho từng người, hiện ở mọi nơi trong app, người kia không thấy.
+- **Ghi chú riêng** về từng người, từng nhóm: công ty, mặt hàng, tình trạng. Chỉ hiện trong app.
+- **Dán bảng từ Excel** vào ô soạn, chọn gửi thành hình hay thành chữ.
+- **Nhờ trợ lý viết lại** tin đang soạn cho gọn, lịch sự hay đúng chính tả. Luôn cho xem trước, không tự gửi (cần Claude).
+- **Khoá app khi để yên** (tắt sẵn), mở lại bằng mã 4 số hoặc mật khẩu.
+- **Cổng chỉ đọc cho Claude** (tắt sẵn): hỏi về tin nhắn, thư trong app ngay từ claude.ai hay Claude Code. Claude chỉ tìm và đọc, không gửi, không sửa. Bật lên thì phần tin Claude đọc sẽ đi tới Anthropic.
 
 Không làm được: Nhật ký Zalo, ZaloPay, mini app, vị trí trực tiếp.
 

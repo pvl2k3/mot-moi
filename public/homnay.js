@@ -1,7 +1,8 @@
 /* Hôm nay: trang mở ra là biết phải làm gì. Trái là việc, giữa là người thật sự đang đợi trả lời, phải là lịch.
    Mỗi phần chỉ hiện vài dòng gấp nhất, còn lại gập vào một nút. Bấm vào một việc thì chi tiết mở ngay dưới dòng đó. */
-import { $, H, MAIN, NHAN, ST, THU, acc, api, av, avThu, bieu, bieuH, cho, day0, dlg, dm, dmy, esc, goi, hash, dauTk, hm, ic, lam, nam, nut, p2, so, tm, tmf, toast } from './chung.js';
+import { $, H, MAIN, NHAN, ST, THU, acc, canVao, nutNoi, api, av, avThu, bieu, bieuH, cho, day0, dlg, dm, dmy, esc, goi, hash, dauTk, hm, ic, lam, nam, nut, p2, so, soThuHong, tm, tmf, toast } from './chung.js';
 import { anMenu, menu } from './chat.js';
+import { ngayThat } from './gio.js';
 import { hen, moNhac } from './nhac.js';
 import { baoKho } from './tele.js';
 import { nutKem } from './kemhoi.js';
@@ -18,7 +19,7 @@ const tdHtml = () => {
   const n = ST.nhap, t = ST.tele, o = []; if (n.st === 'dang') o.push(`Đang nhập tin từ kho của bot: ${so(n.n)} dòng.`); if (n.st === 'loi') o.push(`<span class="warn">Không nhập được kho của bot: ${esc(n.loi)}</span>`); if (n.loi && n.st !== 'loi') o.push('<span class="warn">Đang không đọc được kho của bot, tin mới của Zalo đi qua bot có thể chưa về.</span>');
   if (t && !t.xong) o.push(t.loi ? `<span class="warn">Chưa đọc hết nhóm Telegram: ${esc(t.loi)}</span>` : `Đang đọc lại nhóm Telegram để lấy tin cũ: ${so(Object.values(t.dem).reduce((a, b) => a + b, 0))} trên ${t.tong ? so(t.tong) : '...'} tin.`);
   const bk = baoKho(); if (bk) o.push(`<span class="warn">${esc(bk.t)}</span> <button class="b" data-a="${bk.a}" data-v="${bk.v}">${bk.n}</button>`);
-  for (const a of ST.accs) if (['dut', 'loi'].includes(a.tt?.st) && a.tt.loi && !(bk && bk.v === a.id)) o.push(`<span class="warn">${esc(a.name)}: ${esc(a.tt.loi)}</span>`); return o.map(x => `<p>${x}</p>`).join('');
+  for (const a of ST.accs) if (['dut', 'loi'].includes(a.tt?.st) && a.tt.loi && !(bk && bk.v === a.id)) o.push(`<span class="warn">${esc(a.name)}: ${esc(a.tt.loi)}</span>${(canVao(a) || a.tt.tay || a.tt.st === 'loi' ? nutNoi(a) : []).map(([k, t]) => ` <button class="b" data-a="${k}" data-v="${a.id}">${t}</button>`).join('')}`); return o.map(x => `<p>${x}</p>`).join('');
 };
 export const tienDo = () => { const e = $('#td'); if (e) thay(e, tdHtml()); };
 /** Chỉ vẽ lại phần có đổi, để không mất chỗ đang cuộn, ô đang gõ và nút đang chọn */
@@ -40,9 +41,9 @@ const chia = () => {
   G.toi = HOME.nv.filter(v => !v.at); G.doi.sort((a, b) => a.cho.tu - b.cho.tu); // chờ lâu nhất lên đầu, đó là việc nên nhắc lại
    G.may = [...HOME.xong.filter(v => v.dongboi === 'may'), ...buocX()].sort((a, b) => (b.dong || 0) - (a.dong || 0)); G.xong = HOME.xong.filter(v => v.dongboi !== 'may' && v.dong >= day0(Date.now())); return { G, Q, sau };
 };
-const tenV = (v, q) => q?.viec || v.title, hanV = (v, q) => (q?.han && !v.doi ? `<span class="${tre(v) === null || tre(v) >= 0 ? 'han' : ''}">${esc(q.han)}${tre(v) > 0 ? `, trễ ${tre(v)} ngày` : ''}</span>` : chuHan(v));
+const hanQ = q => esc(ngayThat(q.han, HOME.nhac?.ts)), tenV = (v, q) => q?.viec || v.title, hanV = (v, q) => (q?.han && !v.doi ? `<span class="${tre(v) === null || tre(v) >= 0 ? 'han' : ''}">${hanQ(q)}${tre(v) > 0 ? `, trễ ${tre(v)} ngày` : ''}</span>` : chuHan(v));
 /** Hạn thật ngắn để liếc là hiểu */
-const hanGon = (v, q) => { const t = tre(v); return t > 0 ? `<span class="han">Trễ ${t} ngày</span>` : t === 0 ? '<span class="nayh">Hôm nay</span>' : t === null ? (q?.han ? `<span class="dim">${esc(q.han)}</span>` : '') : `<span class="dim">${t === -1 ? 'Ngày mai' : `${THU[new Date(`${v.due}T00:00:00`).getDay()]} ${dm(`${v.due}T00:00:00`)}`}</span>`; };
+const hanGon = (v, q) => { const t = tre(v); return t > 0 ? `<span class="han">Trễ ${t} ngày</span>` : t === 0 ? '<span class="nayh">Hôm nay</span>' : t === null ? (q?.han ? `<span class="dim">${hanQ(q)}</span>` : '') : `<span class="dim">${t === -1 ? 'Ngày mai' : `${THU[new Date(`${v.due}T00:00:00`).getDay()]} ${dm(`${v.due}T00:00:00`)}`}</span>`; };
 const hang = (v, q) => {
   const mo = v.st === 'mo', on = X.id === v.id, ai = v.who || v.convname; return `<li class="hnv${mo ? '' : ' xg'}${on ? ' on' : ''}"${v.conv ? ` data-mo="${esc(v.conv)}${v.r ? `~${v.r}` : ''}"` : ''}><button class="tron" data-a="${mo ? 'vxong' : v.buoc ? 'vchua' : 'vmo'}" data-v="${esc(v.goc || v.id)}" aria-label="${mo ? 'Đánh dấu xong' : 'Mở lại'}: ${esc(tenV(v, q))}" title="${mo ? 'Xong' : 'Mở lại việc này'}">${ic(v.st === 'bo' ? 'x' : 'an')}</button>
   <button class="hnn" data-a="hnchon" data-v="${esc(v.id)}" aria-expanded="${on}"><b>${esc(tenV(v, q))}</b><span class="vm">${v.cho ? chuCho(v) : mo ? hanGon(v, q) : `<span class="dim">${v.dongboi === 'may' ? `App bỏ lúc ${hen(v.dong)}` : `${v.st === 'bo' ? 'Bỏ' : 'Xong'} lúc ${hm(v.dong)}`}</span>`}${v.dongboi === 'may' && v.ly ? `<span class="dim hnly">${esc(v.ly)}</span>` : ai && !v.cho ? `<span class="dim mot">${esc(ai)}</span>` : ''}${v.cho ? '' : chuDoi(v)}</span></button>
@@ -96,7 +97,8 @@ const lichHtml = () => {
 /* ---------- đầu trang và bản nhắc ---------- */
 const tomHtml = G => {
   const n = [['cho', ST.dem.cho, `người đợi ${esc(goi())} trả lời`], ['nay', HOME.viec.filter(v => !v.cho && tre(v) === 0).length, 'việc hạn hôm nay'], ['tre', HOME.viec.filter(v => !v.cho && tre(v) > 0).length, 'việc quá hạn']].filter(x => x[1]);
-  return n.length ? n.map(([k, c, t]) => `<button data-a="hntoi" data-v="${k}"><b${k === 'tre' ? ' class="han"' : ''}>${so(c)}</b> ${t}</button>`).join('<span class="dim">, </span>') : `<span class="dim">${G.xong.length ? `Đã xong ${so(G.xong.length)} việc, không` : 'Không'} còn gì gấp.</span>`;
+  if (soThuHong()) n.push(['', soThuHong(), 'thư chưa gửi được']);
+  return n.length ? n.map(([k, c, t]) => `<button data-a="${k ? 'hntoi' : 'thunhap'}" data-v="${k}"><b${k === 'tre' || !k ? ' class="han"' : ''}>${so(c)}</b> ${t}</button>`).join('<span class="dim">, </span>') : `<span class="dim">${G.xong.length ? `Đã xong ${so(G.xong.length)} việc, không` : 'Không'} còn gì gấp.</span>`;
 };
 const nhacHtml = () => {
   const k = HOME.nhac, d = HOME.dangNhac, nutS = (t, p) => `<button class="b${p ? ' p' : ' q'}" data-a="nhac" data-v=""${d ? ' disabled' : ''}>${d ? 'Đang soạn, mất vài phút' : t}</button>`;

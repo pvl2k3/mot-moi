@@ -21,6 +21,8 @@ export const dangNhan = () => S.the.length > 0 || S.la, boNhan = () => { S.the =
 export const nhanTheoAcc = a => { if (!a) return; S.the = S.the.filter(i => { const t = theCua(i); return t && (!coZalo(a) || !t.acc.length || t.acc.includes(a)); }); if (!coZalo(a)) S.la = false; };
 /** Phần đuôi của câu hỏi danh sách. Nhãn vừa bị xoá ở máy khác thì bỏ khỏi bộ lọc luôn, kẻo danh sách trống mà không hiểu vì sao. */
 export const cauNhan = () => { S.the = S.the.filter(theCua); return `&the=${S.the.join(',')}${S.la ? '&la=1' : ''}`; };
+/** Danh sách đang xem là của tài khoản nào, lọc nhãn nào: gửi kèm khi đánh dấu đã đọc để máy chủ đếm lại đúng danh sách đó */
+export const cauDS = () => `acc=${S.acc}${cauNhan()}`;
 /** Nút Nhãn nằm bên phải hàng Tất cả, Chưa đọc */
 export const nutNhan = () => { return `<button type="button" class="nhb${dangNhan() ? ' on' : ''}" data-a="nhanloc" aria-haspopup="menu" aria-expanded="${P?.k === 'loc'}" title="Lọc theo nhãn">${nhanRong}<span>Nhãn</span><i class="mui" aria-hidden="true"></i></button>`; };
 const chip = (hinh, chu, a, v = '') => `<span class="nl on"><button type="button" data-a="nhanloc">${hinh}<span>${esc(chu)}</span></button><button type="button" data-a="${a}" data-v="${v}" aria-label="Bỏ lọc ${esc(chu)}" title="Bỏ lọc">${ic('x')}</button></span>`;
@@ -62,7 +64,9 @@ const quanLy = async () => { anMenu(); await napST(); veQL(); };
 const loi = '<p class="warn" role="alert" hidden></p>';
 /** gan: tạo xong thì gắn luôn cho cuộc này */
 const suaNhan = (t, gan = '') => { const hex = (t.hex || MAU[6][0]).toUpperCase(), M = MAU.some(([h]) => h === hex) ? MAU : [...MAU, [hex, 'Màu đang dùng']]; dlg(t.id ? 'Sửa nhãn' : 'Thêm nhãn', `<form class="gap8" data-f="the" data-v="${t.id || ''} ${esc(gan)}"><label class="f">Tên nhãn<input name="ten" maxlength="30" required autocomplete="off" value="${esc(t.ten || '')}"></label><fieldset class="mauc nhc"><legend class="sm">Màu</legend>${M.map(([h, n]) => `<label title="${n}"><input type="radio" name="hex" value="${h}" aria-label="${n}"${h === hex ? ' checked' : ''}>${chamThe({ hex: h })}</label>`).join('')}</fieldset>${t.acc?.length ? `<p class="sm dim">Nhãn này cũng đổi trên ${esc(noiCo(t))}.</p>` : ''}${loi}<div class="row"><button class="b p">Lưu</button><button type="button" class="b" data-a="${gan ? 'dong' : 'qlthe'}">${gan ? 'Thôi' : 'Quay lại'}</button></div></form>`); $('input', D).focus(); };
-export const formNhan = async (k, d, f) => { if (k !== 'the') return false; const [id, ...c] = f.dataset.v.split(' '), conv = c.join(' '), san = conv && ST.the.find(t => flat(t.ten) === flat(d.ten.trim())), r = san ? { id: san.id, ds: ST.the } : await api('the', { id: Number(id) || undefined, ten: d.ten, hex: d.hex }); ST.the = r.ds; if (conv) { D.close(); await ganBao(conv, r.id, true, S.ds.find(x => x.id === conv)?.the || []); } else veQL(); veDau(); H.veLai(); return true; };
+/** Tên nhãn để so: khác dấu là nhãn khác, chỉ bỏ qua hoa thường */
+const goTen = s => String(s).normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+export const formNhan = async (k, d, f) => { if (k !== 'the') return false; const [id, ...c] = f.dataset.v.split(' '), conv = c.join(' '), san = conv && ST.the.find(t => goTen(t.ten) === goTen(d.ten)), r = san ? { id: san.id, ds: ST.the } : await api('the', { id: Number(id) || undefined, ten: d.ten, hex: d.hex }); ST.the = r.ds; if (conv) { D.close(); await ganBao(conv, r.id, true, S.ds.find(x => x.id === conv)?.the || []); } else veQL(); veDau(); H.veLai(); return true; };
 
 export const ANH = {
   nhanloc: async (x, e) => { if (Date.now() - dong < 400 && e.closest('.nhb')) { dong = 0; return; } const p = e.closest('#menu') ? noiMo() : canh(e); if (S.acc && DEM?.acc !== S.acc) await napDem(); mo({ k: 'loc' }, ...p); return napDem(); },

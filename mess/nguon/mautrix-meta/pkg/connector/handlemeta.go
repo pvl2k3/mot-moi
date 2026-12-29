@@ -394,9 +394,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
 			leftThreads.Add(thread.ThreadKey)
 			continue
 		}
-		if thread.ThreadType.IsWhatsApp() {
-			m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
-		}
+		m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
 		info := m.wrapChatInfo(thread)
 		if fbKey != thread.ThreadKey {
 			info.ExtraUpdates = bridgev2.MergeExtraUpdaters(info.ExtraUpdates, setFBThreadKey(fbKey))
@@ -430,9 +428,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
 		if _, ok := threadResyncs[thread.ThreadKey]; ok {
 			continue
 		}
-		if thread.ThreadType.IsWhatsApp() {
-			m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
-		}
+		m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
 		info := m.wrapChatInfo(thread)
 		if fbKey != thread.ThreadKey {
 			info.ExtraUpdates = bridgev2.MergeExtraUpdaters(info.ExtraUpdates, setFBThreadKey(fbKey))
@@ -567,6 +563,12 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
 
 func (m *MetaClient) handleMarkThreadRead(tk handlerParams, msg *table.LSMarkThreadReadV2) bridgev2.RemoteEvent {
 	m.mapPersistedHybridThread(&tk, msg.ThreadKey)
+	if threadID := metaid.ParseFBPortalID(tk.Portal.ID); threadID != 0 {
+		if state, _ := m.historyReadStates.Get(threadID); state.readWatermark < msg.LastReadWatermarkTimestampMs {
+			state.readWatermark = msg.LastReadWatermarkTimestampMs
+			m.historyReadStates.Set(threadID, state)
+		}
+	}
 	return &simplevent.Receipt{
 		EventMeta: simplevent.EventMeta{
 			Type: bridgev2.RemoteEventReadReceipt,

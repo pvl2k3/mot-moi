@@ -75,6 +75,22 @@ test('thư, Telegram: gắn được nhiều nhãn, không đụng Zalo; nhãn s
 test('nhãn có sẵn của Zalo chỉ có mã chữ thì ra tên tiếng Việt; màu lạ thì lấy màu gần nhất', async () => {
   const { n } = moi({ z1: nickGia([L(1, '', [], { textKey: 'STR_LABEL_CUSTOMER' }), L(2, '', [], { textKey: 'STR_LABEL_REPLY_LATER', color: '' })]) }); await n.keo('z1', 0); assert.deepEqual(n.ds().map(x => x.ten), ['Khách hàng', 'Trả lời sau']); assert.equal(mauGan('#d93a2f'), 0); assert.equal(mauGan('hỏng'), 5);
 });
+test('hai nhãn chỉ khác dấu là hai nhãn: gắn, đổi tên, xoá trúng đúng nhãn; thêm trong app cũng được', async () => {
+  const z = nickGia([L(1, 'Hàng', ['40001']), L(2, 'Hạng', ['40002'])]), { n, cua, ten, kho } = moi({ z1: z }); await n.keo('z1', 0); assert.deepEqual(n.ds().map(x => [x.ten, x.n]), [['Hàng', 1], ['Hạng', 1]]); assert.deepEqual([cua('z1:0:40001'), cua('z1:0:40002')], [['Hàng'], ['Hạng']]); assert.equal(await n.keo('z1', 0), 0, 'đọc lại thì không đổi qua đổi lại');
+  await n.gan('z1:1:88001', ten('Hạng').id, true); await n.gan('z1:0:40002', ten('Hàng').id, true); assert.deepEqual(z.S.labelData.map(l => [l.text, l.conversations]), [['Hàng', ['40001', '40002']], ['Hạng', ['g88001']]]);
+  await n.luu({ id: ten('Hạng').id, ten: 'hạng Mục', hex: '#FAC000' }); assert.deepEqual(z.S.labelData.map(l => l.text), ['Hàng', 'hạng Mục']); await n.luu({ ten: 'Hang', hex: '#FAC000' }); await assert.rejects(n.luu({ ten: ' HÀNG '.normalize('NFD') }), /Đã có nhãn Hàng/); await n.gan('z1:0:40001', ten('Hang').id, true); assert.deepEqual(z.S.labelData.map(l => [l.text, l.conversations.length]), [['Hàng', 1], ['hạng Mục', 1], ['Hang', 1]]);
+  kho.setConv({ acc: 'm1', zid: 'x1', type: 2, name: 'Báo giá' }); await n.gan('m1:2:x1', ten('Hàng').id, true); await n.xoa(ten('Hang').id); assert.deepEqual(z.S.labelData.map(l => l.text), ['Hàng', 'hạng Mục']); assert.deepEqual(cua('m1:2:x1'), ['Hàng']);
+});
+test('nhãn trên điện thoại chỉ đổi dấu thì vẫn là nhãn đó, thư đang gắn nó không mất nhãn', async () => {
+  const z = nickGia([L(1, 'Khach', ['40001'])]), { n, cua, ten, kho } = moi({ z1: z }); await n.keo('z1', 0); const { id } = ten('Khach'); kho.setConv({ acc: 'm1', zid: 'x1', type: 2, name: 'Báo giá' }); await n.gan('m1:2:x1', id, true); z.S.labelData[0].text = 'Khách'; await n.keo('z1', 0); assert.equal(ten('Khách').id, id); assert.deepEqual([n.ds().length, cua('m1:2:x1')], [1, ['Khách']]);
+});
+/** Kho bản trước: hai nhãn Zalo chỉ khác dấu đang chung một nhãn trong app */
+const daGop = () => { const z = nickGia([L(1, 'Hàng', ['40001']), L(2, 'Hạng', ['40002', 'g88001'])]), o = moi({ z1: z }), { kho } = o; kho.setConv({ acc: 'm1', zid: 'x1', type: 2, name: 'Báo giá' }); kho.q("INSERT INTO the(id,ten,mau) VALUES(9,'Hạng',1)").run(); for (const c of ['z1:0:40001', 'z1:0:40002', 'z1:1:88001', 'm1:2:x1']) kho.q('INSERT INTO thec(the,conv) VALUES(9,?)').run(c); kho.set('nhan.tt', { 9: { z: 1, hex: MAU_ZALO[2], tt: 1 } }); kho.set('nhan.z1', { uid: '', ver: 1, ds: [1, 2].map(i => ({ zid: i, the: 9, ten: i === 1 ? 'Hàng' : 'Hạng', hex: MAU_ZALO[i], tt: i - 1 })) }); return { z, ...o }; };
+test('kho cũ đã gộp hai nhãn khác dấu: lần đọc kế tách ra, đúng cuộc nào nhãn nấy; ghi hay xoá ngay lúc chưa tách cũng trúng đúng nhãn', async () => {
+  const a = daGop(); await a.n.keo('z1', 0); assert.deepEqual(a.n.ds().map(x => x.ten), ['Hàng', 'Hạng']); assert.equal(a.ten('Hạng').id, 9); assert.deepEqual(['z1:0:40001', 'z1:0:40002', 'z1:1:88001', 'm1:2:x1'].map(a.cua), [['Hàng'], ['Hạng'], ['Hạng'], ['Hạng']]); assert.equal(await a.n.keo('z1', 0), 0); assert.equal(a.z.S.ghi, 0, 'tách trong app, không ghi gì lên Zalo');
+  const b = daGop(); await b.n.gan('z1:0:40001', 9, true); assert.deepEqual(b.z.S.labelData.map(l => l.conversations), [[], ['40002', 'g88001', '40001']]); assert.deepEqual(b.n.ds().map(x => x.ten), ['Hàng', 'Hạng']);
+  const c = daGop(); await c.n.luu({ id: 9, ten: 'Hạng A', hex: '#FAC000' }); assert.deepEqual(c.z.S.labelData.map(l => l.text), ['Hàng', 'Hạng A']); assert.deepEqual(c.cua('z1:0:40001'), ['Hàng']); const d = daGop(); await d.n.xoa(9); assert.deepEqual(d.z.S.labelData.map(l => l.text), ['Hàng']); assert.deepEqual([d.n.ds().map(x => x.ten), d.cua('z1:0:40001'), d.cua('z1:0:40002')], [['Hàng'], ['Hàng'], []]);
+});
 
 /* ---- qua máy chủ thật với Zalo giả ---- */
 const AN = 'z2:0:40001', BINH = 'z2:0:40002', LA = 'z2:0:40009', NHOM = 'z2:1:88001'; let A, U, ck, z;

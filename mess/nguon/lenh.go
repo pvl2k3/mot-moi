@@ -33,8 +33,9 @@ import (
 )
 
 const (
-	tranGui = 25 * 1000 * 1000 // Messenger nhận tối đa 25 MB một tệp
-	tranChu = 20000
+	tranGui  = 25 * 1000 * 1000   // Messenger nhận tối đa 25 MB một tệp
+	tranNhan = 2000 * 1000 * 1000 // tệp người khác gửi tới thì có thể to hơn nhiều, app tự nói mỗi lần tải tối đa bao nhiêu
+	tranChu  = 20000
 )
 
 type tepGui struct {

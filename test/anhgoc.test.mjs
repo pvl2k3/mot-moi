@@ -76,6 +76,17 @@ for (const [ten, z, nguoi, nhom, acc] of NICK) test(`${ten}: rớt mạng thì g
   S.anhGoc.hong = () => 221; for (let i = 0; i < 3; i++) { r = await gui(z(), nguoi, { tep: [await len('t.jpg', b)] }); assert.equal(r.anh.length, 1); assert.ok(r.duong.some(d => /zcloud/.test(d))); assert.ok(!/is_original/.test(r.anh[0].p.jcp)); } S.anhGoc.hong = null; assert.ok(nk.some(x => /Zalo từ chối ảnh gốc: .*mã 221/.test(x)));
   r = await gui(z(), nguoi, { tep: [await len('t.jpg', b)] }); assert.equal(r.anh.length, 1); assert.ok(!r.duong.some(d => /zcloud/.test(d))); assert.ok(nk.some(x => x.startsWith(`[${acc}] ảnh đi ở dạng HD: Zalo vừa từ chối ảnh gốc 3 lần`))); assert.ok(dem(z(), 'hoiGoi') >= 3);
 });
+for (const [ten, z, nguoi, nhom, acc] of NICK) test(`${ten}: ảnh nặng quá mức Zalo cho gửi thì đi ở dạng tệp, ảnh nhẹ vẫn là ảnh`, async () => {
+  const S = z().S, to = jpeg(1500, 1100), nho = jpeg(200, 200), tepMoi = k => [...S.tepLen.values()].slice(k), dongCuoi = (conv, n) => A.kho.q('SELECT kind,text FROM msg WHERE conv=? ORDER BY r DESC LIMIT ?').all(conv, n).reverse().map(m => [m.kind, m.text]); assert.ok(to.length > 1e6 && nho.length < 1e6); S.nangAnh = 1;
+  try {
+    for (const [conv, tag] of [[nguoi], [nhom]]) {
+      let k = S.tepLen.size, r = await gui(z(), conv, { text: 'Kèm chữ', tep: [await len('to.jpg', to)] }); assert.equal(r.anh.length, 0); assert.deepEqual(tepMoi(k).map(f => [f.p.fileName, f.p.totalSize]), [['to.jpg', to.length]]); assert.deepEqual(dongCuoi(conv, 2), [['text', 'Kèm chữ'], ['file', 'to.jpg']]); assert.equal(r.duong.filter(d => /^(sendmsg|sms)$/.test(d)).length, 1);
+      k = S.tepLen.size; r = await gui(z(), conv, { text: 'Ba thứ', tep: [await len('nhe.jpg', nho), await len('nang.jpg', to), await len('bang.zip', Buffer.from('zip'))] }); assert.deepEqual(r.anh.map(a => a.ten), ['nhe.jpg']); assert.deepEqual(tepMoi(k).map(f => f.p.fileName), ['nang.jpg', 'bang.zip']); assert.deepEqual(dongCuoi(conv, 4), [['text', 'Ba thứ'], ['photo', ''], ['file', 'nang.jpg'], ['file', 'bang.zip']]);
+      k = S.tepLen.size; const n = (S.gifLen || []).length; r = await gui(z(), conv, { tep: [await len('dong.gif', Buffer.concat([Buffer.from('GIF89a'), Buffer.from([4, 0, 3, 0]), crypto.randomBytes(1.2e6)]))] }); assert.equal((S.gifLen || []).length, n); assert.deepEqual(tepMoi(k).map(f => f.p.fileName), ['dong.gif']); assert.deepEqual(dongCuoi(conv, 1), [['file', 'dong.gif']]);
+    }
+    assert.ok(nk.some(x => x.startsWith(`[${acc}] 1 ảnh nặng quá mức Zalo cho gửi (`)));
+  } finally { S.nangAnh = 0; const { batDauAnh } = z() === z1 ? await anhBot() : await import('../lib/rieng-anh.mjs'); batDauAnh(z().api); }
+});
 for (const [ten, z, nguoi, nhom, acc] of NICK) test(`${ten}: tin Zalo dội về quyết định nhãn ảnh gốc`, async () => {
   const conv = A.kho.conv(nhom); for (const [goc, mong] of [[1, 1], [undefined, undefined]]) { const id = String(80000 + (goc || 0)); A.nick[acc].ghi(nhom, id, { kind: 'photo', text: `nhãn ${goc}`, x: { w: 5, h: 5, goc: 1 } }); const t = docTin({ title: `nhãn ${goc}`, href: 'https://photo-stal-9.zdn.vn/a.jpg', params: JSON.stringify({ width: 5, height: 5, ...(goc ? { is_original: goc } : {}) }) }, 'chat.photo'); A.nick[acc].khopTam(`${acc}:${id}`, nhom, t, Date.now()); assert.equal(JSON.parse(cuoiDong(conv.id).x).goc, mong); }
 });

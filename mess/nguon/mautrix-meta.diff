@@ -1,3 +1,60 @@
+diff --git a/pkg/connector/backfill.go b/pkg/connector/backfill.go
+index 801244c..d971163 100644
+--- a/pkg/connector/backfill.go
++++ b/pkg/connector/backfill.go
+@@ -200,7 +200,19 @@ func (m *MetaClient) FetchMessages(ctx context.Context, params bridgev2.FetchMes
+ 		return m.fetchMixedHistory(ctx, params)
+ 	}
+ 	threadID := metaid.ParseFBPortalID(params.Portal.ID)
+-	return m.fetchFacebookHistory(ctx, params, threadID, nil)
++	if !params.Forward && params.Cursor != "" {
++		// An explicit position to read backwards from, used to fill gaps in the middle of a chat.
++		var cursor messengerHistoryCursor
++		if err := json.Unmarshal([]byte(params.Cursor), &cursor); err != nil {
++			return nil, fmt.Errorf("invalid history cursor: %w", err)
++		}
++		return m.fetchFacebookHistory(ctx, params, threadID, &cursor)
++	}
++	resp, err := m.fetchFacebookHistory(ctx, params, threadID, nil)
++	if err != nil && params.Forward && params.AnchorMessage != nil {
++		m.Main.reportHistoryGap(params.Portal.PortalKey, 0)
++	}
++	return resp, err
+ }
+ 
+ func (m *MetaClient) fetchFacebookHistory(ctx context.Context, params bridgev2.FetchMessagesParams, threadID int64, cursor *messengerHistoryCursor) (*bridgev2.FetchMessagesResponse, error) {
+@@ -274,8 +286,16 @@ func (m *MetaClient) fetchFacebookHistory(ctx context.Context, params bridgev2.F
+ 				close(doneCh)
+ 			}),
+ 		}
+-		if !m.addBackfillCollector(threadID, collector) {
+-			return nil, fmt.Errorf("backfill collector already exists for thread %d", threadID)
++		// Another request for older messages in the same thread is usually done within a second.
++		for tries := 0; !m.addBackfillCollector(threadID, collector); tries++ {
++			if tries >= 20 {
++				return nil, fmt.Errorf("backfill collector already exists for thread %d", threadID)
++			}
++			select {
++			case <-time.After(500 * time.Millisecond):
++			case <-ctx.Done():
++				return nil, ctx.Err()
++			}
+ 		}
+ 		defer m.removeBackfillCollector(threadID, collector)
+ 		start := time.Now()
+@@ -309,6 +329,12 @@ func (m *MetaClient) fetchFacebookHistory(ctx context.Context, params bridgev2.F
+ 						Int64("reference_timestamp_ms", oldestMessageTS).
+ 						Int("re_requests", min(timeouts, MaxBackfillReRequests)).
+ 						Msg("Waiting for backfill collector timed out")
++					// Nothing touches the collected messages after this.
++					m.removeBackfillCollector(threadID, collector)
++					if params.Forward && upsert != nil && len(upsert.Messages) > 0 {
++						// Keep the newest messages that did arrive, the rest is filled in later.
++						break Loop
++					}
+ 					if ErrorOnBackfillTimeout {
+ 						return nil, fmt.Errorf("failed to backfill history")
+ 					}
 diff --git a/pkg/connector/client.go b/pkg/connector/client.go
 index e18e7c1..956d651 100644
 --- a/pkg/connector/client.go
@@ -10,8 +67,61 @@ index e18e7c1..956d651 100644
  		m.Client = messagix.NewClient(
  			m.LoginMeta.Cookies,
  			m.UserLogin.Log.With().Str("component", "messagix").Logger(),
+diff --git a/pkg/connector/connector.go b/pkg/connector/connector.go
+index 2ba334d..8d1392d 100644
+--- a/pkg/connector/connector.go
++++ b/pkg/connector/connector.go
+@@ -8,6 +8,7 @@ import (
+ 	waLog "go.mau.fi/whatsmeow/util/log"
+ 	"maunium.net/go/mautrix/bridgev2"
+ 	"maunium.net/go/mautrix/bridgev2/commands"
++	"maunium.net/go/mautrix/bridgev2/networkid"
+ 	"maunium.net/go/mautrix/bridgev2/status"
+ 
+ 	"go.mau.fi/mautrix-meta/pkg/metadb"
+@@ -24,6 +25,20 @@ type MetaConnector struct {
+ 
+ 	mediaEditCache     MediaEditCache
+ 	mediaEditCacheLock sync.RWMutex
++
++	historyGap func(portalKey networkid.PortalKey, lastActivityMS int64)
++}
++
++// SetHistoryGapHandler sets a function that is called when messages may be missing from the end of a chat:
++// catching up failed (activity is zero), or the chat has newer activity but no messages came with it.
++func (m *MetaConnector) SetHistoryGapHandler(fn func(portalKey networkid.PortalKey, lastActivityMS int64)) {
++	m.historyGap = fn
++}
++
++func (m *MetaConnector) reportHistoryGap(portalKey networkid.PortalKey, lastActivityMS int64) {
++	if m.historyGap != nil {
++		m.historyGap(portalKey, lastActivityMS)
++	}
+ }
+ 
+ var (
+diff --git a/pkg/connector/events.go b/pkg/connector/events.go
+index b7e2d79..ed138db 100644
+--- a/pkg/connector/events.go
++++ b/pkg/connector/events.go
+@@ -786,10 +786,14 @@ func (r *FBChatResync) CheckNeedsBackfill(ctx context.Context, lastMessage *data
+ 	lastActivity := r.getLastActivityTimestampMs()
+ 	if r.Backfill == nil && lastActivity != 0 && lastMessage != nil {
+ 		lastMessageTS := lastMessage.Timestamp.UnixMilli()
+-		if _, isWA := metaid.ParseMessageID(lastMessage.ID).(metaid.ParsedWAMessageID); isWA && lastMessageTS > 0 && lastMessageTS%1000 == 0 {
++		_, isWA := metaid.ParseMessageID(lastMessage.ID).(metaid.ParsedWAMessageID)
++		if isWA && lastMessageTS > 0 && lastMessageTS%1000 == 0 {
+ 			lastMessageTS += 999
+ 		}
+ 		if lastActivity > lastMessageTS {
++			if !isWA {
++				r.m.Main.reportHistoryGap(r.PortalKey, lastActivity)
++			}
+ 			zerolog.Ctx(ctx).Debug().
+ 				Int64("last_message_ts", lastMessage.Timestamp.UnixMilli()).
+ 				Int64("thread_last_activity_ts", lastActivity).
 diff --git a/pkg/connector/handlemeta.go b/pkg/connector/handlemeta.go
-index fd4ff59..9bb4830 100644
+index fd4ff59..ea4e5c5 100644
 --- a/pkg/connector/handlemeta.go
 +++ b/pkg/connector/handlemeta.go
 @@ -20,6 +20,7 @@ import (
@@ -22,7 +132,29 @@ index fd4ff59..9bb4830 100644
  	"go.mau.fi/mautrix-meta/pkg/messagix/table"
  	"go.mau.fi/mautrix-meta/pkg/messagix/types"
  	"go.mau.fi/mautrix-meta/pkg/metaid"
-@@ -488,6 +489,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
+@@ -393,9 +394,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
+ 			leftThreads.Add(thread.ThreadKey)
+ 			continue
+ 		}
+-		if thread.ThreadType.IsWhatsApp() {
+-			m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
+-		}
++		m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
+ 		info := m.wrapChatInfo(thread)
+ 		if fbKey != thread.ThreadKey {
+ 			info.ExtraUpdates = bridgev2.MergeExtraUpdaters(info.ExtraUpdates, setFBThreadKey(fbKey))
+@@ -429,9 +428,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
+ 		if _, ok := threadResyncs[thread.ThreadKey]; ok {
+ 			continue
+ 		}
+-		if thread.ThreadType.IsWhatsApp() {
+-			m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
+-		}
++		m.historyReadStates.Set(thread.ThreadKey, historyReadState{thread.LastReadWatermarkTimestampMs, thread.LastActivityTimestampMs})
+ 		info := m.wrapChatInfo(thread)
+ 		if fbKey != thread.ThreadKey {
+ 			info.ExtraUpdates = bridgev2.MergeExtraUpdaters(info.ExtraUpdates, setFBThreadKey(fbKey))
+@@ -488,6 +485,7 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
  	tbl.LSUpsertReaction = slices.DeleteFunc(tbl.LSUpsertReaction, func(r *table.LSUpsertReaction) bool {
  		return r.Reaction == ""
  	})
@@ -30,7 +162,20 @@ index fd4ff59..9bb4830 100644
  	upsert, insert := tbl.WrapMessages()
  	insert = slices.DeleteFunc(insert, m.handlePendingPoll)
  	for _, data := range tbl.WrapPollData() {
-@@ -640,6 +642,23 @@ func (m *MetaClient) handleDeleteMessage(tk handlerParams, msg *table.LSDeleteMe
+@@ -565,6 +563,12 @@ func (m *MetaClient) parseTable(ctx context.Context, tbl *table.LSTable) (innerQ
+ 
+ func (m *MetaClient) handleMarkThreadRead(tk handlerParams, msg *table.LSMarkThreadReadV2) bridgev2.RemoteEvent {
+ 	m.mapPersistedHybridThread(&tk, msg.ThreadKey)
++	if threadID := metaid.ParseFBPortalID(tk.Portal.ID); threadID != 0 {
++		if state, _ := m.historyReadStates.Get(threadID); state.readWatermark < msg.LastReadWatermarkTimestampMs {
++			state.readWatermark = msg.LastReadWatermarkTimestampMs
++			m.historyReadStates.Set(threadID, state)
++		}
++	}
+ 	return &simplevent.Receipt{
+ 		EventMeta: simplevent.EventMeta{
+ 			Type: bridgev2.RemoteEventReadReceipt,
+@@ -640,6 +644,23 @@ func (m *MetaClient) handleDeleteMessage(tk handlerParams, msg *table.LSDeleteMe
  	return wrapMessageDelete(tk.Portal, tk.IsUncertainReceiver(), msg.MessageId)
  }
  
@@ -54,6 +199,23 @@ index fd4ff59..9bb4830 100644
  func (m *MetaClient) handleDeleteThenInsertMessage(tk handlerParams, msg *table.LSDeleteThenInsertMessage) bridgev2.RemoteEvent {
  	if !msg.IsUnsent {
  		zerolog.Ctx(tk.ctx).Warn().
+diff --git a/pkg/connector/history.go b/pkg/connector/history.go
+index d7ea469..45d099c 100644
+--- a/pkg/connector/history.go
++++ b/pkg/connector/history.go
+@@ -28,6 +28,12 @@ type historyReadState struct {
+ 	lastActivity  int64
+ }
+ 
++// ReadWatermark returns the time (in milliseconds) up to which the user has read the chat, or zero if it's not known.
++func (m *MetaClient) ReadWatermark(portalID networkid.PortalID) int64 {
++	state, _ := m.historyReadStates.Get(metaid.ParseFBPortalID(portalID))
++	return state.readWatermark
++}
++
+ func (m *MetaClient) historyDevice() *securehistory.Device {
+ 	m.backfillLock.Lock()
+ 	defer m.backfillLock.Unlock()
 diff --git a/pkg/connector/login.go b/pkg/connector/login.go
 index 7f77665..e7bf8c4 100644
 --- a/pkg/connector/login.go
@@ -561,10 +723,10 @@ index c34dc7a..2ea6051 100644
  		// TODO what if participant is not set?
 diff --git a/pkg/msgconv/mentionformat.go b/pkg/msgconv/mentionformat.go
 new file mode 100644
-index 0000000..ddc86aa
+index 0000000..0532974
 --- /dev/null
 +++ b/pkg/msgconv/mentionformat.go
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,135 @@
 +// mautrix-meta - A Matrix-Facebook Messenger and Instagram DM puppeting bridge.
 +// Copyright (C) 2026 Tulir Asokan
 +//
@@ -594,7 +756,8 @@ index 0000000..ddc86aa
 +)
 +
 +// Mentions of the whole thread, silent messages and Meta AI don't have a documented format. The defaults below are
-+// overridden by what the official clients of the people in the chats are seen using.
++// overridden by what the official clients of the people in the chats are seen using. The one for Meta AI has been seen
++// in real chats, the other two are guesses.
 +
 +type mentionIDKind string
 +
@@ -614,7 +777,7 @@ index 0000000..ddc86aa
 +var defaultMentionFormats = map[socket.MentionType]mentionFormat{
 +	socket.MentionTypeThread: {socket.MentionTypeThread, mentionIDThread},
 +	socket.MentionTypeSilent: {socket.MentionTypeSilent, mentionIDThread},
-+	socket.MentionTypeAI:     {socket.MentionTypeAI, mentionIDAI},
++	socket.MentionTypeAI:     {socket.MentionTypeAI, mentionIDZero},
 +}
 +
 +const mentionFormatKeyPrefix database.Key = "meta_mention_format_"

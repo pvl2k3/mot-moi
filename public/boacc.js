@@ -2,6 +2,7 @@
 import { D, H, S, ST, acc, api, dauTk, dlg, esc, napST, nut, so, toast } from './chung.js';
 import { boNhan } from './nhan.js';
 import { coKho } from './tele.js';
+import { roiCuoc } from './lui.js';
 
 const LOAI = { zalo: 'Zalo', mail: 'hộp thư gốc', tele: 'Telegram', mess: 'Messenger', wx: 'WeChat' }, loi = '<p class="warn" role="alert" hidden></p>';
 const coGi = x => [x.cuoc && `${so(x.cuoc)} cuộc trò chuyện`, x.tin && `${so(x.tin)} tin`].filter(Boolean).join(', ');
@@ -12,7 +13,7 @@ export const nutBo = a => (a.src === 'bot' || a.tt?.vao ? '' : nut('botk', 'xoa'
 /** Tài khoản vừa xoá mà đang được chọn, hay đang mở một cuộc của nó, thì thôi không giữ nữa */
 export const soatBA = () => {
   if (S.acc && !ST.accs.some(a => a.id === S.acc)) { S.acc = ''; boNhan(); }
-  if (S.conv && !ST.accs.some(a => S.conv.startsWith(`${a.id}:`))) { S.tuMo = null; S.conv = null; S.c = null; if (H.here() === 'hopthu') H.go('hopthu'); }
+  if (S.conv && !ST.accs.some(a => S.conv.startsWith(`${a.id}:`))) { S.tuMo = null; S.conv = null; S.c = null; if (H.here() === 'hopthu') roiCuoc('hopthu'); }
 };
 const xong = async chu => { D.close(); await napST(); soatBA(); if (H.here() === 'caidat') await H.caidat(true); toast(chu); };
 const hoi = async id => {

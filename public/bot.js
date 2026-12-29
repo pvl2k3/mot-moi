@@ -24,7 +24,7 @@ const moTen = async (a, o, el) => {
 };
 /** Mở một link: của Telegram thì mở trong app, trang ngoài thì hỏi lại với địa chỉ thật nếu chữ bấm không phải là địa chỉ đó */
 const moLink = (u, { a = tkTele(), hoi = false, el } = {}) => {
-  const o = docTme(u); if (o && a) return moTen(a, { ...o, url: u }, el); if (!hoi) return ngoai(u); const tg = TME.test(u); let h = u; try { h = new URL(u).hostname || u; } catch { /* để nguyên */ }
+  const o = docTme(u); if (o && a) return moTen(a, { ...o, url: u }, el); if (!/^(https?|tg|mailto|tel):/i.test(u) && !TME.test(u)) return dlg('Không mở link này', `<p class="tgu">${esc(u)}</p><p class="sm dim">Đây không phải địa chỉ của một trang nên app không mở.</p><div class="row"><button class="b p" data-a="dong">Đã rõ</button></div>`); if (!hoi) return ngoai(u); const tg = TME.test(u); let h = u; try { h = new URL(u).hostname || u; } catch { /* để nguyên */ }
   dlg(tg ? 'Mở bằng Telegram?' : `Mở trang ${esc(h)}?`, `<p class="tgu">${esc(u)}</p><p class="sm dim">${tg ? 'Link loại này chỉ app Telegram mở được.' : 'Đây là trang ở ngoài Telegram. Chỉ mở khi bạn tin nơi gửi.'}</p><div class="row wrap">${trang(u, tg ? 'Mở Telegram' : 'Mở trang này', 'b p')}<button class="b" data-a="dong">Thôi</button></div>`);
 };
 /** Link nằm trong chữ của tin Telegram: vẫn là link thật để chép hay mở ở thẻ khác, bấm thường thì app tự xử lý */

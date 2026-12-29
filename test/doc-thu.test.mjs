@@ -38,6 +38,10 @@ test('lọc thư: mọi thứ chạy được mã đều mất, bố cục và m
   assert.doesNotMatch(t.html, /<script|<svg|<iframe|<form|<input|<object|<base|<meta http|<link|onerror|onclick|onload|javascript:|data:text|x\.example/i); assert.match(t.html, /bgcolor="#ffeecc"/); assert.match(t.html, /<table width="600"/); assert.match(t.html, /Chào/); assert.match(t.html, /color:red/);
   assert.match(t.html, /<a href="https:\/\/y\.example\/\?a=1&amp;b=2"[^>]*target="_blank"[^>]*>thật/); assert.match(t.html, /rel="noopener noreferrer"/); assert.deepEqual(t.anh.map(x => x.u), ['https://x.example/n.png']); assert.match(t.html, /url\("?\/m\/7\/0"?\)/);
 });
+test('mã nằm trong thẻ in nguyên văn (xmp, plaintext) ra trang là chữ, không thành thẻ thật', () => {
+  for (const t of ['xmp', 'plaintext', 'listing', 'noembed', 'noframes', 'noscript', 'iframe', 'textarea', 'title']) for (const h of [`<${t}>MA</${t}>`, `<div><${t}>MA`, `<${t.toUpperCase()}/>MA`]) { const k = locThu(h.replace('MA', '<img src=x onerror=a()><a href="https://a.example/" target="_top">bấm</a>'), { r: 1 }).html; assert.doesNotMatch(k, /<img[^>]*onerror|<a [^>]*_top/i, h); }
+  assert.match(locThu('<xmp><b>x</b> & y</xmp>', { r: 1 }).html, /<body>&lt;b&gt;x&lt;\/b&gt; &amp; y<\/body>/);
+});
 test('hình đếm người mở thư bị bỏ, hình thật đi qua máy chủ', () => { const t = locThu(HTML, { r: 3 }); assert.deepEqual(t.anh, [{ u: 'https://hinh.example/a.png' }, { c: 'logo@x' }]); assert.match(t.html, /src="\/m\/3\/0"/); assert.match(t.html, /src="\/m\/3\/1"/); assert.ok(!t.html.includes('dem.example')); });
 test('thư cũ chép lại được đánh dấu để gập: Gmail, Outlook, Apple; thư chuyển tiếp thì không', () => {
   const cu = (h, sub) => locThu(h, { r: 1, sub }).cu; assert.equal(cu('<div>Dạ được</div><br><div class="gmail_quote"><div>Vào Th 3 Lan đã viết:</div><blockquote>Cũ</blockquote></div>'), true); assert.equal(cu('<div class="WordSection1"><p>Em gửi</p><div style="border:none;border-top:solid #E1E1E1 1.0pt"><p><b>From:</b> Lan &lt;a@b.example&gt;<br><b>Sent:</b> Monday<br><b>To:</b> x</p></div><p>Cũ</p></div>'), true);
@@ -51,6 +55,9 @@ test('phần chữ: bỏ chữ tàng hình và địa chỉ hình, thư chỉ c�
 test('liên kết trong thư không tự đổi được trang chính của app: ô target và hash giả đều bị thay', () => {
   const h = locThu('<a href="https://a.example/" target="_top">1</a><a href="mailto:a@b.example" target="_parent">2</a><a href="/#thumoi-x" target="_top">3</a><map><area href="https://c.example/" target="_top"></map><form action="https://d.example/" target="_top"><button formtarget="_top">4</button></form><base target="_top">', 1).html;
   assert.doesNotMatch(h, /_top|_parent|thumoi-|<form|<button|<base/i); assert.equal(h.match(/target="_blank"/g).length, 3);
+});
+test('thẻ in chữ nguyên văn (xmp, plaintext): thẻ viết bên trong chỉ là chữ, không thành thẻ thật trong trang', () => {
+  for (const h of ['<plaintext>chữ <a target=_top href="https://bay.example">bấm</a><script>a()</script>', '<xmp>chữ <a target=_top href="https://bay.example">bấm</a><script>a()</script></xmp>', '<xmp/>chữ <a target=_top href="https://bay.example">bấm</a><script>a()</script></xmp>']) { const t = locThu(h, { r: 1 }).html; assert.doesNotMatch(t, /<script|<a [^>]*_top/); assert.match(t, /chữ &lt;a target/); }
 });
 test('không bao giờ tải hình ở mạng riêng hoặc ở chính máy chủ', async () => {
   for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fe80::1', 'fc00::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '64:ff9b::7f00:1', '2002:7f00:1::']) assert.equal(ipRieng(ip), true, ip); for (const ip of ['8.8.8.8', '142.250.1.1', '2404:6800:4005::1']) assert.equal(ipRieng(ip), false, ip);

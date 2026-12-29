@@ -29,6 +29,14 @@ before(async () => {
 });
 after(async () => { await A.tat(); fs.rmSync(data, { recursive: true, force: true }); });
 
+test('tin Zalo không có chữ nào nhìn thấy được: cất như tin không kèm nội dung, danh sách và thông báo cũng ghi vậy; ảnh không chú thích, tin chỉ có hình thì vẫn thế', async () => {
+  for (const s of ['', '  \n ', '\u200b', '\uFFFC ', '\u2060\uFEFF', '\u3164', '\u2800']) for (const k of ['webchat', '', 'chat.la']) assert.deepEqual(docTin(s, k), { kind: 'other', text: '', x: k ? { type: k } : {} }, JSON.stringify([s, k])); assert.equal(docTin({ title: '\uFFFC' }, 'webchat').kind, 'other');
+  for (const s of ['👍', '❤️', '👨‍👩‍👧', '🇻🇳', '.', '\u200bchào', '/-heart', '0']) assert.deepEqual(docTin(s, 'webchat'), { kind: 'text', text: s, x: {} }); assert.equal(docTin('', 'chat.sticker').kind, 'sticker'); assert.deepEqual([docTin({ href: 'https://photo-stal-1.zdn.vn/a.jpg', title: '' }, 'chat.photo').kind, docTin({ href: 'https://a.vn/x', title: '\u200b' }, 'share.file').kind], ['photo', 'file']);
+  const nghe = new AbortController(), luong = await fetch(`${U}/api/nghe`, { headers: { cookie: ck }, signal: nghe.signal }); let s = ''; (async () => { try { for await (const c of luong.body) s += Buffer.from(c); } catch { /* đã đóng */ } })();
+  const n0 = A.kho.conv(AN)?.unread || 0, id = z.tin('40001', '\u200b'), r = await theo(id); assert.deepEqual([dong(r).kind, dong(r).text], ['other', '']); assert.equal(A.kho.conv(AN).last, '[Tin dạng khác]'); assert.equal(A.kho.conv(AN).unread, n0 + 1, 'vẫn là tin của người ta, vẫn tính chưa đọc'); await doi(() => /"moi":\[[^\]]*Tin dạng khác/.test(s)); nghe.abort();
+  await z.tin('40001', 'chào'); await doi(() => A.kho.conv(AN).last === 'chào'); await goi('conv', { id: AN, doc: true });
+});
+
 test('Đọc thông báo Zalo: ghi đúng tên đã đặt, việc của mình thì ghi Bạn, thẻ và tin thường không bị nhầm', () => {
   const g = { minh: false, ai: 'Chú Bảy', tenMinh: 'Sếp', ten: (u, d) => ({ 7: 'Bạn', 8: 'Chú Bảy' }[u] || d) };
   assert.deepEqual(docTin(bao('%1$s đã ghim tin nhắn %2$s', ['8', 'Đỗ Bảy'], ['0', 'giao hàng']), 'webchat', g), { kind: 'other', text: 'Chú Bảy đã ghim tin nhắn giao hàng', x: { ht: 1 } });

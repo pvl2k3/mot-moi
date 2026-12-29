@@ -22,7 +22,7 @@ before(async () => {
   B = botGia(); data = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-'));
   z1 = await zaloGia({ toi: '555', ten: 'Chủ Nick Thử', nguoi: { 900: 'Hoà', 902: 'Vy' }, ...(thuVienBot ? { thuVien: thuVienBot } : {}) }); z2 = await zaloGia({ toi: '70000', ten: 'Nick Phụ', nguoi: { 801: 'An', 802: 'Bình' } });
   z1.api.custom('mmGid', ({ props }) => maThat(props.ds)); k1 = new ZaloKin({ toi: '555', an: '900', binh: '902' }); k2 = new ZaloKin({ toi: '70000', an: '801', binh: '802' }); d1 = ganKin(z1.L, k1); d2 = ganKin(z2.L, k2);
-  A = await mo(); U = `http://127.0.0.1:${A.port}`; await A.xong; ck = (await goi('vao', { mk: 'mat-khau-thu' })).r.headers.get('set-cookie').split(';')[0]; await goi('zalo/qr', { acc: 'z2', hieu: true }); await doi(() => A.nick.z2?.tt.st === 'ok');
+  A = await mo(); U = `http://127.0.0.1:${A.port}`; await A.xong; ck = (await goi('vao', { mk: 'mat-khau-thu' })).r.headers.get('set-cookie').split(';')[0]; await goi('set', { gui: true }); await goi('zalo/qr', { acc: 'z2', hieu: true }); await doi(() => A.nick.z2?.tt.st === 'ok');
 });
 after(async () => { await A.tat(); await C?.tat(); fs.rmSync(data, { recursive: true, force: true }); fs.rmSync(B.dir, { recursive: true, force: true }); });
 

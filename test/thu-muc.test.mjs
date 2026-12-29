@@ -53,6 +53,10 @@ test('vừa đọc xong thì cuộc đang mở vẫn nằm trong thư mục Chư
   A.kho.q("UPDATE conv SET unread=0 WHERE id='t1:0:41'").run(); assert.ok(!(await tenTrong('tm:3')).includes('Lan')); const d = await xem('tm:3', '&mo=t1%3A0%3A41'); assert.ok(d.convs.some(c => c.name === 'Lan')); assert.equal(d.tm.find(f => f.id === 3).n, 3); A.kho.q("UPDATE conv SET unread=2 WHERE id='t1:0:41'").run();
 });
 
+test('đánh dấu đã đọc thì trả luôn số mới của từng thư mục, tài khoản khác thì không', async () => {
+  const n = d => d.tm.find(f => f.id === 3).n, cu = n(await xem('all')), r = (await goi('conv', { id: 't1:0:41', doc: true, ds: 'acc=t1&the=' })).j; assert.equal(n(r), cu - 1); assert.deepEqual(r.tm, (await xem('all')).tm); assert.equal((await goi('conv', { id: 't1:0:41', doc: true, ds: 'acc=&the=' })).j.tm, undefined); A.kho.q("UPDATE conv SET unread=2 WHERE id='t1:0:41'").run();
+});
+
 test('kéo xuống lấy tiếp trong thư mục, lọc chung với nhãn, trò chuyện ẩn không lộ', async () => {
   const { kho } = A, goc = Date.now() - 9e6; kho.tx(() => { for (let i = 0; i < 130; i++) { const id = kho.setConv({ acc: 't1', zid: String(9000 + i), type: 0, name: `Khách ${i}` }); kho.q('UPDATE conv SET last_ts=? WHERE id=?').run(goc - i * 1000, id); } });
   const a = await xem('tm:2'); assert.equal(a.convs.length, 60); assert.equal(a.het, false); const b = await xem('tm:2', `&before=${a.convs.at(-1).last_ts}`), c = await xem('tm:2', `&before=${b.convs.at(-1).last_ts}`); assert.equal(c.het, true); assert.equal(new Set([...a.convs, ...b.convs, ...c.convs].map(x => x.id)).size, 132);

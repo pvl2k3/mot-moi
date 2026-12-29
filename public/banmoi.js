@@ -4,7 +4,7 @@ import { $, D, MAIN, S, toast } from './chung.js';
 
 const BAN = document.documentElement.dataset.ban || '', NHO = 'mm.tiep', DA = 'mm.len', BAN1 = []; let dich = '', hen = 0, tu = 0, nhac = 0, cham = Date.now();
 export const DUONG = `/api/nghe?b=${BAN}`;
-/** Mỗi phần tự khai lúc nào mình đang bận: f(an) trả true, an là trang đang ẩn */
+/** Mỗi phần tự khai lúc nào mình đang bận: f(an, nang) trả true. an: trang đang ẩn. nang: chỉ kể việc mà tải lại là mất, không kể chỗ đang đọc */
 export const banKhi = f => BAN1.push(f);
 for (const k of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'input']) addEventListener(k, () => { cham = Date.now(); }, { passive: true, capture: true });
 /** Ô đã gõ gì vào mà chưa gửi thì giữ cả lúc trang ẩn, ví dụ đang điền Cài đặt mà qua app khác chép mật khẩu. Riêng ô chat thì chữ đã cất trên máy chủ. */
@@ -16,9 +16,13 @@ for (const k of ['click', 'change', 'cancel']) addEventListener(k, moO, true);
 /** Ô chọn tệp tạo ngoài trang thì sự kiện không lên tới đây, phải gọi hàm này thay cho f.click() */
 export const bamTep = f => { for (const k of ['click', 'change', 'cancel']) f.addEventListener(k, moO); f.click(); };
 
+/** Tải lại bây giờ là mất thứ gì đó thật: đang gõ dở, đang chọn tệp, đang mở bảng, đang ghi âm, đang nghe */
+const conDo = (an, nang = false) => Date.now() - chonTep < 300_000 || giuO() || D.open || BAN1.some(f => f(an, nang)) || [...document.querySelectorAll('audio,video')].some(m => !m.paused);
+/** App PC sắp tự lên bản mới (máy đã để yên 10 phút) thì hỏi trang trước. Trang còn việc dở thì chặn, app đợi lúc khác. */
+addEventListener('hoiranh', e => { if (conDo(true, true)) e.preventDefault(); });
 const dangLam = () => {
-  const an = document.hidden, e = document.activeElement; if (Date.now() - chonTep < 300_000 || giuO() || D.open || $('#menu:popover-open') || BAN1.some(f => f(an)) || [...document.querySelectorAll('audio,video')].some(m => !m.paused)) return true; if (an) return false;
-  return Date.now() - cham < 20_000 || (e?.matches('input,textarea,[contenteditable]') && !!(e.value ?? e.textContent)?.trim()) || !!S.q.trim() || !getSelection().isCollapsed || MAIN.scrollTop > 300 || $('#list')?.scrollTop > 300;
+  const an = document.hidden, e = document.activeElement; if (conDo(an) || $('#menu:popover-open')) return true; if (an) return false;
+  return Date.now() - cham < 20_000 || (e?.matches('input,textarea,[contenteditable]') && !!(e.value ?? e.textContent)?.trim()) || !!S.q.trim() || !!$('#inbox.tim #rows .tmk') || !getSelection().isCollapsed || MAIN.scrollTop > 300 || $('#list')?.scrollTop > 300;
 };
 const taiLai = () => { sessionStorage[DA] = dich; sessionStorage[NHO] = JSON.stringify({ acc: S.acc, tab: S.tab === 'kin' ? 'all' : S.tab, the: S.the, la: S.la, vt: S.vt }); location.reload(); };
 const xet = () => {

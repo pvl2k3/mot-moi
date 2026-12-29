@@ -8,14 +8,14 @@ export const gopCx = g => {
 };
 export const chipCx = g => {
   const l = gopCx(g); if (!l.length) return ''; const n = l.reduce((a, c) => a + c.n, 0);
-  return `<button class="cx${l.some(c => c.me) ? ' me' : ''}" data-a="aicx" data-v="${g.map(m => m.r).join(' ')}" aria-label="${n} cảm xúc, bấm để xem" title="${esc(l.map(c => c.ai.length < 1 ? `${c.i} ${so(c.n)}` : `${c.i} ${c.ai.slice(0, 8).join(', ')}${c.n > 8 ? ` và ${c.n - 8} người khác` : ''}`).join('\n'))}">${l.slice(0, 3).map(c => `<i>${c.i}</i>`).join('')}${n > 1 ? `<span>${so(n)}</span>` : ''}</button>`;
+  return `<button class="cx${l.some(c => c.me) ? ' me' : ''}" data-a="aicx" data-v="${g.map(m => m.r).join(' ')}" aria-label="${n} cảm xúc, bấm để xem" title="${esc(l.map(c => c.ai.length < 1 ? `${c.i} ${so(c.n)}` : `${c.i} ${c.ai.slice(0, 8).join(', ')}${c.n > 8 ? ` và ${c.n - 8} người khác` : ''}`).join('\n'))}">${l.slice(0, 3).map(c => `<i>${esc(c.i)}</i>`).join('')}${n > 1 ? `<span>${so(n)}</span>` : ''}</button>`;
 };
 
 /** B: bảng đang mở. i: hình đang chọn, trống là tất cả */
 let B = null;
 const dong = p => {
   const cx = p.cx.filter(c => !B.i || c.i === B.i), mot = B.rs.length > 1 ? [...new Set(cx.filter(c => c.r.length < B.rs.length).flatMap(c => c.r))] : [], ten = p.me ? 'Bạn' : p.ten || 'Chưa rõ tên';
-  const h = `${av({ name: p.ten || '?', anh: p.anh }, ' m')}<span class="grow"><span class="cxt">${esc(ten)}</span>${mot.length ? `<span class="cxa" title="Chỉ thả vào ${mot.length === 1 ? 'ảnh này' : 'các ảnh này'}">${mot.slice(0, 6).map(r => `<img loading="lazy" decoding="async" src="/v/${r}" alt="Ảnh được thả">`).join('')}</span>` : ''}</span><span class="cxi">${[...new Set(cx.map(c => c.i))].join(' ')}</span>`;
+  const h = `${av({ name: p.ten || '?', anh: p.anh }, ' m')}<span class="grow"><span class="cxt">${esc(ten)}</span>${mot.length ? `<span class="cxa" title="Chỉ thả vào ${mot.length === 1 ? 'ảnh này' : 'các ảnh này'}">${mot.slice(0, 6).map(r => `<img loading="lazy" decoding="async" src="/v/${r}" alt="Ảnh được thả">`).join('')}</span>` : ''}</span><span class="cxi">${esc([...new Set(cx.map(c => c.i))].join(' '))}</span>`;
   return p.uid && !p.me ? `<button class="ng" data-a="xemng" data-v="${esc(p.uid)}" data-n="${esc(p.ten || '')}">${h}</button>` : `<div class="ng">${h}</div>`;
 };
 const ve = () => {
@@ -25,8 +25,8 @@ const ve = () => {
 };
 export const ACX = {
   aicx: async x => {
-    const rs = String(x).split(' ').map(Number), d = await api(`cx?r=${rs.join(',')}`); if (!d.hinh.length) return; if (d.kenh) return dlg('Cảm xúc', `<div class="cxk">${d.hinh.map(h => `<span><i>${h.i}</i>${so(h.n)}</span>`).join('')}</div><p class="sm dim">Kênh Telegram chỉ cho biết số lượt, không cho xem ai đã thả.</p>`); B = { ...d, rs, i: '' };
-    const tat = d.hinh.reduce((a, h) => a + h.n, 0); dlg('Cảm xúc', `<div class="cxtab" role="group" aria-label="Lọc theo hình"><button data-a="cxloc" data-v="">Tất cả <span>${so(tat)}</span></button>${d.hinh.length > 1 ? d.hinh.map(h => `<button data-a="cxloc" data-v="${esc(h.i)}">${h.i} <span>${so(h.n)}</span></button>`).join('') : ''}</div><div id="cxds"></div>`, 'dcx'); ve();
+    const rs = String(x).split(' ').map(Number), d = await api(`cx?r=${rs.join(',')}`); if (!d.hinh.length) return; if (d.kenh) return dlg('Cảm xúc', `<div class="cxk">${d.hinh.map(h => `<span><i>${esc(h.i)}</i>${so(h.n)}</span>`).join('')}</div><p class="sm dim">Kênh Telegram chỉ cho biết số lượt, không cho xem ai đã thả.</p>`); B = { ...d, rs, i: '' };
+    const tat = d.hinh.reduce((a, h) => a + h.n, 0); dlg('Cảm xúc', `<div class="cxtab" role="group" aria-label="Lọc theo hình"><button data-a="cxloc" data-v="">Tất cả <span>${so(tat)}</span></button>${d.hinh.length > 1 ? d.hinh.map(h => `<button data-a="cxloc" data-v="${esc(h.i)}">${esc(h.i)} <span>${so(h.n)}</span></button>`).join('') : ''}</div><div id="cxds"></div>`, 'dcx'); ve();
   },
   cxloc: x => { if (B) { B.i = x; ve(); } },
 };

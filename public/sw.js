@@ -13,7 +13,7 @@ const mo = async u => {
 self.addEventListener('notificationclick', e => {
   const { u, nv } = e.notification.data || {}; e.notification.close();
   e.waitUntil((async () => {
-    if (nv && e.action) { try { const r = await fetch(`/api/nv/${e.action}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ id: nv, at: Date.now() + 6e5 }) }); if (r.ok) return; } catch { /* không nối được thì mở app */ } }
+    if (nv && e.action) { try { const r = await fetch(`/api/nv/${e.action}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ id: nv, at: Date.now() + 6e5, reo: 1 }) }); if (r.ok) return; } catch { /* không nối được thì mở app */ } }
     await mo(nv && e.action ? 'viec' : u || '');
   })());
 });

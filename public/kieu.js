@@ -1,5 +1,7 @@
 /* Kiểu chữ của tin đang soạn: đậm, nghiêng, màu, cỡ chữ, gạch đầu dòng. Chữ vẫn nằm trong ô soạn thường, kiểu giữ riêng thành [vị trí, độ dài, mã của Zalo].
    Tệp này không đụng tới màn hình nên thử được bằng node. */
+/** Chữ mà nhìn vào không thấy gì: rỗng, dấu cách, ký tự ẩn. Hình có mã ghép ở giữa thì vẫn là có chữ. */
+export const chuRong = s => /^[\s\p{Cc}\p{Default_Ignorable_Code_Point}\uFFFC\u2800]*$/u.test(String(s ?? ''));
 export const MAU = { c_db342e: ['Đỏ', 'kd'], c_f27806: ['Cam', 'kc'], c_f7b503: ['Vàng', 'kv'], c_15a85f: ['Xanh', 'kl'] };
 export const LOP = { b: 'kb', i: 'ki', u: 'ku', s: 'ks', ...Object.fromEntries(Object.entries(MAU).map(([k, v]) => [k, v[1]])) };
 /** Cỡ chữ: Zalo ghi số điểm, chữ thường là 15 */

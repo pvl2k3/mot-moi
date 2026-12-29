@@ -200,7 +200,19 @@ func (m *MetaClient) FetchMessages(ctx context.Context, params bridgev2.FetchMes
 		return m.fetchMixedHistory(ctx, params)
 	}
 	threadID := metaid.ParseFBPortalID(params.Portal.ID)
-	return m.fetchFacebookHistory(ctx, params, threadID, nil)
+	if !params.Forward && params.Cursor != "" {
+		// An explicit position to read backwards from, used to fill gaps in the middle of a chat.
+		var cursor messengerHistoryCursor
+		if err := json.Unmarshal([]byte(params.Cursor), &cursor); err != nil {
+			return nil, fmt.Errorf("invalid history cursor: %w", err)
+		}
+		return m.fetchFacebookHistory(ctx, params, threadID, &cursor)
+	}
+	resp, err := m.fetchFacebookHistory(ctx, params, threadID, nil)
+	if err != nil && params.Forward && params.AnchorMessage != nil {
+		m.Main.reportHistoryGap(params.Portal.PortalKey, 0)
+	}
+	return resp, err
 }
 
 func (m *MetaClient) fetchFacebookHistory(ctx context.Context, params bridgev2.FetchMessagesParams, threadID int64, cursor *messengerHistoryCursor) (*bridgev2.FetchMessagesResponse, error) {
@@ -274,8 +286,16 @@ func (m *MetaClient) fetchFacebookHistory(ctx context.Context, params bridgev2.F
 				close(doneCh)
 			}),
 		}
-		if !m.addBackfillCollector(threadID, collector) {
-			return nil, fmt.Errorf("backfill collector already exists for thread %d", threadID)
+		// Another request for older messages in the same thread is usually done within a second.
+		for tries := 0; !m.addBackfillCollector(threadID, collector); tries++ {
+			if tries >= 20 {
+				return nil, fmt.Errorf("backfill collector already exists for thread %d", threadID)
+			}
+			select {
+			case <-time.After(500 * time.Millisecond):
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
 		}
 		defer m.removeBackfillCollector(threadID, collector)
 		start := time.Now()
@@ -309,6 +329,12 @@ func (m *MetaClient) fetchFacebookHistory(ctx context.Context, params bridgev2.F
 						Int64("reference_timestamp_ms", oldestMessageTS).
 						Int("re_requests", min(timeouts, MaxBackfillReRequests)).
 						Msg("Waiting for backfill collector timed out")
+					// Nothing touches the collected messages after this.
+					m.removeBackfillCollector(threadID, collector)
+					if params.Forward && upsert != nil && len(upsert.Messages) > 0 {
+						// Keep the newest messages that did arrive, the rest is filled in later.
+						break Loop
+					}
 					if ErrorOnBackfillTimeout {
 						return nil, fmt.Errorf("failed to backfill history")
 					}

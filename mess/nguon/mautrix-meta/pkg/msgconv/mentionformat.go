@@ -27,7 +27,8 @@ import (
 )
 
 // Mentions of the whole thread, silent messages and Meta AI don't have a documented format. The defaults below are
-// overridden by what the official clients of the people in the chats are seen using.
+// overridden by what the official clients of the people in the chats are seen using. The one for Meta AI has been seen
+// in real chats, the other two are guesses.
 
 type mentionIDKind string
 
@@ -47,7 +48,7 @@ type mentionFormat struct {
 var defaultMentionFormats = map[socket.MentionType]mentionFormat{
 	socket.MentionTypeThread: {socket.MentionTypeThread, mentionIDThread},
 	socket.MentionTypeSilent: {socket.MentionTypeSilent, mentionIDThread},
-	socket.MentionTypeAI:     {socket.MentionTypeAI, mentionIDAI},
+	socket.MentionTypeAI:     {socket.MentionTypeAI, mentionIDZero},
 }
 
 const mentionFormatKeyPrefix database.Key = "meta_mention_format_"

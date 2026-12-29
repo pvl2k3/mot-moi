@@ -104,6 +104,14 @@ test('đánh dấu đã đọc hết một tài khoản, hoàn tác được, kh
   await X.goi('dochet', { lai: d.cu }); assert.equal(kho.conv(id).unread, n); await X.goi('conv', { id, doc: true });
 });
 
+test('tắt gửi: đọc trong app không báo sang Telegram, hỏi lại danh sách cũng không bật chưa đọc lên lại; ghim, tắt báo, đang nhập đều không đi', async () => {
+  const { kho, nick } = X.A, id = 't1:0:41', d = M.dlg.get(S.lan), cuoi = () => M.tin.get(S.lan).at(-1).id; await X.goi('set', { gui: false }); const xem = JSON.stringify(M.xem), ghim = kho.conv(id).ghim;
+  M.toi(S.lan, { message: 'đọc mà không báo', tu: '41' }); await doi(() => kho.conv(id).last === 'đọc mà không báo'); assert.ok(kho.conv(id).unread > 0); assert.equal((await X.goi('conv', { id, doc: true })).st, 200); assert.equal(kho.conv(id).unread, 0);
+  for (const b of [{ ghim: false }, { ghim: true }, { tat: 3600 }]) assert.equal((await X.goi('conv', { id, ...b })).st, 403); await X.goi('go', { id }); d.unread = 3; await nick.t1.napDS(); assert.equal(kho.conv(id).unread, 0, 'bên Telegram còn 3 chưa đọc nhưng trong app đã đọc rồi'); assert.equal(JSON.stringify(M.xem), xem); assert.equal(!!kho.conv(id).ghim, !!ghim);
+  M.toi(S.lan, { message: 'tin sau đó', tu: '41' }); await doi(() => kho.conv(id).last === 'tin sau đó'); d.unread = 4; await nick.t1.napDS(); assert.equal(kho.conv(id).unread, 1, 'chỉ tin mới tới là chưa đọc'); const r = (await X.goi('dochet', { acc: 't1' })).j; assert.ok(r.cu.some(c => c[0] === id)); await nick.t1.napDS(); assert.equal(kho.conv(id).unread, 0); assert.equal(JSON.stringify(M.xem), xem);
+  await X.goi('dochet', { lai: r.cu }); assert.equal(kho.conv(id).unread, 1); await X.goi('set', { gui: true }); await X.goi('conv', { id, doc: true }); await doi(() => M.xem?.[1] === cuoi()); d.unread = 0; await nick.t1.napDS(); assert.equal(kho.get(`docr:${id}`), null);
+});
+
 test('chuyển tiếp kèm lời nhắn: tệp tới trước, lời nhắn tới sau, đủ từng nơi', async () => {
   const { kho } = X.A, k = kho.q('SELECT max(id) n FROM gui').get().n, r = kho.q("SELECT r FROM msg WHERE conv='t1:0:41' AND kind='file' AND self=0").get().r, d = kho.convs({ acc: 't1' }).find(c => c.name === 'Nhà mình').id; assert.deepEqual((await X.goi('chuyen', { r: [r], toi: ['t1:0:41', d], chu: 'Xem giúp nhé' })).j, { ok: true, n: 4 });
   await doi(() => kho.q("SELECT count(*) n FROM gui WHERE id>? AND st='xong'").get(k).n === 4); for (const z of [S.lan, S.nho]) { const [a, b] = M.tin.get(z).slice(-2); assert.ok(a.media); assert.equal(b.message, 'Xem giúp nhé'); assert.ok(!b.media); }
@@ -159,4 +167,12 @@ test('chuyển tiếp ghi âm Zalo và tệp có lời ghi sang Telegram: vẫn 
   const k = kho.q('SELECT max(id) n FROM gui').get().n, f = kho.add({ id: 't1:41:88001', conv: 't1:0:41', ts: Date.now(), uid: '41', who: 'Lan', kind: 'file', text: 'Bản đã ký', x: { name: 'ky.pdf' } }), q = path.join(thuMuc(), 'ky.pdf'); fs.writeFileSync(q, TEP); tep.nhanSan(f, { name: 'ky.pdf', path: q, size: TEP.length });
   assert.deepEqual((await X.goi('chuyen', { r: [r, f], toi: ['t1:0:41'] })).j, { ok: true, n: 2 }); await doi(() => kho.q("SELECT count(*) n FROM gui WHERE id>? AND st='xong'").get(k).n === 2); const [a, b] = M.tin.get(S.lan).slice(-2), am = a.media.document.attributes.find(x => x.className === 'DocumentAttributeAudio');
   assert.equal(am.voice, true); assert.equal(am.duration, 3); assert.equal(b.message, 'Bản đã ký'); assert.ok(b.media); assert.equal(kho.q("SELECT kind FROM msg WHERE id=?").get(X.A.nick.t1.ma('41', a.id)).kind, 'voice');
+});
+
+test('bấm “nối sau” ở màn hình đầu thì máy chủ nhớ cho mọi máy, mở lại app vẫn còn, nối kho sau vẫn được', async () => {
+  const M1 = new MayTg(), d = thuMuc(); let Y = await may(d, '', M1); try {
+    await Y.goi('vao', { mk: MK }); const s = async () => (await Y.goi('state')).j; assert.equal((await s()).bat, true); assert.equal((await s()).teleSau, false); assert.equal((await Y.goi('set', { teleSau: 'x' })).j.teleSau, false); assert.equal((await Y.goi('set', { teleSau: true })).j.teleSau, true);
+    await Y.A.tat(); Y = await may(d, '', M1); await Y.goi('vao', { mk: MK }); assert.equal((await s()).teleSau, true); assert.equal((await s()).luu.st, 'chua');
+    await Y.goi('tele/vao', {}); await doi(() => M1.quet); M1.quet(); await doi(async () => (await s()).luu.timXong); assert.equal((await Y.goi('luu/tao', {})).st, 200); assert.equal((await s()).luu.st, 'ok');
+  } finally { await Y.A.tat(); }
 });

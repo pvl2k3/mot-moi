@@ -69,7 +69,9 @@ document.addEventListener('wheel', e => { const x = e.target.closest?.('#dangoi 
 
 /* ---------- bảng chọn ---------- */
 const CHU = ['Xin chào', 'Cảm ơn', 'OK', 'Đã nhận', 'Vui', 'Yêu', 'Buồn', 'Giận', 'Mệt', 'Chúc mừng', 'Ngủ ngon', 'Đi làm'];
-const B = { k: 'dan', s: 0, bo: '' }, nhoZ = {}, GI = { q: '', tu: 0, ds: new Map(), s: 0 }; let L2 = null, boZ = null, danT = 0;
+const B = { k: 'dan', s: 0, bo: '' }, nhoZ = {}, GI = { q: '', tu: 0, ds: new Map(), s: 0 }; let L2 = null, danT = 0;
+/** Bộ của Zalo theo từng tài khoản: { luc, p: [bộ], cam: số các bộ tài khoản này chắc chắn không dùng được }. Trang mở cả ngày nên lâu lâu hỏi lại. */
+const boZ = {}, layBoZ = () => { const a = S.c.acc, c = boZ[a]; if (c && Date.now() - c.luc < 6e5) return c.p; const m = boZ[a] = { luc: Date.now(), cam: c?.cam || new Set() }; return m.p = api(`dan/bo?acc=${a}`).then(r => { m.cam = new Set(r.cam); if (!r.ds.length) m.luc = 0; return r.ds; }, () => { m.luc = 0; return []; }); }, ganZ = () => doc('mm.dan').filter(s => !boZ[S.c.acc]?.cam.has(s.cate));
 const TAB = () => [coZ() && ['dan', 'Zalo'], ['tg', 'Telegram'], acc(S.c.acc).gif && ['gif', 'Ảnh động']].filter(Boolean), khoaTab = () => `mm.dang${S.c.tg ? '.t' : S.c.ms ? '.m' : S.c.wx ? '.w' : ''}`;
 /** Bên kia nhận được gì, nói trước cho rõ */
 const ghiChu = k => (k === 'dan' ? S.c.tg ? 'Sang Telegram vẫn là nhãn dán, loại động vẫn chạy động.' : S.c.ms ? 'Messenger nhận được dạng ảnh, loại động thì thành ảnh động.' : S.c.wx ? 'Sang WeChat thì đi dưới dạng nhãn dán tự thêm, loại động thì thành ảnh động.' : '' : k === 'tg' ? S.c.tg ? '' : S.c.wx ? 'Sang WeChat thì đi dưới dạng nhãn dán tự thêm, loại động thì thành ảnh động.' : `${S.c.ms ? 'Messenger' : 'Zalo'} không có nhãn dán của Telegram nên người nhận thấy dạng ảnh, loại động thì thành ảnh động.` : '');
@@ -80,10 +82,10 @@ const dauChu = q => document.querySelectorAll('#menu .chd').forEach(b => b.setAt
 /** Chạy một việc lấy nhãn dán rồi vẽ. Bấm sang chỗ khác trong lúc chờ thì bỏ kết quả cũ. */
 const lay = async (f, ten = '', ve = B.k === 'tg' ? nutT : nutZ) => { const s = ++B.s, hen = setTimeout(() => { if (s === B.s) cho(); }, 180); try { const l = await f(); if (s === B.s && $('#dands')) ve1(l.length ? l.map(ve).join('') : het, ten); } catch (e) { if (s === B.s) ve1(`<p class="warn">${esc(e.message)}</p>`); } finally { clearTimeout(hen); } };
 const theoBo = (v, ten, h) => `<button type="button" data-a="danbo" data-v="${esc(v)}" aria-pressed="${v === B.bo}" aria-label="${esc(ten)}" title="${esc(ten)}">${h}</button>`, hinhBo = u => `<img src="${u}" width="36" height="36" loading="lazy" decoding="async" alt="">`;
-const chuyenZ = q => { nhoZ[q] ??= api(`dan?acc=${S.c.acc}&q=${encodeURIComponent(q)}`).then(r => r.ds, e => { delete nhoZ[q]; throw e; }); return nhoZ[q]; };
+const chuyenZ = q => { const k = `${S.c.acc} ${q}`; nhoZ[k] ??= api(`dan?acc=${S.c.acc}&q=${encodeURIComponent(q)}`).then(r => r.ds, e => { delete nhoZ[k]; throw e; }); return nhoZ[k]; };
 const moZ = async (q = '') => {
-  moBang('dan'); const g = doc('mm.dan'), s = B.s; $('#danq').value = q; if (q) timDan(q); else if (g.length) { B.bo = 'gan'; ve1(g.map(nutZ).join(''), 'Vừa dùng'); } else { dauChu(CHU[0]); lay(() => chuyenZ(CHU[0])); }
-  const l = await (boZ ??= api('dan/bo').then(r => r.ds, () => { boZ = null; return []; })); if (!l.length) boZ = null; const e = $('#danbo'); if (B.k !== 'dan' || !e || s > B.s) return; e.innerHTML = (g.length ? theoBo('gan', 'Vừa dùng', ic('gio')) : '') + l.map(b => theoBo(String(b.id), b.ten || 'Bộ nhãn dán', hinhBo(`/n/z${b.id}`))).join(''); dauBo(B.bo);
+  moBang('dan'); let g = ganZ(); const s = B.s; $('#danq').value = q; if (q) timDan(q); else if (g.length) { B.bo = 'gan'; ve1(g.map(nutZ).join(''), 'Vừa dùng'); } else { dauChu(CHU[0]); lay(() => chuyenZ(CHU[0])); }
+  const l = await layBoZ(), e = $('#danbo'); if (B.k !== 'dan' || !e || s > B.s) return; const n = g.length; g = ganZ(); if (B.bo === 'gan' && g.length !== n) moBo(g.length ? 'gan' : ''); e.innerHTML = (g.length ? theoBo('gan', 'Vừa dùng', ic('gio')) : '') + l.map(b => theoBo(String(b.id), b.ten || 'Bộ nhãn dán', hinhBo(`/n/z${b.id}`))).join(''); dauBo(B.bo);
 };
 const moT = async (q = '') => {
   moBang('tg'); $('#danq').value = q; const a = S.c.tg ? S.c.acc : '', s = B.s; if (!coTg()) { ve1('<p class="dim">Cần một tài khoản Telegram đang nối thì mới lấy được nhãn dán của Telegram. Vào Cài đặt, mục Tài khoản để đăng nhập.</p>'); return; }
@@ -92,10 +94,10 @@ const moT = async (q = '') => {
   if (!q && s === B.s) moBo(L2.gan.length ? 'gan' : L2.bo[0]?.id || L2.hot[0]?.id || '');
 };
 const moBo = v => {
-  $('#danq').value = ''; dauChu(null); dauBo(v); if (B.k === 'dan') { if (v === 'gan') { B.s++; return ve1(doc('mm.dan').map(nutZ).join(''), 'Vừa dùng'); } return boZ?.then(l => lay(async () => (await api(`dan/bo1?so=${v}`)).ds, l.find(b => String(b.id) === v)?.ten)); }
+  $('#danq').value = ''; dauChu(null); dauBo(v); if (B.k === 'dan') { if (v === 'gan') { B.s++; return ve1(ganZ().map(nutZ).join(''), 'Vừa dùng'); } if (!v) { dauChu(CHU[0]); return lay(() => chuyenZ(CHU[0])); } return layBoZ().then(l => lay(async () => (await api(`dan/bo1?so=${v}&acc=${S.c.acc}`)).ds, l.find(b => String(b.id) === v)?.ten)); }
   if (v === 'gan') { B.s++; return ve1(L2.gan.map(nutT).join(''), 'Hay dùng'); } if (!v) { B.s++; return ve1('<p class="dim">Tài khoản này chưa có bộ nhãn dán nào. Gõ vào ô tìm ở trên.</p>'); } return lay(async () => (await api(`dan/tg/bo?acc=${L2.a}&so=${encodeURIComponent(v)}`)).ds, [...L2.bo, ...L2.hot].find(b => b.id === v)?.ten);
 };
-const timDan = q => { dauChu(q); if (!q) return moBo(B.k === 'dan' ? doc('mm.dan').length ? 'gan' : '' : L2?.gan.length ? 'gan' : L2?.bo[0]?.id || L2?.hot[0]?.id || ''); dauBo(''); return lay(async () => (B.k === 'tg' ? (await api(`dan/tg/tim?${S.c.tg ? `acc=${S.c.acc}&` : ''}q=${encodeURIComponent(q)}`)).ds : chuyenZ(q))); };
+const timDan = q => { dauChu(q); if (!q) return moBo(B.k === 'dan' ? ganZ().length ? 'gan' : '' : L2?.gan.length ? 'gan' : L2?.bo[0]?.id || L2?.hot[0]?.id || ''); dauBo(''); return lay(async () => (B.k === 'tg' ? (await api(`dan/tg/tim?${S.c.tg ? `acc=${S.c.acc}&` : ''}q=${encodeURIComponent(q)}`)).ds : chuyenZ(q))); };
 
 /* ---------- ảnh động ---------- */
 const veGif = l => l.map(g => `<button data-a="guigif" data-v="${esc(g.id)}" aria-label="Gửi ảnh động"><img src="/g/${esc(g.id)}"${g.w && g.h ? ` width="${g.w}" height="${g.h}"` : ''} loading="lazy" decoding="async" alt=""></button>`).join('');
@@ -122,4 +124,4 @@ export const AND = {
   xembo: async r => { if (!$('[data-a=bangdan]')) return; const b = await api(`dan/cua?r=${r}`); if (b.k === 'tg' && !(L2 && L2.a === (S.c.tg ? S.c.acc : ''))) L2 = null; moTab(b.k, '').catch(() => {}); const s = ++B.s; dauBo(b.so); if (s === B.s) ve1(b.ds.map(b.k === 'tg' ? nutT : nutZ).join(''), b.ten || 'Cả bộ'); },
 };
 /** Đổi tài khoản, đăng xuất thì quên hết */
-export const xoaDan = () => { TU = L2 = boZ = null; for (const k in nhoZ) delete nhoZ[k]; anGoiDan(); };
+export const xoaDan = () => { TU = L2 = null; for (const o of [nhoZ, boZ]) for (const k in o) delete o[k]; anGoiDan(); };

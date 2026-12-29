@@ -22,7 +22,7 @@ export const themKem = files => {
     if (KEM.length >= NHIEU) { toast(`Mỗi câu hỏi kèm tối đa ${NHIEU} tệp.`); break; } const d = /\.[^.]{1,8}$/.exec(f.name)?.[0].toLowerCase() || '';
     const loi = !f.size ? `${f.name} là thư mục hoặc tệp trống nên không gửi được.` : f.size > TO ? `${f.name} nặng ${mb(f.size)}, trợ lý chỉ đọc được tới ${mb(TO)}.` : /^\.(xls|doc|ppt)$/.test(d) ? `Trợ lý chưa đọc được tệp ${d} đời cũ. Mở ra, lưu thành ${d}x rồi gửi lại.` : !DOC.test(f.name) ? `Trợ lý chưa đọc được loại tệp ${d || 'này'}. Gửi được ảnh, PDF, Word, Excel, PowerPoint, tệp chữ và ghi âm.` : '';
     if (loi) { toast(loi, null, 8000); continue; } const t = { k: ++kn, f, name: f.name, size: f.size, anh: ANH.test(f.name), xem: /^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(f.type) ? URL.createObjectURL(f) : '' }; KEM.push(t); len(t);
-  } veKem(); if (!KEM.length) return; if (H.here() !== 'troly') location.hash = 'troly'; else if (!matchMedia('(pointer:coarse)').matches) oHoi()?.focus({ preventScroll: true });
+  } veKem(); if (!KEM.length) return; if (H.here() !== 'troly') H.go('troly'); else if (!matchMedia('(pointer:coarse)').matches) oHoi()?.focus({ preventScroll: true });
 };
 /** Đợi các tệp lên hết rồi lấy ra để gửi. Có tệp hỏng thì giữ nguyên trong ô cho người dùng bấm tải lại. */
 export const layKem = async () => { while (KEM.some(t => t.dang)) await Promise.all(KEM.map(t => t.viec)); const h = KEM.find(t => t.hong); if (h) throw new Error(`${h.name}: ${h.hong}`); return KEM.splice(0).map(t => ({ k: t.id, name: t.name, size: t.size, loai: t.anh ? 'anh' : '', xem: t.xem })); };

@@ -28,6 +28,12 @@ type historyReadState struct {
 	lastActivity  int64
 }
 
+// ReadWatermark returns the time (in milliseconds) up to which the user has read the chat, or zero if it's not known.
+func (m *MetaClient) ReadWatermark(portalID networkid.PortalID) int64 {
+	state, _ := m.historyReadStates.Get(metaid.ParseFBPortalID(portalID))
+	return state.readWatermark
+}
+
 func (m *MetaClient) historyDevice() *securehistory.Device {
 	m.backfillLock.Lock()
 	defer m.backfillLock.Unlock()

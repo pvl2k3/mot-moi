@@ -1,11 +1,13 @@
 /* Thao tác trên một cuộc trò chuyện như Zalo trên máy tính: menu chuột phải và nút ba chấm, mục Khác, ẩn, xoá hội thoại, báo xấu, rời và giải tán nhóm, cài đặt nhóm, tin ghim. Mọi việc đều do người dùng bấm. */
 import { $, D, H, S, ST, acc, anToast, api, av, bieuH, dlg, esc, ic, lam, moTin, nut, so, sw, tmf, toast } from './chung.js';
 import { rows } from './app.js';
-import { anMenu, canh, detail, menu, veDau } from './chat.js';
+import { anMenu, canXong, canh, chuXong, detail, menu, nhoCuoc, veDau } from './chat.js';
 import { cot, napCot, veCot } from './cot.js';
 import { boNhan } from './nhan.js';
 import { chonNguoi, moPoll } from './nhom.js';
-import { boCuoc } from './timmuc.js';
+import { coKho } from './tele.js';
+import { boCuoc, boTim } from './timmuc.js';
+import { roiCuoc } from './lui.js';
 
 const enc = encodeURIComponent, loi = '<p class="warn" role="alert" hidden></p>', tach = x => { const i = x.indexOf(' '); return [x.slice(0, i), x.slice(i + 1)]; };
 /** Zalo của cuộc trò chuyện này có cho app thao tác không */
@@ -16,15 +18,15 @@ export const timC = id => (!id || (id === S.conv && S.c?.id === id) ? S.c : S.ds
 const layC = async id => timC(id) || (MN = (await api(`conv?id=${enc(id)}`)).conv);
 const NUTDO = (a, v, t) => `<div class="row wrap"><button class="b p do" data-a="${a}" data-v="${esc(v)}">${t}</button><button class="b" data-a="dong">Thôi</button></div>`;
 /** Vẽ lại sau khi đổi. Cuộc trò chuyện đang mở mà không còn xem được thì về danh sách. */
-const veHT = async (id, con = true) => { await rows(true); if (id !== S.conv) return; if (!con) { S.tuMo = null; return H.go('hopthu'); } await detail(); napCot(); };
+const veHT = async (id, con = true) => { await rows(true); if (id !== S.conv) return; if (!con) { S.tuMo = null; return roiCuoc('hopthu'); } await detail(); napCot(); };
 
 /* ---------- menu ---------- */
 /** dau: vài mục riêng của nơi mở menu, đứng đầu */
 export const menuHT = async (id, x, y, dau = []) => {
-  const la = await layC(id), c = MN = la.type === 2 ? (await api(`conv?id=${enc(id)}`)).conv : la, z = dieuKhien(c), g = c.type === 1, con = z && !c.roi, co = !!c.last_ts, v = on => `${on ? 0 : 1} ${id}`;
-  menu([...dau,
+  const la = await layC(id), c = MN = la.type === 2 || (la.last_ts && la.xong === undefined) ? (await api(`conv?id=${enc(id)}`)).conv : la, z = dieuKhien(c), g = c.type === 1, con = z && !c.roi, co = !!c.last_ts, v = on => `${on ? 0 : 1} ${id}`, cx = c.kin ? null : canXong(c), nutX = cx !== null && ['xong', cx ? 'an' : 'gio', chuXong(cx), `${cx} ${id}`], cho = S.tab === 'cho' && H.here() === 'hopthu'; // đang dọn mục Chờ trả lời thì đứng đầu cho nhanh
+  menu([...dau, cho && nutX, cho && '-',
     !c.kin && ['ghim', 'ghim', c.ghim ? 'Bỏ ghim' : 'Ghim lên đầu', id], con && !c.kin && ['htkhac', 'thu', c.khac ? 'Chuyển về Tất cả' : 'Chuyển sang mục Khác', v(c.khac)],
-    ['gankthe', 'the', 'Gắn nhãn', id], co && (c.unread ? ['dadoc', 'an', 'Đánh dấu đã đọc', id] : ['chuadoc', 'thu', 'Đánh dấu chưa đọc', id]), '-',
+    ['gankthe', 'the', 'Gắn nhãn', id], co && (c.unread ? ['dadoc', 'an', 'Đánh dấu đã đọc', id] : ['chuadoc', 'thu', 'Đánh dấu chưa đọc', id]), !cho && nutX, '-',
     con && !g && !c.may && ['htvaonhom', 'nguoi', 'Thêm vào nhóm', id], (con || (c.wx && c.gui && c.ban)) && !g && !c.may && ['doiten', 'but', 'Đổi tên gợi nhớ', id], c.type === 0 && co && !c.may && ['timng', 'tim', 'Mọi tin người này gửi', `${id.split(':').slice(2).join(':')} ${c.name}`],
     c.type !== 2 && !c.roi && (c.tat ? ['tatbao', 'chuong', 'Bật thông báo', id] : ['tatbao', 'tat', 'Tắt thông báo', id]), co && id === S.conv && c.type !== 2 && ['denngay', 'lich', 'Đi tới ngày', ''], '-',
     con && ['htan', 'khoa', c.kin ? 'Bỏ ẩn trò chuyện' : 'Ẩn trò chuyện', v(c.kin)], co && !c.kin && ['luutru', 'kho', c.an ? 'Bỏ khỏi Lưu trữ' : 'Lưu trữ', v(c.an)], con && !c.may && ['htbao', 'co', 'Báo xấu', id], '-',
@@ -42,14 +44,14 @@ export const mucBM = muc => {
 const oMa = (ten, chu) => `<label class="f">${chu}<input name="${ten}" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" class="ma4"></label>`;
 const anDi = async (id, on, ma) => {
   const r = await api('an', { id, on, ma }); if (r.canMa) { dlg('Đặt mã cho trò chuyện ẩn', `<form class="gap8" data-f="htanma" data-v="${esc(id)}"><p>Nick này chưa có mã. Đặt mã 4 số, sau này gõ mã đó vào ô tìm kiếm để xem các cuộc trò chuyện ẩn. Trên điện thoại cũng dùng mã này.</p>${oMa('ma', 'Mã 4 số')}${oMa('ma2', 'Gõ lại mã')}<p class="sm dim">Quên mã thì chỉ đặt lại được trên điện thoại, và Zalo sẽ xoá hết các cuộc trò chuyện đang ẩn.</p>${loi}<button class="b p">Đặt mã và ẩn</button></form>`); return $('input', D).focus(); }
-  if (on) boCuoc(id); if (D.open) D.close(); toast(on ? 'Đã ẩn. Gõ mã 4 số vào ô tìm kiếm để xem lại.' : 'Đã bỏ ẩn.'); await veHT(id, !on);
+  if (on) { boCuoc(id); nhoCuoc([{ id, kin: 1 }]); } if (D.open) D.close(); toast(on ? 'Đã ẩn. Gõ mã 4 số vào ô tìm kiếm để xem lại.' : 'Đã bỏ ẩn.'); await veHT(id, !on);
 };
 /** Mở mục trò chuyện ẩn bằng mã. im: gõ thẳng vào ô tìm nên sai thì không báo gì */
 export const moKin = async (ma, im) => {
   let r; try { r = await api('kin/mo', { ma }); } catch (e) { if (im) return false; throw e; } if (!r.ok) { if (im) return false; throw new Error(r.chua ? 'Chưa có Zalo nào đặt mã ẩn.' : 'Mã không đúng.'); }
-  S.q = ''; S.tl = {}; boNhan(); S.acc = ''; S.tab = 'kin'; if (D.open) D.close(); if ($('#q')) { $('#q').value = ''; $('#list').scrollTop = 0; await rows(); } else H.go('hopthu'); return true;
+  S.q = ''; S.tl = {}; S.tim = false; boTim(); boNhan(); S.acc = ''; S.tab = 'kin'; if (D.open) D.close(); if ($('#q')) { $('#q').value = ''; $('#list').scrollTop = 0; await rows(); } else H.go('hopthu'); return true;
 };
-export const khoaKin = async () => { await api('kin/khoa', {}).catch(() => {}); if (S.tab === 'kin') S.tab = 'all'; if (S.c?.kin && S.conv === S.c.id) { S.tuMo = null; S.conv = null; S.c = null; H.go('hopthu'); } await rows(); };
+export const khoaKin = async () => { await api('kin/khoa', {}).catch(() => {}); if (S.tab === 'kin') S.tab = 'all'; if (S.c?.kin && S.conv === S.c.id) { S.tuMo = null; S.conv = null; S.c = null; roiCuoc('hopthu'); } await rows(); };
 // Để yên 10 phút thì tự khoá lại
 let dongTay = Date.now(); for (const k of ['pointerdown', 'keydown', 'wheel', 'touchmove']) document.addEventListener(k, () => { dongTay = Date.now(); }, { passive: true, capture: true });
 setInterval(() => { if (ST && (S.tab === 'kin' || S.c?.kin) && Date.now() - dongTay > 6e5) lam(khoaKin)(); }, 3e4);
@@ -73,7 +75,7 @@ const vaoNhom = async id => {
 /* ---------- xoá hội thoại, báo xấu ---------- */
 const xoaHT = async id => {
   anMenu(); const c = await layC(id), g = c.type === 1;
-  dlg('Xoá hội thoại?', `<form class="gap8" data-f="htxoa" data-v="${esc(id)}"><p>Zalo xoá toàn bộ tin trong cuộc trò chuyện với ${esc(c.name)} ở phía mình, trên mọi máy đang đăng nhập nick này. ${g ? 'Các thành viên khác' : 'Người kia'} vẫn còn tin. <strong>Không lấy lại được trên Zalo.</strong></p><fieldset class="lcr"><legend class="sm">Bản đang giữ trong app thì sao</legend><label class="chon ck"><input type="radio" name="app" value="0" checked><span>Giữ lại<small class="dim">Tin, ảnh, tệp vẫn xem được ở mục Lưu trữ.</small></span></label><label class="chon ck"><input type="radio" name="app" value="1"><span>Xoá luôn trong app<small class="dim">Tin, ảnh, tệp mất khỏi app. Các gói đã mã hoá trên Telegram từ trước vẫn còn lẫn dữ liệu này, app không gỡ riêng ra được.</small></span></label></fieldset>${g && !c.roi ? '<p class="sm dim">Xoá hội thoại không làm rời nhóm, có tin mới thì nhóm hiện lại.</p>' : ''}${loi}<div class="row wrap"><button class="b p do">Xoá hội thoại</button><button type="button" class="b" data-a="dong">Thôi</button></div></form>`);
+  dlg('Xoá hội thoại?', `<form class="gap8" data-f="htxoa" data-v="${esc(id)}"><p>Zalo xoá toàn bộ tin trong cuộc trò chuyện với ${esc(c.name)} ở phía mình, trên mọi máy đang đăng nhập nick này. ${g ? 'Các thành viên khác' : 'Người kia'} vẫn còn tin. <strong>Không lấy lại được trên Zalo.</strong></p><fieldset class="lcr"><legend class="sm">Bản đang giữ trong app thì sao</legend><label class="chon ck"><input type="radio" name="app" value="0" checked><span>Giữ lại<small class="dim">Tin, ảnh, tệp vẫn xem được ở mục Lưu trữ.</small></span></label><label class="chon ck"><input type="radio" name="app" value="1"><span>Xoá luôn trong app<small class="dim">Tin, ảnh, tệp mất khỏi app.${coKho() ? ' Các gói đã mã hoá trên Telegram từ trước vẫn còn lẫn dữ liệu này, app không gỡ riêng ra được.' : ''}</small></span></label></fieldset>${g && !c.roi ? '<p class="sm dim">Xoá hội thoại không làm rời nhóm, có tin mới thì nhóm hiện lại.</p>' : ''}${loi}<div class="row wrap"><button class="b p do">Xoá hội thoại</button><button type="button" class="b" data-a="dong">Thôi</button></div></form>`);
 };
 /** Thư: dời trên hộp mail thật rồi cất trong app. Làm luôn không hỏi, bấm Hoàn tác thì thư về chỗ cũ, như Gmail. */
 const doiThu = async (id, toi) => {
@@ -123,7 +125,7 @@ export const AHT = {
   htan: async x => { anMenu(); const [on, id] = tach(x); return anDi(id, on === '1'); }, kinkhoa: () => khoaKin(),
   kinhoi: () => { anMenu(); dlg('Mở trò chuyện ẩn', `<form class="gap8" data-f="kinmo">${oMa('ma', 'Mã 4 số')}<p class="sm dim">Gõ thẳng mã vào ô tìm kiếm cũng mở được.</p>${loi}<button class="b p">Mở</button></form>`); $('input', D).focus(); },
   kinma: x => { dlg('Đổi mã trò chuyện ẩn', `<form class="gap8" data-f="kinma" data-v="${x}">${oMa('cu', 'Mã đang dùng').replace(' required', '')}${oMa('moi', 'Mã mới')}${oMa('moi2', 'Gõ lại mã mới')}<p class="sm dim">Chưa có mã thì để trống ô đầu. Trên điện thoại cũng đổi theo.</p>${loi}<button class="b p">Đổi mã</button></form>`); $('input', D).focus(); },
-  kenhbo: async x => { const c = await layC(x); dlg('Bỏ theo dõi kênh?', `<p>Tài khoản Telegram của bạn sẽ rời kênh <b>${esc(c.name)}</b> ở mọi máy và không nhận bài mới nữa. Bài cũ vẫn xem được trong mục Lưu trữ.</p><div class="row wrap"><button class="b do" data-a="kenhbo2" data-v="${esc(x)}">Bỏ theo dõi</button><button class="b" data-a="dong">Thôi</button></div>`); }, kenhbo2: async (x, e) => { e.disabled = true; try { await api('tele/bokenh', { id: x }); D.close(); toast('Đã bỏ theo dõi kênh.'); if (S.conv === x) H.go('hopthu'); } finally { e.disabled = false; } },
+  kenhbo: async x => { const c = await layC(x); dlg('Bỏ theo dõi kênh?', `<p>Tài khoản Telegram của bạn sẽ rời kênh <b>${esc(c.name)}</b> ở mọi máy và không nhận bài mới nữa. Bài cũ vẫn xem được trong mục Lưu trữ.</p><div class="row wrap"><button class="b do" data-a="kenhbo2" data-v="${esc(x)}">Bỏ theo dõi</button><button class="b" data-a="dong">Thôi</button></div>`); }, kenhbo2: async (x, e) => { e.disabled = true; try { await api('tele/bokenh', { id: x }); D.close(); toast('Đã bỏ theo dõi kênh.'); if (S.conv === x) roiCuoc('hopthu'); } finally { e.disabled = false; } },
   htroi: x => roi(x), htroi2: async (x, e) => { e.disabled = true; try { await roiDi(x); } finally { e.disabled = false; } }, htgiaitan: x => giaiTan(x), htgiaitan2: async (x, e) => { e.disabled = true; try { await api('nhom/giaitan', { id: x }); D.close(); toast('Đã giải tán nhóm. Cuộc trò chuyện chuyển vào Lưu trữ.'); await veHT(x); } finally { e.disabled = false; } },
   htvaonhom: x => vaoNhom(x), htxoa: x => xoaHT(x), htbao: x => baoXau(x), guinh: () => guiNH(),
   nhomcai: async () => { NC = S.conv; dlg('Cài đặt nhóm', '<p class="dim">Đang lấy từ Zalo</p>'); const r = await api(`nhom/cai?id=${enc(NC)}`); if (D.open) veCai(r); }, nhomchan: () => chanNhom(), nhombochan: async x => { await api('nhom/chan', { id: S.conv, uids: [x], on: false }); toast('Đã bỏ chặn.'); await chanNhom(); },

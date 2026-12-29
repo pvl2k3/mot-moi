@@ -9,11 +9,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.mau.fi/util/configupgrade"
@@ -45,13 +51,28 @@ type MangGia struct {
 	hong string // "chac" | "khongro": lần gửi kế tiếp hỏng kiểu nào
 	tep  map[string][]byte
 	cu   map[string][]*bridgev2.BackfillMessage // tin cũ từng cuộc, mới nhất nằm cuối
-	mc   *msgconv.MessageConverter              // phần đổi tin THẬT của thư viện, để thử đúng thứ sẽ chạy
+	hoi  map[string]int                         // số lần hỏi lấy bù từng cuộc
+	sot  func(networkid.PortalKey, int64)
+	tran int64                     // cỡ tệp lớn nhất chương trình cho tải
+	doc  atomic.Int64              // đã đọc trên máy khác tới giờ này
+	hoiX int                       // chừng này lần hỏi tin cũ tới đây sẽ hỏng
+	mc   *msgconv.MessageConverter // phần đổi tin THẬT của thư viện, để thử đúng thứ sẽ chạy
 }
 
 var mangGia *MangGia
 
 func moMang() (Mang, error) {
-	mangGia = &MangGia{tep: map[string][]byte{}, cu: map[string][]*bridgev2.BackfillMessage{}}
+	mangGia = &MangGia{tep: map[string][]byte{}, cu: map[string][]*bridgev2.BackfillMessage{}, hoi: map[string]int{}}
+	// lấy bù: đợi ngắn lại cho bài thử
+	n := 5 * time.Millisecond
+	if x, err := time.ParseDuration(os.Getenv("GIA_BU_NGHI")); err == nil {
+		n = x
+	}
+	buChoNgo = 300 * time.Millisecond
+	buChoNoi, buNhip, buNghi = 400*time.Millisecond, 100*time.Millisecond, [2]time.Duration{n, n}
+	for i := range buLui {
+		buLui[i] = 150 * time.Millisecond
+	}
 	if duongPC != "" {
 		mangGia.ghi("đường %s", duongPC)
 	}
@@ -76,8 +97,39 @@ func (g *MangGia) lay() []string {
 	return x
 }
 
-func (g *MangGia) Init(br *bridgev2.Bridge)    { g.br, g.mc = br, msgconv.New(br, nil) }
-func (g *MangGia) Start(context.Context) error { return nil }
+func (g *MangGia) Init(br *bridgev2.Bridge) { g.br, g.mc = br, msgconv.New(br, nil) }
+func (g *MangGia) Start(context.Context) error {
+	b, _ := os.ReadFile(g.soVang())
+	for _, d := range strings.Split(string(b), "\n") {
+		var v viecGia
+		if json.Unmarshal([]byte(d), &v) == nil {
+			g.vang(&v)
+		}
+	}
+	return nil
+}
+
+func (g *MangGia) SetMaxFileSize(n int64) { g.tran = n }
+
+func (g *MangGia) SetHistoryGapHandler(f func(networkid.PortalKey, int64)) { g.sot = f }
+
+// soVang: Facebook giả nhớ tin tới lúc cầu không nối qua cả những lần tắt mở, như Facebook thật.
+func (g *MangGia) soVang() string { return filepath.Join(g.br.Matrix.(*May).thuMuc, "vang.jsonl") }
+
+// vang: có thêm so tin trên Facebook mà cầu không được báo, tin cuối ở giờ ts, cách nhau hai giây.
+func (g *MangGia) vang(v *viecGia) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	ds := g.cu[v.Cuoc]
+	for i := range v.So {
+		ts := v.Ts - int64(v.So-1-i)*2000
+		u := []string{v.Chu, "901", "902"}[i%3] // chu: số của chủ tài khoản
+		ds = append(ds, &bridgev2.BackfillMessage{ConvertedMessage: &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{{Type: event.EventMessage, Content: nhanGia("Lúc vắng " + strconv.FormatInt(ts, 10))}}},
+			Sender: bridgev2.EventSender{IsFromMe: u == v.Chu, Sender: networkid.UserID(u)}, ID: networkid.MessageID(fmt.Sprintf("fb:v.%s.%d", v.Cuoc, ts)), Timestamp: time.UnixMilli(ts)})
+	}
+	slices.SortStableFunc(ds, func(a, b *bridgev2.BackfillMessage) int { return a.Timestamp.Compare(b.Timestamp) })
+	g.cu[v.Cuoc] = ds
+}
 func (g *MangGia) GetName() bridgev2.BridgeName {
 	return bridgev2.BridgeName{NetworkID: "gia", DisplayName: "Giả"}
 }
@@ -110,6 +162,9 @@ func (g *MangGia) Download(_ context.Context, ma networkid.MediaID, _ map[string
 	b, ok := g.tep[string(ma)]
 	if !ok {
 		return nil, fmt.Errorf("không có tệp %s", ma)
+	}
+	if int64(len(b)) > g.tran {
+		return nil, mediadl.ErrTooLargeFile
 	}
 	return &mediaproxy.GetMediaResponseData{Reader: io.NopCloser(bytes.NewReader(b)), ContentType: "image/png", ContentLength: int64(len(b))}, nil
 }
@@ -185,9 +240,10 @@ func (k *KhachGia) ai(u string) bridgev2.EventSender {
 func (k *KhachGia) Connect(ctx context.Context) {
 	k.l.BridgeState.Send(status.BridgeState{StateEvent: status.StateConnected})
 }
-func (k *KhachGia) Disconnect()                  {}
-func (k *KhachGia) IsLoggedIn() bool             { return true }
-func (k *KhachGia) LogoutRemote(context.Context) { k.g.ghi("thoat %s", k.l.ID) }
+func (k *KhachGia) ReadWatermark(networkid.PortalID) int64 { return k.g.doc.Load() }
+func (k *KhachGia) Disconnect()                            {}
+func (k *KhachGia) IsLoggedIn() bool                       { return true }
+func (k *KhachGia) LogoutRemote(context.Context)           { k.g.ghi("thoat %s", k.l.ID) }
 func (k *KhachGia) IsThisUser(_ context.Context, u networkid.UserID) bool {
 	return string(u) == string(k.l.ID)
 }
@@ -355,6 +411,21 @@ func (k *KhachGia) FetchMessages(_ context.Context, q bridgev2.FetchMessagesPara
 	if q.AnchorMessage != nil {
 		moc = q.AnchorMessage.Timestamp
 	}
+	var cho choDoc
+	if q.Cursor != "" {
+		if err := json.Unmarshal([]byte(q.Cursor), &cho); err != nil || strings.HasPrefix(cho.MessageID, "fb:") {
+			return nil, fmt.Errorf("chỗ đọc lạ: %s", q.Cursor)
+		}
+		moc = time.UnixMilli(cho.Timestamp)
+		k.g.hoi[string(q.Portal.ID)]++
+	}
+	if k.g.hoiX > 0 && (q.Forward || q.Cursor != "") {
+		k.g.hoiX--
+		if q.Forward {
+			go k.g.sot(q.Portal.PortalKey, 0)
+		}
+		return nil, errors.New("failed to backfill history")
+	}
 	var ra []*bridgev2.BackfillMessage
 	for _, m := range ds {
 		if q.Forward && q.AnchorMessage != nil && m.Timestamp.After(moc) || (!q.Forward || q.AnchorMessage == nil) && m.Timestamp.Before(moc) {
@@ -365,7 +436,15 @@ func (k *KhachGia) FetchMessages(_ context.Context, q bridgev2.FetchMessagesPara
 	if len(ra) > q.Count {
 		ra, con = ra[len(ra)-q.Count:], true
 	}
-	return &bridgev2.FetchMessagesResponse{Messages: ra, HasMore: con, Forward: q.Forward, MarkRead: false}, nil
+	tl := &bridgev2.FetchMessagesResponse{Messages: slices.Clone(ra), HasMore: con, Forward: q.Forward, MarkRead: false}
+	if q.Cursor != "" {
+		if len(ra) > 0 {
+			cho = choDoc{ra[0].Timestamp.UnixMilli(), strings.TrimPrefix(string(ra[0].ID), "fb:")}
+		}
+		b, _ := json.Marshal(cho)
+		tl.Cursor = networkid.PaginationCursor(b)
+	}
+	return tl, nil
 }
 
 // ---- đưa việc vào, như thể Facebook báo tới ----
@@ -447,6 +526,9 @@ func (g *MangGia) phan(k *KhachGia, v *viecGia) []*bridgev2.ConvertedMessagePart
 	tep := func(t event.MessageType, ten, mime string) {
 		g.mu.Lock()
 		g.tep["m"+v.Mid] = anhGia(v.Mid)
+		if v.So > 0 { // tệp nặng chừng này MB
+			g.tep["m"+v.Mid] = append(g.tep["m"+v.Mid], make([]byte, v.So*1000*1000)...)
+		}
 		g.mu.Unlock()
 		u, _ := g.br.Matrix.GenerateContentURI(context.Background(), networkid.MediaID("m"+v.Mid))
 		nd.MsgType, nd.URL, nd.Info = t, u, &event.FileInfo{MimeType: mime, Size: len(g.tep["m"+v.Mid]), Width: 320, Height: 200, Duration: 0}
@@ -590,6 +672,49 @@ func (g *MangGia) dua(acc string, v *viecGia) error {
 		s := status.BridgeState{StateEvent: status.BridgeStateEvent(v.St), Error: status.BridgeStateErrorCode(v.Loai)}
 		k.l.BridgeState.Send(s)
 		return nil
+	case "vang":
+		if v.Ts == 0 {
+			v.Ts = luc.UnixMilli()
+		}
+		v.Chu = string(k.l.ID)
+		b, _ := json.Marshal(v)
+		f, err := os.OpenFile(g.soVang(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if _, err = f.Write(append(b, '\n')); err != nil {
+			return err
+		}
+		g.vang(v)
+		return nil
+	case "dongbo": // Facebook báo cuộc này có tin mới hơn, như lúc vừa nối lại
+		g.mu.Lock()
+		cuoi := g.cu[v.Cuoc][len(g.cu[v.Cuoc])-1].Timestamp
+		g.mu.Unlock()
+		e = &simplevent.ChatResync{EventMeta: meta(bridgev2.RemoteEventChatResync), LatestMessageTS: cuoi}
+	case "dadoc":
+		g.doc.Store(v.Ts)
+		return nil
+	case "hoatdong": // Facebook báo cuộc này có hoạt động mới mà không kèm tin nào
+		g.sot(k.khoa(v.Cuoc), v.Ts)
+		return nil
+	case "hoihong":
+		g.mu.Lock()
+		g.hoiX = v.So
+		g.mu.Unlock()
+		return nil
+	case "noitu": // như đã nối tài khoản này từ lúc ts
+		m := g.br.Matrix.(*May)
+		_ = m.tuLuc(context.Background(), string(k.l.ID))
+		m.mu.Lock()
+		m.tu[string(k.l.ID)] = v.Ts
+		m.mu.Unlock()
+		_, err := m.kho.Exec(context.Background(), "UPDATE mm_tk SET tu=$1", v.Ts)
+		return err
+	case "boho": // như kho của bản trước, chưa có mốc nào
+		_, err := g.br.Matrix.(*May).kho.Exec(context.Background(), "DROP TABLE mm_ho; DROP TABLE mm_soat")
+		return err
 	case "hong":
 		g.mu.Lock()
 		g.hong = v.Loai
@@ -610,6 +735,14 @@ func init() {
 			return nil, err
 		}
 		return nil, mangGia.dua(q.Acc, &v)
+	}, 10 * time.Second}
+	bangLenh["giahoi"] = lenhBang{func(c *Cau, ctx context.Context, _ *Lenh) (any, error) { // đã hỏi lấy bù mấy lần, còn mấy mốc, mấy mốc đang lấy
+		mangGia.mu.Lock()
+		hoi := maps.Clone(mangGia.hoi)
+		mangGia.mu.Unlock()
+		var moc, dang int
+		err := c.m.kho.QueryRow(ctx, "SELECT COUNT(*), COUNT(CASE WHEN den>0 THEN 1 END) FROM mm_ho").Scan(&moc, &dang)
+		return map[string]any{"hoi": hoi, "moc": moc, "dang": dang}, err
 	}, 10 * time.Second}
 	bangLenh["gialay"] = lenhBang{func(*Cau, context.Context, *Lenh) (any, error) {
 		return map[string]any{"ds": append([]string{}, mangGia.lay()...)}, nil

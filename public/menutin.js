@@ -15,6 +15,7 @@ import { mucMenu, taiNhieu } from './suu.js';
 import { CHIA, coMay, hoiCho } from './taive.js';
 import { chiaTep, laTin, layTep, pdfXem, taiTep } from './xem.js';
 import { chuyenDuoc, coChuyen } from './chuyen.js';
+import { rows } from './app.js';
 
 /* ---------- bảng nhỏ hiện thông tin ---------- */
 /** Đang xem ảnh thì hiện đè lên ảnh, không thì hiện thành bảng giữa màn hình */
@@ -131,7 +132,7 @@ chuotPhai('[data-a=hkxem]', (b, { x, y }) => { const k = `k${b.dataset.v}/0`, an
 chuotPhai('#talk .a,#talk .uh', (e, { x, y }) => { if (!S.chat?.length) return false; const p = e.querySelector(':scope>p:not(.dim)'), t = p?.innerText.trim(); if (!t) return false; menu([['cheplink', 'chep', e.matches('.uh') ? 'Sao chép câu hỏi' : 'Sao chép câu trả lời', t], e.matches('.uh') ? ['hoi', 'xoay', 'Hỏi lại câu này', t] : ['dichdoan', 'dich', 'Dịch', t]], x, y); });
 // Việc, nhắc hẹn, tin ghim, tệp đang chờ, lời mời: lấy đúng các nút của dòng đó
 chuotPhai('.hnv,.vc,.vn,.nv,.gb,.kt,.moi', (e, { x, y }) => { const L = mucNut(e), mo = e.dataset.mo ? [() => { if (D.open) D.close(); moTin(...e.dataset.mo.split('~')); }, 'zalo', e.dataset.mo.includes('~') ? 'Mở tin gốc' : 'Mở cuộc trò chuyện'] : moO(e); if (!L.length && !mo) return false; menu([mo, ...L, '-', !e.matches('.kt') && chepDong(e)], x, y); });
-chuotPhai('[data-a=src][data-v]', (b, { x, y }) => { const id = b.dataset.v; if (!id) return false; const a = acc(id), n = ST.dem.tk?.[id]; menu([['src', 'thu', `Xem riêng ${a.name}`, id], n && ['dochet', 'an', `Đánh dấu ${so(n)} cuộc đã đọc`, id], '-', ['go', 'cai', 'Cài đặt tài khoản', 'caidat']], x, y); });
+chuotPhai('[data-a=src][data-v]', (b, { x, y }) => { const id = b.dataset.v; if (!id) return false; const a = acc(id); menu([['src', 'thu', `Xem riêng ${a.name}`, id], ['dochet', 'an', `Đánh dấu ${a.name} đã đọc hết`, id], '-', ['go', 'cai', 'Cài đặt tài khoản', 'caidat']], x, y); });
 // Chữ đang bôi đen
 chuotChu((t, { x, y, e }) => {
   const h = e.target.closest?.('#cuon .t[data-r]'), r = h?.dataset.r.split(' ').at(-1), m = r && S.tin.find(m => m.r === Number(r)), ngan = t.replace(/\s+/g, ' ').slice(0, 24);
@@ -139,9 +140,11 @@ chuotChu((t, { x, y, e }) => {
 });
 
 /* ---------- xử lý bấm ---------- */
+/** Vừa đổi chưa đọc cả loạt: dấu trên từng dòng và số ở hàng mục nằm trong danh sách, nên phải lấy lại danh sách */
+const docHet = r => { ST.dem = r.dem; H.veLai(); if (H.here() === 'hopthu') rows(true).catch(() => {}); };
 export const AMT = {
   anbang: () => anMenu(), chepbang: async (x, e) => { await chep(e.closest('#menu,#dlg').querySelector('.chub').textContent); toast('Đã sao chép.'); }, cheplink: async x => { await chep(x); toast('Đã sao chép.'); },
-  dochet: async x => { const r = await api('dochet', { acc: x }); ST.dem = r.dem; H.veLai(); if (!r.n) return toast('Không còn cuộc nào chưa đọc.'); toast(`Đã đánh dấu ${so(r.n)} cuộc là đã đọc.`, lam(async () => { ST.dem = (await api('dochet', { lai: r.cu })).dem; H.veLai(); })); }, taibo: x => luuBo(x.split(' ')),
+  dochet: async x => { const r = await api('dochet', { acc: x }); docHet(r); if (!r.n) return toast('Không còn cuộc nào chưa đọc.'); toast(`Đã đánh dấu ${so(r.n)} cuộc là đã đọc.`, lam(async () => docHet(await api('dochet', { lai: r.cu })))); }, taibo: x => luuBo(x.split(' ')),
   doanchu: async r => { const { m, c } = await layTin(r); bangChu('Nhấn giữ vào chữ để chọn', bieu(chuCua(m), c?.id)); }, chitiet: x => chiTiet(x), luumay: x => luuMay(x), luumay2: x => { D.close(); return luuMay(x); }, chiase: x => (CHIA ? chiaTep(x) : chiaSe(x)), hoive: x => hoiVe(...x.split(' ')), dichdoan: x => dichRieng(x, S.conv || undefined),
   timchu: x => { if (D.open) D.close(); getSelection().removeAllRanges(); return H.lenh('timtatca', x.replace(/\s+/g, ' ').trim()); }, hoichu: x => { if (D.open) D.close(); getSelection().removeAllRanges(); S.soanHoi = `"${x.replace(/\s+/g, ' ')}". `; H.go('troly'); },
 };

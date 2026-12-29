@@ -2,6 +2,7 @@
 import { $, D, ST, acc, api, chep, dlg, esc, ic, napST, sw, tmf, toast } from './chung.js';
 import { anMenu, themMoi } from './chat.js';
 import { mayPhat, nutToc } from './phat.js';
+import { coKho } from './tele.js';
 
 const dai = ms => { const s = Math.round(ms / 1000), g = Math.floor(s / 3600), p = Math.floor(s / 60) % 60; return [g && `${g} giờ`, p && `${p} phút`, !g && s % 60 && `${s % 60} giây`].filter(Boolean).join(' ') || '0 giây'; };
 const giay = t => t.split(':').reduce((a, b) => a * 60 + Number(b), 0), NGAN = 8, moHet = new Set();
@@ -29,7 +30,7 @@ export const mucGhi = () => {
   ${g.cho ? `<div class="opt"><span>Bản ghi chưa gắn vào cuộc gọi nào<small>${g.cho} bản. App không thấy dòng cuộc gọi khớp giờ.</small></span><button class="b" data-a="ghids">Xem</button></div>` : ''}
   <div class="opt"><span>Tự chuyển thành chữ<small>${ST.soi.coTieng ? 'Máy chủ tự nghe, không gửi đi đâu và không tốn hạn mức. Máy nghe nên có thể sai chữ.' : '<span class="warn">Máy chủ chưa có bộ nghe tiếng.</span>'}</small></span>${sw('ghichu', g.chu, 'Tự chuyển cuộc gọi thành chữ')}</div>
   <div class="opt"><label for="ghigiu">Tự xoá tiếng sau<small>Chữ của cuộc gọi vẫn còn.</small></label><select id="ghigiu" data-c="ghigiu">${GIU.map(([v, t]) => `<option value="${v}"${v === g.giu ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
-  <div class="opt"><span>Cất bản ghi trên Telegram<small>Không mã hoá, như ảnh và tệp khác: ai vào được kho Telegram của bạn thì nghe được. Tắt thì bản ghi mới chỉ nằm trên máy chủ của bạn, máy chủ hỏng là mất.</small></span>${sw('ghitele', !g.vps, 'Cất bản ghi trên Telegram')}</div></section>`;
+  <div class="opt"><span>Cất bản ghi trên Telegram<small>${coKho() ? '' : 'Chưa có kho trên Telegram nên bản ghi đang chỉ nằm trên máy chủ, nối kho rồi app mới cất lên. '}Không mã hoá, như ảnh và tệp khác: ai vào được kho Telegram của bạn thì nghe được. Tắt thì bản ghi mới chỉ nằm trên máy chủ của bạn, máy chủ hỏng là mất.</small></span>${sw('ghitele', !g.vps, 'Cất bản ghi trên Telegram')}</div></section>`;
 };
 const them = () => dlg('Thêm máy tính ghi âm', `<p>Làm trên đúng máy tính hay gọi bằng Zalo PC.</p><form class="gap8" data-f="ghimay"><label class="f">Tên máy<input name="ten" maxlength="40" required placeholder="Máy ở công ty"></label><label class="f">Zalo PC trên máy đó đang đăng nhập nick nào<select name="acc">${ST.accs.filter(a => a.kind === 'zalo').map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}<option value="">Không rõ</option></select></label><label class="f">Mật khẩu của app<input type="password" name="mk" required autocomplete="current-password"></label><p class="warn" role="alert" hidden></p><button class="b p">Tạo mã nối</button></form>`);
 export const formGhi = async (k, d) => {

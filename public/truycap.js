@@ -6,7 +6,7 @@ export const vuaMoi = t => !!t && Date.now() - t < VUA;
 export const chuTruy = t => (!t ? '' : vuaMoi(t) ? 'Vừa mới truy cập' : `Truy cập ${cho(t)} trước`);
 /** Chấm xanh trên ảnh trong danh sách. Người lạ và người tắt trạng thái thì không có gì để hiện. */
 export const chamHD = id => (vuaMoi(TC.get(id)) ? '<i class="hd" role="img" aria-label="Vừa mới truy cập"></i>' : '');
-export const truyCua = c => { const t = c.type === 0 ? TC.get(c.id) : 0; return t ? `<span class="tcap${vuaMoi(t) ? ' on' : ''}">${chuTruy(t).replace(/^Truy cập /, '<span class="tcd">Truy cập </span>')}</span>` : ''; };
+export const truyCua = c => { const t = c.type === 0 ? TC.get(c.id) : 0; return t ? `<span class="tcap${vuaMoi(t) ? ' on' : ''}"><span class="tct">${chuTruy(t).replace(/^Truy cập |mới (?=truy cập)| trước$/g, x => `<span class="tcg${x === ' trước' ? '2' : ''}">${x}</span>`)}</span></span>` : ''; };
 
 /** Chỉ sửa đúng chỗ chấm và dòng chữ, không vẽ lại danh sách */
 const veTC = () => {

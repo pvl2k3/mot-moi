@@ -85,6 +85,9 @@ test('nhận đủ loại tin', async () => {
   let r = await n.goi('taive', { acc: 'f1', media: t.tep.id, dich, max: 1e6 }); assert.equal(r.mime, 'image/png'); assert.equal(fs.statSync(dich).size, r.size);
   fs.rmSync(dich);
   r = await n.goi('taive', { acc: 'f1', media: t.tep.id, dich, max: 10 }); assert.equal(r.lon, true); assert.ok(!fs.existsSync(dich));
+  // tệp người khác gửi tới to hơn 25 MB vẫn tải được, quá mức app cho thì trả lại cỡ
+  await n.gia('f1', { viec: 'tin', cuoc: '901', uid: '901', mid: 'fb:nang', loai: 'video', so: 31 }); const to = await n.doi(s => s.mid === 'fb:nang'); r = await n.goi('taive', { acc: 'f1', media: to.tep.id, dich, max: 60e6 }); assert.ok(r.size > 31e6); assert.equal(fs.statSync(dich).size, r.size); fs.rmSync(dich);
+  r = await n.goi('taive', { acc: 'f1', media: to.tep.id, dich, max: 30e6 }); assert.equal(r.lon, true); assert.ok(r.size > 31e6); assert.ok(!fs.existsSync(dich));
   r = await n.tho('taive', { acc: 'f1', media: 'bay/../../x', dich, max: 10 }); assert.ok(r.loi); assert.ok(!fs.existsSync(dich));
   r = await n.goi('taive', { acc: 'f1', media: p.anh, dich }); assert.equal(r.mime, 'image/png');
   t = await nhan({ mid: 'fb:mid.$a4', loai: 'photo' }); assert.equal(t.chu, '');
@@ -281,7 +284,7 @@ test('gọi cả nhóm, gửi không báo, hỏi Meta AI', async () => {
   let g = await gui('555', '😀 @mọi người họp nhé @Mẹ', [{ loai: 't', vt: 3, dai: 10 }, { uid: '901', vt: 22, dai: 3 }]);
   assert.ok(g.endsWith('that="😀 @mọi người họp nhé @Mẹ" nhac=t,p|555,901|3,22|10,3'), g);
   g = await gui('555', '@im lặng để mai xem', [{ loai: 's', vt: 0, dai: 8 }]); assert.ok(g.endsWith('that="@im lặng để mai xem" nhac=s|555|0|8'), g);
-  g = await gui('555', '@Meta AI <b>1 & 2</b>\nxuống dòng', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith(`that="@Meta AI <b>1 & 2</b>\\nxuống dòng" nhac=ai|${AI}|0|8`), g);
+  g = await gui('555', '@Meta AI <b>1 & 2</b>\nxuống dòng', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith(`that="@Meta AI <b>1 & 2</b>\\nxuống dòng" nhac=ai|0|0|8`), g);
   g = await gui('555', '@Meta AI  hai  cách\n  thụt lề\n\n* gạch *đậm* _x_ [a](b)', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.includes('that="@Meta AI  hai  cách\\n  thụt lề\\n\\n* gạch *đậm* _x_ [a](b)"'), g); // chữ đi đúng như đã gõ
   g = await gui('555', 'không nhắc ai @mọi người', undefined); assert.ok(!g.includes('nhac=') && !g.includes('html='), g);
   g = await gui('555', '@bậy bạ', [{ loai: 'x', vt: 0, dai: 7 }, { loai: 't', vt: 3, dai: 90 }]); assert.ok(!g.includes('nhac='), g);
@@ -290,7 +293,7 @@ test('gọi cả nhóm, gửi không báo, hỏi Meta AI', async () => {
   g = await gui('855', '😀 @mọi người ơi', [{ loai: 't', vt: 3, dai: 10 }]); assert.ok(g.endsWith('that="😀 @mọi người ơi" lenh=EVERYONE,3,10'), g);
   g = await gui('903', '@im lặng ngủ đi', [{ loai: 's', vt: 0, dai: 8 }]); assert.ok(g.endsWith('that="@im lặng ngủ đi" lenh=SILENT,0,8'), g);
   // có nhắc ai mà kèm tệp thì chữ đi thành tin riêng, để chỗ nhắc không mất
-  { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cau-nhac-')), anh = path.join(d, 'a.png'); fs.writeFileSync(anh, 'xxxxxx'); await n.goi('gialay'); const r = await n.goi('gui', { acc: 'f1', conv: '555', chu: '@Meta AI ảnh gì đây', nhac: [{ loai: 'ai', vt: 0, dai: 8 }], tep: { path: anh, ten: 'a.png', mime: 'image/png' }, txn: String(7300000000000000001n) }); assert.ok(r.chu.mid); const [x, y] = (await n.goi('gialay')).ds.filter(x => x.startsWith('gui')); assert.ok(/^gui 555 "" .*tep=m\.image/.test(x), x); assert.ok(y.endsWith(`nhac=ai|${AI}|0|8`), y); fs.rmSync(d, { recursive: true }); }
+  { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cau-nhac-')), anh = path.join(d, 'a.png'); fs.writeFileSync(anh, 'xxxxxx'); await n.goi('gialay'); const r = await n.goi('gui', { acc: 'f1', conv: '555', chu: '@Meta AI ảnh gì đây', nhac: [{ loai: 'ai', vt: 0, dai: 8 }], tep: { path: anh, ten: 'a.png', mime: 'image/png' }, txn: String(7300000000000000001n) }); assert.ok(r.chu.mid); const [x, y] = (await n.goi('gialay')).ds.filter(x => x.startsWith('gui')); assert.ok(/^gui 555 "" .*tep=m\.image/.test(x), x); assert.ok(y.endsWith(`nhac=ai|0|0|8`), y); fs.rmSync(d, { recursive: true }); }
   g = await gui('855', '@Meta AI ơi', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith('that="@Meta AI ơi"'), g);
   for (const [c, kin] of [['555', false], ['855', true], ['903', true]]) assert.equal((await n.goi('tv', { acc: 'f1', conv: c })).kin, kin, c);
   // máy của người khác gửi kiểu nào thì từ đó theo kiểu ấy, và nhớ qua lần mở sau
@@ -311,4 +314,91 @@ test('gọi cả nhóm, gửi không báo, hỏi Meta AI', async () => {
   const { dir, khoa: k } = n; await n.dung(); n = new Noi(BIN); await n.goi('mo', { dir, khoa: k }); await n.doi(s => s.viec === 'tt' && s.st === 'ok');
   g = await gui('555', '@Meta AI chào', [{ loai: 'ai', vt: 0, dai: 8 }]); assert.ok(g.endsWith(`nhac=p|${AI}|0|8`), g);
   await n.dung();
+});
+
+/* ---- lấy bù tin bị sót ---- */
+const PHUT = 60e3, tin = n => n.su.filter(s => s.viec === 'tin'), hetBu = async (n, ms = 9000) => { const h = Date.now() + ms; for (;;) { const r = await n.goi('giahoi'); if (!r.dang) return r; if (Date.now() > h) throw new Error('lấy bù mãi không xong: ' + JSON.stringify(r)); await n.yen(60); } };
+const motLan = l => { const d = new Map(); for (const s of l) d.set(s.mid, (d.get(s.mid) || 0) + 1); assert.deepEqual([...d].filter(([, k]) => k > 1), [], 'có tin tới hai lần'); return d; };
+const dut = async n => { await n.gia('f1', { viec: 'tt', st: 'TRANSIENT_DISCONNECT' }); await n.doi(s => s.viec === 'tt' && s.st === 'dut', 9000); n.nhanh = []; }, noiLai = async n => { await n.gia('f1', { viec: 'tt', st: 'CONNECTED' }); await n.doi(s => s.viec === 'tt' && s.st === 'ok', 9000); };
+const moLai = async (n, env) => { const m = new Noi(BIN, env); m.dir = n.dir; m.khoa = n.khoa; await m.goi('mo', { dir: n.dir, khoa: n.khoa }); await m.doi(s => s.viec === 'tt' && s.st === 'ok'); return m; };
+
+test('mất nối lâu: nhóm hàng nghìn tin được lấy bù đủ, không trùng, không báo như tin mới', async () => {
+  const n = await mo(), T = Date.now() - 300 * PHUT;
+  await n.gia('f1', { viec: 'vang', cuoc: '555', so: 30, ts: T }); await n.gia('f1', { viec: 'vang', cuoc: '901', so: 5, ts: T }); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.gia('f1', { viec: 'cuoc', cuoc: '555' }); await n.gia('f1', { viec: 'cuoc', cuoc: '901' });
+  await n.yen(900); const r0 = await hetBu(n); assert.equal(tin(n).length > 0, true); const dau = tin(n).length; console.log('    lúc đầu', dau, r0);
+  await n.gia('f1', { viec: 'noitu', ts: T + 1 }); await dut(n);
+  await n.gia('f1', { viec: 'vang', cuoc: '555', so: 1700, ts: T + 100 * PHUT }); await n.gia('f1', { viec: 'vang', cuoc: '901', so: 3, ts: T + 50 * PHUT }); n.su = [];
+  await noiLai(n); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.gia('f1', { viec: 'dongbo', cuoc: '901' });
+  await n.doi(s => s.viec === 'tin' && s.moi && s.conv === '555'); const thuVien = () => tin(n).filter(s => s.conv === '555' && !s.xua).length; for (let i = 0; i < 60 && thuVien() < 500; i++) await n.yen(50); await n.yen(100); const lib = thuVien(); assert.equal(lib, 500, 'thư viện tự lấy 500 tin gần nhất');
+  await n.yen(700); const r = await hetBu(n); await n.yen(); const d = motLan(tin(n)), bu = tin(n).filter(s => s.xua); console.log('    sau', d.size, 'lấy bù', bu.length, r);
+  assert.equal(tin(n).filter(s => s.conv === '555').length, 1700); assert.equal(tin(n).filter(s => s.conv === '901').length, 3); assert.equal(bu.length, 1200);
+  assert.ok(bu.every(s => !s.moi && s.lo), 'tin lấy bù không được là tin mới'); assert.ok(bu.some(s => s.toi)); assert.ok(r.hoi['555'] <= 64, JSON.stringify(r)); assert.ok((r.hoi['901'] || 0) <= 2);
+  // lấy bù từ mới về cũ, trong một đợt thì cũ trước
+  assert.ok(bu[0].ts > bu.at(-1).ts);
+  // nối lại lần nữa mà không sót gì: có tin mới thì chỉ hỏi một lần
+  const hoi = (await n.goi('giahoi')).hoi['555']; await dut(n); await noiLai(n); await n.yen(700); assert.equal((await n.goi('giahoi')).hoi['555'], hoi, 'chưa có tin mới thì không hỏi');
+  await n.gia('f1', { viec: 'tin', cuoc: '555', uid: '901', mid: 'fb:moi1', chu: 'chào', ts: Date.now() }); const s = await n.doi(s => s.mid === 'fb:moi1'); assert.ok(s.moi && !s.xua); await n.yen(300); const r2 = await hetBu(n); assert.equal(r2.hoi['555'], hoi + 1); await n.yen(400); assert.equal((await n.goi('giahoi')).hoi['555'], hoi + 1);
+  await n.dung();
+});
+
+test('lấy bù dở dang mà bị tắt ngang thì lần sau làm tiếp', async () => {
+  let n = await mo(); const T = Date.now() - 300 * PHUT;
+  await n.gia('f1', { viec: 'vang', cuoc: '555', so: 25, ts: T }); await n.gia('f1', { viec: 'cuoc', cuoc: '555' }); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.yen(800); await hetBu(n); for (let i = 0; i < 60 && tin(n).length < 25; i++) await n.yen(50); const co = new Set(tin(n).map(s => s.mid)); await n.dung();
+  n = await moLai(n, { GIA_BU_NGHI: '60ms' }); await n.gia('f1', { viec: 'vang', cuoc: '555', so: 900, ts: T + 100 * PHUT }); await n.gia('f1', { viec: 'dongbo', cuoc: '555' });
+  await n.doi(s => s.viec === 'tin' && s.xua, 9000); await n.yen(300); const a = tin(n); assert.ok(a.length > 500 && a.length < 900, String(a.length)); n.p.kill('SIGKILL'); await n.thoat;
+  const m = await moLai(n); await m.yen(700); const r = await hetBu(m); await m.yen(); const tat = [...a, ...tin(m)], d = new Set(tat.map(s => s.mid)); console.log('    trước', a.length, 'sau', tin(m).length, r); assert.equal([...d].filter(x => !co.has(x)).length, 900);
+  assert.ok(tin(m).filter(s => !s.xua).length === 0); assert.ok(tat.length - d.size <= 200, 'chỉ đưa lại việc app chưa kịp nhận'); await m.dung();
+});
+
+test('thư viện lấy bù hỏng rồi có tin mới tới: chỗ hở vẫn được lấp', async () => {
+  const n = await mo(), T = Date.now() - 300 * PHUT;
+  await n.gia('f1', { viec: 'vang', cuoc: '555', so: 25, ts: T }); await n.gia('f1', { viec: 'cuoc', cuoc: '555' }); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.yen(800); await hetBu(n);
+  await n.gia('f1', { viec: 'noitu', ts: T + 1 }); await dut(n); await n.gia('f1', { viec: 'vang', cuoc: '555', so: 70, ts: T + 60 * PHUT }); n.su = []; await n.gia('f1', { viec: 'hoihong', so: 3 }); await noiLai(n); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.yen(100); assert.equal(tin(n).length, 0);
+  await n.gia('f1', { viec: 'tin', cuoc: '555', uid: '902', mid: 'fb:sau1', chu: 'có ai không' }); await n.doi(s => s.mid === 'fb:sau1'); await n.yen(900); const r = await hetBu(n); await n.yen(); motLan(tin(n)); console.log('   ', r); assert.equal(tin(n).filter(s => s.lo).length, 70); assert.equal(r.moc, 0);
+  assert.ok(tin(n).every(s => !s.xua && s.moi === (s.toi ? undefined : true)), 'chưa thấy lần nào thì vẫn là tin mới'); await n.dung();
+});
+
+test('thư viện lấy bù hỏng rồi cuộc đó im luôn: vẫn tự đi hỏi lại, và báo như tin mới', async () => {
+  const n = await mo(), T = Date.now() - 300 * PHUT;
+  await n.gia('f1', { viec: 'vang', cuoc: '555', so: 25, ts: T }); await n.gia('f1', { viec: 'cuoc', cuoc: '555' }); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.yen(900); await hetBu(n);
+  await n.gia('f1', { viec: 'noitu', ts: T + 1 }); await dut(n); await n.gia('f1', { viec: 'vang', cuoc: '555', so: 45, ts: T + 60 * PHUT }); n.su = []; await n.gia('f1', { viec: 'hoihong', so: 1 }); await noiLai(n); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.yen(100); assert.equal(tin(n).length, 0);
+  await n.doi(s => s.viec === 'tin' && s.conv === '555', 9000); const r = await hetBu(n); await n.yen(); motLan(tin(n)); console.log('   ', r); assert.equal(tin(n).length, 45); assert.equal(r.moc, 0); assert.ok(tin(n).every(s => !s.xua && (s.toi || s.moi)));
+  const h = r.hoi['555']; await n.yen(1000); assert.equal((await n.goi('giahoi')).hoi['555'], h, 'đủ rồi thì thôi');
+  // phần đã đọc trên điện thoại rồi thì không tính là chưa đọc nữa
+  const lan = async (ts, doc) => { await dut(n); await n.gia('f1', { viec: 'vang', cuoc: '555', so: 10, ts }); n.su = []; await n.gia('f1', { viec: 'dadoc', ts: doc }); await n.gia('f1', { viec: 'hoihong', so: 1 }); await noiLai(n); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.doi(s => s.viec === 'tin' && s.ts === ts, 9000); await hetBu(n); await n.yen(); return n.su; };
+  let ts = T + 90 * PHUT, s = await lan(ts, ts - 9000); assert.equal(s.filter(x => x.viec === 'tin').length, 10); assert.deepEqual(s.filter(x => x.viec === 'docroi').map(x => [x.conv, x.den]), [['555', ts - 9000]]); assert.ok(s.some(x => x.moi)); assert.ok(s.findIndex(x => x.viec === 'docroi') > s.findLastIndex(x => x.viec === 'tin'));
+  ts = T + 120 * PHUT; s = await lan(ts, ts); assert.equal(s.filter(x => x.viec === 'tin').length, 10); assert.ok(!s.some(x => x.moi), 'đọc hết rồi thì không báo'); assert.ok(s.some(x => x.viec === 'docroi' && x.den === ts)); await n.dung();
+});
+
+test('Facebook báo cuộc có hoạt động mà không đưa tin: hỏi đúng một lần', async () => {
+  const n = await mo(), T = Date.now() - 300 * PHUT;
+  await n.gia('f1', { viec: 'vang', cuoc: '555', so: 25, ts: T }); await n.gia('f1', { viec: 'cuoc', cuoc: '555' }); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.yen(900); const h = (await hetBu(n)).hoi['555'] || 0;
+  // hoạt động không phải là tin (thả cảm xúc, đổi tên nhóm): hỏi một lần rồi nhớ
+  await n.gia('f1', { viec: 'hoatdong', cuoc: '555', ts: T + 5 * PHUT }); await n.yen(900); await hetBu(n); assert.equal((await n.goi('giahoi')).hoi['555'], h + 1); assert.equal((await n.goi('giahoi')).moc, 0);
+  await n.gia('f1', { viec: 'hoatdong', cuoc: '555', ts: T + 5 * PHUT }); await n.yen(900); assert.equal((await n.goi('giahoi')).hoi['555'], h + 1);
+  await n.gia('f1', { viec: 'hoatdong', cuoc: '555', ts: T - PHUT }); await n.yen(900); assert.equal((await n.goi('giahoi')).hoi['555'], h + 1, 'hoạt động cũ hơn tin đang có thì bỏ qua');
+  // lần này có tin thật mà thư viện không thấy
+  n.su = []; await n.gia('f1', { viec: 'vang', cuoc: '555', so: 12, ts: T + 9 * PHUT }); await n.gia('f1', { viec: 'hoatdong', cuoc: '555', ts: T + 9 * PHUT }); await n.doi(s => s.viec === 'tin' && s.ts === T + 9 * PHUT, 9000); await hetBu(n); await n.yen(); motLan(tin(n)); assert.equal(tin(n).length, 12); await n.dung();
+});
+
+test('hỏi mãi không được thì thôi, không hỏi hoài', async () => {
+  const n = await mo(), T = Date.now() - 300 * PHUT; await n.gia('f1', { viec: 'vang', cuoc: '555', so: 25, ts: T }); await n.gia('f1', { viec: 'cuoc', cuoc: '555' }); await n.gia('f1', { viec: 'dongbo', cuoc: '555' }); await n.yen(800); const h = (await hetBu(n)).hoi['555'] || 0;
+  await dut(n); await noiLai(n); await n.gia('f1', { viec: 'hoihong', so: 99 }); await n.gia('f1', { viec: 'tin', cuoc: '555', uid: '902', mid: 'fb:x1', chu: 'a' }); await n.yen(2600); const r = await n.goi('giahoi'); console.log('   ', r); assert.equal(r.dang, 0); assert.equal(r.hoi['555'] - h, 6); await n.yen(500); assert.equal((await n.goi('giahoi')).hoi['555'] - h, 6); await n.dung();
+});
+
+test('bản trước không có mốc: mở bản này thì soát lại mấy ngày qua một lần, lấp chỗ hở cũ', async () => {
+  let n = await mo(); const T = Date.now() - 3000 * PHUT, nhan = async (cuoc, so, ts) => { await n.gia('f1', { viec: 'vang', cuoc, so, ts }); await n.gia('f1', { viec: 'dongbo', cuoc }); await n.doi(s => s.viec === 'tin' && s.conv === cuoc && s.ts === ts); };
+  for (const c of ['555', '901']) await n.gia('f1', { viec: 'cuoc', cuoc: c }); await n.doi(s => s.viec === 'phong' && s.conv === '901');
+  await nhan('555', 200, T); await nhan('901', 4, T); await n.yen(600); await hetBu(n);
+  // hở: thêm vào lịch sử một đoạn đã qua, sau đó tin mới tới tiếp
+  await n.gia('f1', { viec: 'vang', cuoc: '555', so: 330, ts: T + 700 * PHUT }); await n.gia('f1', { viec: 'vang', cuoc: '901', so: 7, ts: T + 10 * PHUT });
+  for (const [c, m] of [['555', 'a'], ['901', 'b']]) await n.gia('f1', { viec: 'tin', cuoc: c, uid: '901', mid: `fb:${m}1`, chu: 'mới', ts: T + 900 * PHUT }); await n.doi(s => s.mid === 'fb:b1'); await n.yen(500); assert.equal(tin(n).filter(s => s.xua).length, 0);
+  await n.gia('f1', { viec: 'boho' }); await n.dung(); const co = new Set(tin(n).map(s => s.mid));
+  const m = await moLai(n); await m.yen(700); let r = await hetBu(m); await m.yen(); const bu = tin(m); motLan(bu); console.log('    lấp', bu.length, r); assert.equal(bu.filter(s => s.conv === '555').length, 330); assert.equal(bu.filter(s => s.conv === '901').length, 7); assert.ok(bu.every(s => s.xua && !s.moi && !co.has(s.mid)));
+  await m.dung(); const k = await moLai(m); await k.yen(900); r = await hetBu(k); assert.deepEqual(r.hoi, {}, 'lần mở sau không soát lại'); assert.equal(tin(k).length, 0); await k.dung();
+});
+
+test('cuộc mã hoá không đi đường lấy bù', async () => {
+  const n = await mo(); await n.gia('f1', { viec: 'cuoc', cuoc: '855' }); await n.doi(s => s.viec === 'phong' && s.conv === '855'); await n.yen(200); await n.gia('f1', { viec: 'tin', cuoc: '855', uid: '902', mid: 'wa:1@g.us:2@s.whatsapp.net:a', chu: 'x', ts: Date.now() - 5 * PHUT }); await n.gia('f1', { viec: 'vang', cuoc: '855', so: 9, ts: Date.now() - 2 * PHUT }); await n.doi(s => s.viec === 'tin'); await dut(n); await noiLai(n);
+  await n.gia('f1', { viec: 'tin', cuoc: '855', uid: '902', mid: 'wa:1@g.us:2@s.whatsapp.net:b', chu: 'y' }); await n.yen(900); const r = await n.goi('giahoi'); assert.deepEqual(r.hoi, {}); assert.equal(r.moc, 0); assert.equal(tin(n).length, 2); await n.dung();
 });

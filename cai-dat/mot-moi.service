@@ -5,6 +5,8 @@ After=network-online.target
 [Service]
 WorkingDirectory=%h/mot-moi
 Environment=NODE_ENV=production MM_PORT=8787 MM_DATA=%h/mot-moi-data MM_BOT=%h/zalo-tg
+# Thu vien C giu rieng moi luong mot khoang nho va dung xong khong tra lai may: chi cho hai khoang, khuc tu 128 KB tro len thi tra ngay
+Environment=MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 ExecStart=/usr/local/bin/node --no-warnings server.mjs
 Restart=on-failure
 RestartSec=10

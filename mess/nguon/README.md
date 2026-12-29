@@ -8,6 +8,7 @@ Phần nói chuyện với Facebook là của [mautrix-meta](https://github.com/
 - Câu trả lời của Meta AI trong nhóm mang chữ ở hai chỗ (thân tin và phần kèm), chỉ lấy một.
 - Gửi được ba kiểu gọi không phải là người: cả nhóm, gửi không báo, Meta AI (tên giả `@mention.t`, `@mention.s`, `@mention.ai`). Cách Facebook ghi hai kiểu sau không có tài liệu, nên chương trình nhớ cách ghi của tin thật nhận về.
 - Tin có nhắc tên giữ nguyên khoảng trắng như lúc gõ.
+- Đọc lịch sử lùi từ một chỗ bất kỳ (`Cursor`), đợi lượt khi cuộc đó đang có lần đọc khác, lấy bù giữa chừng mà Facebook ngưng trả lời thì giữ phần đã về, và báo ra ngoài khi một cuộc có thể đang thiếu tin (`SetHistoryGapHandler`).
 
 ## Giấy phép
 
@@ -50,6 +51,12 @@ Bản giả thay Facebook bằng một mạng dựng sẵn trong máy, không ra
 - Phiên, mã PIN, nội dung tin không ghi ra nhật ký.
 - Tin nằm trong kho này tới khi app báo đã nhận, app chết giữa chừng thì gửi lại.
 
+## Lấy bù tin sót
+
+Nối lại sau khi mất nối, thư viện tự kéo về tối đa 500 tin gần nhất của mỗi cuộc, và chỉ thử một lần. Phần còn lại do `bu.go` lo: mỗi lần mất nối ghi lại tin cuối cùng của từng cuộc (bảng `mm_ho` trong kho), rồi đọc lùi về tới đó, 20 tin một lần, cách nhau 2 tới 4 giây. Đang dở mà tắt thì lần sau làm tiếp, hỏng thì thử lại thưa dần, sau 6 lần thì thôi và ghi nhật ký. Tin lấy bù mang `xua: true`, app không coi là tin mới. Riêng tin sót ở cuối một cuộc, chưa báo cho người dùng lần nào, thì vẫn là tin mới.
+
+Lần đầu chạy bản có phần này, chương trình soát lại 8 ngày vừa qua một lần. Cuộc mã hoá đầu cuối không đi đường này.
+
 ## Các tệp
 
-`main.go` vòng lệnh, `may.go` một tài khoản, `ra.go` hàng tin chờ app nhận, `noidung.go` đổi tin sang kiểu của app, `dangnhap.go` đăng nhập và mã PIN, `lenh.go` gửi, sửa, thả cảm xúc, lấy tin cũ, `kho.go` kho mã hoá, `loi.go` câu báo lỗi, `duong.go` đường ra mạng, `trinhduyet.go` trình duyệt của phiên, `mang.go` mạng thật, `mang_gia.go` và `ve_gia.go` mạng giả để thử.
+`main.go` vòng lệnh, `may.go` một tài khoản, `ra.go` hàng tin chờ app nhận, `noidung.go` đổi tin sang kiểu của app, `dangnhap.go` đăng nhập và mã PIN, `lenh.go` gửi, sửa, thả cảm xúc, lấy tin cũ, `bu.go` lấy bù tin sót, `kho.go` kho mã hoá, `loi.go` câu báo lỗi, `duong.go` đường ra mạng, `trinhduyet.go` trình duyệt của phiên, `mang.go` mạng thật, `mang_gia.go` và `ve_gia.go` mạng giả để thử.

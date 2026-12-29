@@ -22,8 +22,8 @@ before(async () => {
 });
 after(async () => { await A.tat(); fs.rmSync(data, { recursive: true, force: true }); });
 
-test('mục Khác: lấy theo Zalo, chuyển qua lại, vẫn tính vào chưa đọc, tin mới không tự nhảy ra', async () => {
-  assert.ok(!(await ds('all')).includes(BINH)); assert.deepEqual(await ds('khac'), [BINH]); let d = await dem(); assert.equal(d.khac, 1); assert.equal(d.khacMoi, 1); assert.equal(d.chuadoc, 4); assert.ok((await ds('chuadoc')).includes(BINH));
+test('mục Khác: lấy theo Zalo, chuyển qua lại, chưa đọc đếm riêng, tin mới không tự nhảy ra', async () => {
+  assert.ok(!(await ds('all')).includes(BINH)); assert.deepEqual(await ds('khac'), [BINH]); let d = await dem(); assert.equal(d.khac, 1); assert.equal(d.khacMoi, 1); assert.equal(d.chuadoc, 3); assert.ok(!(await ds('chuadoc')).includes(BINH));
   await goi('conv', { id: AN, ghim: true }); assert.equal((await goi('khac', { id: AN, on: true })).st, 200); assert.deepEqual(z.cuoi('/api/archivedchat/update').ids, [{ id: '40001', type: 0 }]); assert.deepEqual(z.S.ghim, []); assert.equal(A.kho.conv(AN).ghim, 0); assert.deepEqual((await ds('khac')).sort(), [AN, BINH]);
   await tin('40001', 'Tin nữa'); assert.ok(!(await ds('all')).includes(AN)); await n.dongBoDS(); assert.ok((await ds('khac')).includes(AN)); await goi('khac', { id: AN, on: false }); assert.ok((await ds('all')).includes(AN)); assert.equal((await goi('convs?acc=z2&q=binh')).j.convs[0].khac, 1);
   z.S.khac = []; await n.dongBoDS(); assert.deepEqual(await ds('khac'), []);

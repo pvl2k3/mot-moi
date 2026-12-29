@@ -1,7 +1,8 @@
 /* Một người trên Zalo hoặc Telegram: bảng thông tin mở khi bấm ảnh đại diện hay tên, và tìm người bằng số điện thoại ngay trong các ô tìm. */
 import { $, D, H, S, ST, acc, api, av, dlg, esc, ic, moTin, nut, so, srcl, toast } from './chung.js';
-import { anMenu, so0, tinCo } from './chat.js';
+import { anMenu, day, so0, tinCo } from './chat.js';
 import { napCot } from './cot.js';
+import { suaGhi, veGhi } from './ghinguoi.js';
 import { chonNguoi } from './nhom.js';
 import { datKhoa, datNgoai, khoi } from './suu.js';
 import { H1 as HT } from './timmuc.js';
@@ -49,6 +50,7 @@ const ve = () => {
   <div class="hst"><div class="row"><h2>${esc(ten)}</h2>${lam1 && (zalo || (z?.wx && z.ban)) && noi ? nut('hsten', 'but', 'Đổi tên gợi nhớ', ma()) : ''}</div><span class="sm dim row">${srcl(P.acc)}</span>${vai || truy ? `<span class="sm dim">${[vai, truy].filter(Boolean).join(', ')}</span>` : ''}${z?.chan ? '<span class="sm warn">Đang chặn người này</span>' : z && zalo && !me ? `<span class="sm dim">${QH(z)}</span>` : me ? '<span class="sm dim">Đây là chính mình</span>' : z?.bot ? '<span class="sm dim">Bot</span>' : ''}</div>
   ${me ? '' : `<div class="n4">${a.goi && lam1 ? nut4('hsgoi', 'goi', 'Gọi', ma(), n1) : ''}${z?.ngoai || (a.kind === 'wx' && !(z ? z.nhan : d?.conv)) ? '' : nut4('hsnhan', 'zalo', z?.bot ? 'Mở bot' : 'Nhắn tin', ma())}${z?.tele && z.tenDung ? `<a class="to4" href="https://t.me/${esc(z.tenDung)}" target="_blank" rel="noopener noreferrer"><span>${ic('tele')}</span>Mở Telegram</a>` : ''}${lam1 && zalo && z && !ban ? z.moi ? nut4('bannhan', 'an', 'Đồng ý kết bạn', ma()) : z.daGui ? nut4('banrut', 'thuhoi', 'Rút lời mời', ma()) : nut4('bangui', 'nguoi', 'Kết bạn', ma(), n1) : ''}${n?.con && ST.set.gui && a.gui && !z?.bot ? nut4('hstag', 'but', 'Nhắc tên', P.uid) : ''}${n?.n ? nut4('hstim', 'tim', 'Tin trong nhóm', P.uid) : ''}</div>`}
   ${tin.length ? muc(z?.bot ? 'Thông tin bot' : 'Thông tin cá nhân', 0, `<dl class="hsi">${tin.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`) : ''}${P.zloi ? `<p class="sm ${noi ? 'warn' : 'dim'}">${esc(P.zloi)}</p>` : !z ? `<p class="sm dim">Đang hỏi ${zalo ? 'Zalo' : a.kind === 'mess' ? 'Messenger' : a.kind === 'wx' ? 'WeChat' : 'Telegram'}<span class="dots"></span></p>` : ''}
+  ${d?.gc ? muc('Ghi chú riêng', 0, veGhi({ ...d.gc, ten }).replace('data-a="gcsua"', 'data-a="hsgchu"')) : ''}
   ${d?.suu.length ? muc('Ảnh, video đã gửi cho nhau', d.dem, `${khoi('anh', d.suu)}${d.dem > d.suu.length ? `<button class="b w" data-a="hskho" data-v="${esc(d.conv)}">Xem tất cả</button>` : ''}`) : ''}
   ${d?.chung.length ? muc('Nhóm chung', d.chung.length, `<div class="hsg">${(P.het ? d.chung : d.chung.slice(0, 4)).map(g => `<button class="ng" data-a="mo" data-v="${esc(g.id)}">${av({ ...g, type: 1 }, ' m')}<span class="grow">${esc(g.name)}</span></button>`).join('')}${!P.het && d.chung.length > 4 ? `<button class="b w" data-a="hshet">Xem cả ${so(d.chung.length)} nhóm</button>` : ''}</div>`) : ''}
   ${quyen.length ? muc('Quản lý trong nhóm', 0, `<div class="hnut">${quyen.map(x => nutD(...x)).join('')}</div>`) : ''}${khac.length ? muc('Thao tác', 0, `<div class="hnut">${khac.map(x => nutD(...x)).join('')}</div>`) : ''}</div>`, 'hs'); const c = $('.hsc', D); if (c) c.scrollTop = y;
@@ -57,6 +59,7 @@ const ve = () => {
 export const xemNguoi = async (a, uid, { ten = '', anh = '', nhom = '', sdt = '' } = {}) => {
   anMenu(); const s = ++seq, con = () => s === seq && P && D.open && D.className === 'hs'; P = { acc: a, uid, ten, anh, nhom, sdt }; dlg('Thông tin', '', 'hs'); ve();
   const d = await api(`nguoi?acc=${a}&uid=${enc(uid)}&nhom=${enc(nhom)}`); if (!con()) return; P.d = d; datNgoai(d.suu, 'ng'); if (!d.hoi) P.zloi = `${acc(a).name} đang mất kết nối nên chỉ hiện được phần app đã biết.`; ve(); if (!d.hoi) return;
+  if (acc(a).kind === 'zalo' && !d.me) api(`nguoi/chung?acc=${a}&uid=${enc(uid)}`).then(({ chung }) => { if (chung && con() && P.d === d && chung.length !== d.chung.length) { d.chung = chung; ve(); } }, () => { /* giữ phần app đã biết */ });
   try { const z = await api(`nguoi/them?acc=${a}&uid=${enc(uid)}`); if (!con()) return; P.z = z; } catch (e) { if (!con()) return; P.zloi = e.message; } ve();
 };
 const conv1 = async () => P.d?.conv || (await api('ban/mo', { acc: P.acc, uid: P.uid })).conv;
@@ -74,13 +77,14 @@ export const AHS = {
     const [r, viec] = x.split(' '), m = tinCo(r), a = S.c.acc; if (!m) return; /* danh thiếp cũ chép từ Telegram chỉ còn cái tên: tìm người mang tên đó thay vì báo không được */ if (m.text && !m.x.uid && !(m.x.phone && acc(a).kind === 'zalo')) { toast('Danh thiếp cũ này chỉ còn cái tên, app tìm người tên đó trong hộp thư.'); return HT.tim(m.text, true); } if (viec === 'nhan') { const { conv } = await api('ban/the', { r: m.r, mo: true }); return moTin(conv); }
     const u = await api('ban/the', { r: m.r }), ten = m.text || u.ten || ''; if (viec === 'ban' && !u.ban && !u.daGui && !u.moi) return H.lenh('bangui', `${a} ${u.uid}`, { dataset: { n: ten } }); return xemNguoi(a, u.uid, { ten, anh: m.dth?.anh || u.anh || '', sdt: so0(m.x.phone) });
   },
+  hsgchu: () => suaGhi({ ...P.d.gc, ten: tenP() }, tai),
   hslai: () => (P ? tai() : D.close()), hshet: () => { P.het = true; ve(); },
   hsanh: () => { const g = $('.hsav', D), on = g.classList.toggle('to'); g.setAttribute('aria-label', on ? 'Thu nhỏ ảnh đại diện' : 'Xem ảnh đại diện lớn'); },
   hsnhan: async () => { const c = await conv1(); D.close(); moTin(c); }, hsgoi: async () => { const ten = tenP(), anh = P.z?.anh || P.d?.anh, c = await conv1(); D.close(); return H.lenh('goidien', c, { dataset: { n: ten, anh: anh || '' } }); },
   hstag: x => { D.close(); H.lenh('tvtag', x); }, hstim: x => { if (x === P?.uid) datKhoa(x, tenP()); D.close(); H.lenh('timcua', x); }, hskho: x => { D.close(); if (x === S.conv) return H.lenh('xemkho', 'anh'); moTin(x); },
   hsten: () => { const t = tenP(); dlg('Đổi tên gợi nhớ', `<form class="gap8" data-f="hsten"><label class="f">Tên<input name="ten" maxlength="60" required autocomplete="off" value="${esc(t)}"></label><p class="sm dim">Chỉ mình thấy tên này. Trên điện thoại cũng đổi theo.</p>${loi}<div class="row wrap"><button class="b p">Lưu</button><button type="button" class="b" data-a="hslai">Thôi</button></div></form>`); $('input', D).select(); },
   hsnhom: async () => H.lenh('htvaonhom', await conv1()), hsbao: async () => H.lenh('htbao', await conv1()),
-  hsthe: async () => { const { acc: a, uid } = P, t = tenP(), d = await api(`danhba?acc=${a}`); return chonNguoi({ t: `Chia sẻ danh thiếp của ${esc(t)}`, mot: true, tim: 'Tìm người hoặc nhóm', ds: [...d.nhom.map(g => ({ uid: g.conv, ten: g.ten, anh: g.anh, phu: 'Nhóm', last: g.last })), ...d.ban.filter(b => b.uid !== uid).map(b => ({ uid: b.conv, ten: b.ten, anh: b.anh, last: b.last }))].sort((x, y) => (y.last || 0) - (x.last || 0)), nut: 'Gửi danh thiếp', xong: async M => { const [id, n] = [...M][0]; await api('gui', { id, the: uid }); D.close(); toast(`Đang gửi danh thiếp tới ${n}.`); } }); },
+  hsthe: async () => { const { acc: a, uid } = P, t = tenP(), d = await api(`danhba?acc=${a}`); return chonNguoi({ t: `Chia sẻ danh thiếp của ${esc(t)}`, mot: true, tim: 'Tìm người hoặc nhóm', ds: [...d.nhom.map(g => ({ uid: g.conv, ten: g.ten, anh: g.anh, phu: 'Nhóm', last: g.last })), ...d.ban.filter(b => b.uid !== uid).map(b => ({ uid: b.conv, ten: b.ten, anh: b.anh, last: b.last }))].sort((x, y) => (y.last || 0) - (x.last || 0)), nut: 'Gửi danh thiếp', xong: async M => { const [id, n] = [...M][0]; const r = await day({ the: uid, ten: n, hien: { the: uid, theTen: t } }, id); D.close(); if (r) toast(`Đang gửi danh thiếp tới ${n}.`); } }); },
   hshoi: x => { const t = esc(tenP()); return x === 'chan' ? hoi(`Chặn ${t}?`, 'Người này không nhắn tin và gọi cho mình trên Zalo được nữa. Bỏ chặn ở ngay bảng này, hoặc trong Danh bạ, mục Danh sách chặn.', 'hslam', 'chan', 'Chặn') : hoi(`Huỷ kết bạn với ${t}?`, 'Tin cũ vẫn còn. Muốn kết bạn lại thì phải gửi lời mời.', 'hslam', 'huy', 'Huỷ kết bạn'); },
   hslam: async x => { await api('ban', { acc: P.acc, uid: P.uid, viec: x }); toast({ chan: 'Đã chặn.', bochan: 'Đã bỏ chặn.', huy: 'Đã huỷ kết bạn.' }[x]); TS.clear(); napCot(); return tai(); },
 };

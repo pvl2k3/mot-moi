@@ -36,13 +36,14 @@ const chuaLe = d => {
   const w = d.createTreeWalker(d.body, 4), r = d.createRange(); for (let n = 0; n < 250 && w.nextNode();) { if (!/\S/.test(w.currentNode.data)) continue; n++; r.selectNodeContents(w.currentNode); const b = r.getBoundingClientRect(); if (b.width > 24 && b.height > 4 && b.left > -1 && b.left < 5) { DAT(d.body, { 'padding-left': '12px', 'padding-right': '12px' }); return true; } } return false;
 };
 const doKhung = h => {
-  const f = $('iframe', h), d = f?.contentDocument, w = h.firstElementChild; if (!d?.body || !h.isConnected) return; const W = w.clientWidth; if (!W) return; const H = d.documentElement, co = getComputedStyle(document.documentElement).getPropertyValue('--co').trim() || '1'; if ((d.body.style.zoom || '1') !== co) d.body.style.zoom = co;
+  const f = $('iframe', h), d = f?.contentDocument, w = $('.tkw', h); if (!d?.body || !h.isConnected) return; const W = w.clientWidth; if (!W) return; const H = d.documentElement, co = getComputedStyle(document.documentElement).getPropertyValue('--co').trim() || '1'; if ((d.body.style.zoom || '1') !== co) d.body.style.zoom = co;
   if (h.w !== W) { h.w = W; h.noi = false; } if (H.dataset.tron) H.classList.toggle('mm-toi', toi()); f.style.width = `${W}px`; let sw = rong(d); if (sw > W + 1) { noi(d, W); sw = rong(d); } if (W < 700 && sw <= W + 1 && !d.body.dataset.le && chuaLe(d)) { d.body.dataset.le = '1'; if ((sw = rong(d)) > W + 1) { noi(d, W); sw = rong(d); } }
   for (const e of d.querySelectorAll('img[data-mm="1"]')) if (e.naturalWidth > 2 && e.naturalHeight > 2) { DAT(e, { height: 'auto' }); e.dataset.mm = '2'; }
   for (const e of d.images) if (e.complete && !e.naturalWidth && !e.alt) DAT(e, { visibility: 'hidden' });
   let k = 1; if (sw > W + 1) { sw += 8; f.style.width = `${sw}px`; k = h.to ? 1 : Math.max(NHO, W / sw); } const cao = Math.ceil(Math.max(d.body.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(d.body).marginBottom) || 0), d.body.offsetHeight));
-  f.style.height = `${cao}px`; f.style.transform = k < 1 ? `scale(${k})` : ''; w.style.height = `${Math.ceil(cao * k)}px`; w.classList.toggle('keo', sw * k > W + 1); h.classList.remove('dang'); const n = $('.tgn', h), nho = sw > W * 1.15, cu = !!d.querySelector('.mm-cu'), hien = H.classList.contains('mm-hien');
-  const s = `${cu ? `<button class="chd" data-a="thucu" aria-expanded="${hien}" title="${hien ? 'Ẩn thư cũ' : 'Xem thư cũ'}">${hien ? 'Ẩn thư cũ' : ic('cham')}</button>` : ''}${nho ? `<button class="chd" data-a="thuto" aria-pressed="${!!h.to}">${h.to ? 'Thu vừa màn hình' : 'Phóng to'}</button>` : ''}`; if (h.s !== s) { h.s = s; n.innerHTML = s; n.hidden = !s; } S.neoThu?.();
+  f.style.height = `${cao}px`; f.style.transform = k < 1 ? `scale(${k})` : ''; w.style.height = `${Math.ceil(cao * k)}px`; w.classList.toggle('keo', sw * k > W + 1); h.classList.remove('dang'); const n = $('.tgn:not(.tgp)', h), nho = sw > W * 1.15, cu = !!d.querySelector('.mm-cu'), hien = H.classList.contains('mm-hien');
+  const s = `${cu ? `<button class="chd" data-a="thucu" aria-expanded="${hien}" title="${hien ? 'Ẩn thư cũ' : 'Xem thư cũ'}">${hien ? 'Ẩn thư cũ' : ic('cham')}</button>` : ''}`; if (h.s !== s) { h.s = s; n.innerHTML = s; n.hidden = !s; }
+  const p = $('.tgp', h), s1 = nho ? `<button class="chd" data-a="thuto" aria-pressed="${!!h.to}">${h.to ? 'Thu vừa màn hình' : 'Phóng to'}</button>` : ''; if (p && h.s1 !== s1) { h.s1 = s1; p.innerHTML = s1; p.hidden = !s1; } /* đứng trên thư: nằm cuối thì phải cuộn hết thư mới thấy */ S.neoThu?.();
 };
 const boKhung = (h, m, loi) => { h.classList.remove('dang'); h.innerHTML = `${loi ? `<p class="sm dim tdg">${esc(loi)} <button class="lk" data-a="thulaig">Thử lại</button></p>` : ''}${phanChu(m)}`; S.neoThu?.(); };
 /* App Android 1.0.0 không mở được liên kết từ trong khung bị khoá, nên trang mở giúp: app chặn lại rồi giao cho trình duyệt của máy. Bản sau 1.0.0 tự mở được. */
@@ -52,7 +53,7 @@ export const dcMail = h => { let s = h.slice(7).split('?')[0]; try { s = decodeU
 /** Safari không cho trang ngoài nghe cú bấm trong khung bị khoá. Ở đó địa chỉ mail trong thư được đổi thành liên kết về chính trang này (#thumoi-…), app.js thấy thì mở khung soạn. Liên kết khác vẫn giữ target="_blank" do máy chủ đặt. */
 const doiMt = d => { for (const a of d.querySelectorAll('a[href^="mailto:" i],area[href^="mailto:" i]')) { const u = a.getAttribute('href'); a.title ||= dcMail(u).map(x => x.dc).join(', '); a.setAttribute('href', `/#thumoi-${encodeURIComponent(u)}`); a.target = '_top'; } };
 const napKhung = (h, m) => {
-  h.innerHTML = '<div class="tkw"><iframe title="Nội dung thư" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" scrolling="no"></iframe></div><div class="tgn" hidden></div>'; h.classList.add('dang'); const f = $('iframe', h); let lan = 0, xong = false, nghe = null, diec = true;
+  h.s1 = h.s = ''; h.innerHTML = '<div class="tgn tgp" hidden></div><div class="tkw"><iframe title="Nội dung thư" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" scrolling="no"></iframe></div><div class="tgn" hidden></div>'; h.classList.add('dang'); const f = $('iframe', h); let lan = 0, xong = false, nghe = null, diec = true;
   const nhin = () => {
     if (!f.isConnected) return; let d = null; try { d = f.contentDocument; } catch { /* trang báo lỗi của trình duyệt */ } const co = d?.body && /\/m\/\d+$/.test(d.URL);
     if (co && d.contentType !== 'text/html' || xong && !co) return boKhung(h, m, 'Chưa mở được bản gốc của thư, tạm hiện phần chữ.');
@@ -61,13 +62,15 @@ const napKhung = (h, m) => {
   };
   f.addEventListener('load', () => { try { if (f.contentDocument?.URL === 'about:blank') return; } catch { /* trang lỗi */ } xong = true; nhin(); for (const t of [150, 600, 2000]) setTimeout(() => f.isConnected && nghe && doKhung(h), t); }); f.src = `/m/${m.r}`; setTimeout(nhin, 60); rongDoi.observe(h);
 };
-const rongDoi = new ResizeObserver(L => { for (const { target: h } of L) if (h.w && h.firstElementChild && h.w !== h.firstElementChild.clientWidth) doKhung(h); });
+/** Bản gốc hiện trong khung soạn khi chuyển tiếp: chỉ để xem, không bấm được gì bên trong */
+export const khungXem = (h, u) => { h.innerHTML = '<div class="tgn tgp" hidden></div><div class="tkw"><iframe title="Thư được chuyển tiếp" sandbox="allow-same-origin" scrolling="no" tabindex="-1"></iframe></div><div class="tgn" hidden></div>'; h.classList.add('dang'); const f = $('iframe', h); let lan = 0, xong = false; const nhin = () => { if (xong || !f.isConnected) return; if (f.contentDocument?.URL.endsWith(u)) doKhung(h); setTimeout(nhin, ++lan < 20 ? 120 : 500); }; /* hình trên mạng tải chậm thì chữ và bảng vẫn hiện trước */ f.addEventListener('load', () => { xong = true; for (const t of [0, 150, 600, 2000]) setTimeout(() => f.isConnected && doKhung(h), t); }); f.src = u; setTimeout(nhin, 60); rongDoi.observe(h); };
+const rongDoi = new ResizeObserver(L => { for (const { target: h } of L) { const w = $('.tkw', h); if (h.w && w && h.w !== w.clientWidth) doKhung(h); } });
 /** Gắn khung cho các thư vừa vẽ ra. Thư chưa có bản gốc trong kho thì máy chủ đi lấy từ hộp thư, mất một hai giây. */
 export const ganKhung = () => { for (const h of document.querySelectorAll('.ms .tgoc')) {
   if (h.r) continue; h.r = Number(h.dataset.r); const m = S.tin.find(m => m.r === h.r); if (!m) continue; if (m.h === 1) { napKhung(h, m); continue; }
   h.innerHTML = '<p class="sm dim tdg">Đang lấy bản gốc của thư</p>'; api(`thugoc?r=${m.r}`).then(k => { m.h = k.h; if (h.isConnected) k.h ? napKhung(h, m) : boKhung(h, m); }, e => h.isConnected && boKhung(h, m, e.message));
 } };
-const doiMau = () => { for (const h of document.querySelectorAll('.ms .tgoc')) if (h.w) doKhung(h); };
+const doiMau = () => { for (const h of document.querySelectorAll('.ms .tgoc,#soanthu .tgoc')) if (h.w) doKhung(h); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', doiMau); new MutationObserver(doiMau).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 const trong = b => b.closest('.tgoc');
 export const ADOC = ve => ({
