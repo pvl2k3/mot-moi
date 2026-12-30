@@ -9,6 +9,7 @@ Phần nói chuyện với Facebook là của [mautrix-meta](https://github.com/
 - Gửi được ba kiểu gọi không phải là người: cả nhóm, gửi không báo, Meta AI (tên giả `@mention.t`, `@mention.s`, `@mention.ai`). Cách Facebook ghi hai kiểu sau không có tài liệu, nên chương trình nhớ cách ghi của tin thật nhận về.
 - Tin có nhắc tên giữ nguyên khoảng trắng như lúc gõ.
 - Đọc lịch sử lùi từ một chỗ bất kỳ (`Cursor`), đợi lượt khi cuộc đó đang có lần đọc khác, lấy bù giữa chừng mà Facebook ngưng trả lời thì giữ phần đã về, và báo ra ngoài khi một cuộc có thể đang thiếu tin (`SetHistoryGapHandler`).
+- Tài khoản đã bị Messenger chuyển sang kiểu hộp thư mới (thư viện gọi là "open write"): Facebook không đẩy tin chưa mã hoá qua đường nối nữa. Cứ khoảng 60 giây (lệch ngẫu nhiên 25 %, im quá 30 phút thì 2 phút) chụp lại hộp thư một lần, xem `pkg/messagix/mailboxpoll.go`.
 
 ## Giấy phép
 
@@ -56,6 +57,10 @@ Bản giả thay Facebook bằng một mạng dựng sẵn trong máy, không ra
 Nối lại sau khi mất nối, thư viện tự kéo về tối đa 500 tin gần nhất của mỗi cuộc, và chỉ thử một lần. Phần còn lại do `bu.go` lo: mỗi lần mất nối ghi lại tin cuối cùng của từng cuộc (bảng `mm_ho` trong kho), rồi đọc lùi về tới đó, 20 tin một lần, cách nhau 2 tới 4 giây. Đang dở mà tắt thì lần sau làm tiếp, hỏng thì thử lại thưa dần, sau 6 lần thì thôi và ghi nhật ký. Tin lấy bù mang `xua: true`, app không coi là tin mới. Riêng tin sót ở cuối một cuộc, chưa báo cho người dùng lần nào, thì vẫn là tin mới.
 
 Lần đầu chạy bản có phần này, chương trình soát lại 8 ngày vừa qua một lần. Cuộc mã hoá đầu cuối không đi đường này.
+
+## Tin nhóm về trễ
+
+Dấu hiệu: tin mã hoá đầu cuối về ngay, còn tin nhóm chỉ về một loạt mỗi lần nối lại. Có khi trễ cả tiếng. Nguyên nhân: tài khoản ở kiểu hộp thư mới, thư viện chỉ chụp lại hộp thư khi Facebook báo số thứ tự tăng, mà lời báo đó không tới. Từ bản này chương trình tự chụp lại đều đặn. Mỗi lần chụp chỉ hỏi 12 cuộc mới nhất, cuộc nào có tin mới thì mới lấy tin. Bị Facebook báo hỏi dày quá (429) thì tự giãn ra từ 1 tới 15 phút. Hỏng 5 lần liền thì nối lại đường nối, nhiều nhất mỗi giờ một lần.
 
 ## Các tệp
 

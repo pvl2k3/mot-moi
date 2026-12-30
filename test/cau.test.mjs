@@ -134,5 +134,9 @@ test('bot khởi động lại: báo rõ, thao tác bị từ chối, xong thì 
   assert.equal(z.lenh.filter(l => l[0] === '/api/social/friend/getfriends').length, n0);
   await A.tat(); A = await mo(); U = `http://127.0.0.1:${A.port}`; await A.xong; await doi(() => A.nick.z1?.tt.st === 'ok'); await doi(() => A.nick.z1.sdtBan?.get('900')); await ngu(100); assert.equal(z.lenh.filter(l => l[0] === '/api/social/friend/getfriends').length, n0, 'app khởi động lại trong 6 giờ thì dùng danh bạ đã lưu'); assert.equal(A.kho.conv(HOA).name, 'Hoà gợi nhớ');
 });
+test('số điện thoại app giữ: họ ẩn số thì vẫn còn, chủ xoá rồi thì khởi động lại không tự hiện về', async () => {
+  const V = 'z1:0:900', s = () => A.kho.soDt.cua(V).map(x => x.nguon), so = A.nick.z1.sdtBan.get('900'); assert.deepEqual(s(), ['ban']); z.S.anSo.push('900'); A.kho.set('z1.lucBan', 0); await A.nick.z1.hoiBan(); assert.equal(A.nick.z1.sdtBan.get('900'), undefined); assert.equal(A.kho.get('z1.sdt')['900'], undefined); assert.deepEqual(s(), ['ban']); A.kho.soDt.bo(V, so); assert.deepEqual(s(), []);
+  await A.tat(); A = await mo(); U = `http://127.0.0.1:${A.port}`; await A.xong; await doi(() => A.nick.z1?.tt.st === 'ok' && A.nick.z1.sdtBan); await ngu(100); assert.deepEqual(s(), []);
+});
 /** Không có cổng thì tin mới vẫn phải về bình thường */
 async function tinKhongCong() { B.dong('todo-inbound.jsonl', { msgId: '99001', zaloId: '902', type: 0, uidFrom: '902', ts: Date.now(), content: 'Lúc bot tắt cổng' }); await doi(() => A.kho.q("SELECT 1 FROM msg WHERE id='z1:99001'").get()); }

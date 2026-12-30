@@ -42,7 +42,7 @@ test('bảng thông tin: phần có sẵn trả ngay, gồm nhóm chung, vai tro
 });
 test('bảng thông tin: Zalo cho thêm ảnh bìa, giới tính, ngày sinh, giới thiệu, quan hệ; người giấu ngày sinh thì để trống', async () => {
   const d = (await goi('nguoi/them?acc=z2&uid=40050')).j; assert.deepEqual([d.zalo, d.gioi, d.sinh, d.chu, d.ban, d.chan, d.me], ['Dũng', 0, '12/05/1988', 'Thi công M&E', false, false, false]); assert.match(d.bia, /^z2:b:40050/); const a = await fetch(`${U}/a/${d.bia}`, { headers: { cookie: ck } }); assert.equal(a.status, 200); assert.match(a.headers.get('content-type'), /^image\//);
-  z.S.xin[40050] = 'moi'; assert.equal((await goi('nguoi/them?acc=z2&uid=40050')).j.moi, true); z.S.xin[40050] = 'gui'; assert.equal((await goi('nguoi/them?acc=z2&uid=40050')).j.daGui, true); delete z.S.xin[40050];
+  z.S.xin[40050] = 'moi'; let q = (await goi('nguoi/them?acc=z2&uid=40050')).j; assert.deepEqual([q.moi, q.daGui], [true, false]); z.S.xin[40050] = 'gui'; q = (await goi('nguoi/them?acc=z2&uid=40050')).j; assert.deepEqual([q.moi, q.daGui], [false, true]); delete z.S.xin[40050];
   const b = (await goi('nguoi/them?acc=z2&uid=40002')).j; assert.deepEqual([b.sinh, b.bia, b.ban, b.sdt], ['', '', true, '0903440002']); assert.equal(b.gioi, undefined);
   z.S.chan = ['40050']; n.daHoiChan = false; await goi('nguoi/them?acc=z2&uid=40050'); await doi(async () => (await goi('nguoi/them?acc=z2&uid=40050')).j.chan === true); z.S.chan = []; A.kho.set('z2.chan', []);
 });

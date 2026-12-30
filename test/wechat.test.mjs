@@ -11,7 +11,7 @@ import { D, LOG, MEI, N, NH, P, PARK, S, doi, donTam, gieo, may, thuMuc } from '
 let X, G, dir; before(async () => { G = await new WxGia().mo(); gieo(G); dir = thuMuc(); X = await may(dir, G); }); after(async () => { await X?.A.tat(); await G?.dong().catch(() => {}); donTam(); });
 
 test('địa chỉ nối chỉ được là chính máy chủ này, mã nối phải đủ dài', () => {
-  assert.deepEqual(docNoi({ url: 'http://127.0.0.1:6174', token: TOKEN, may: 'PC' }), { o: { host: '127.0.0.1', port: 6174 }, token: TOKEN, may: 'PC' }); assert.deepEqual(docNoi({ url: 'unix:/a/wx.sock', token: TOKEN }).o, { socketPath: '/a/wx.sock' });
+  assert.deepEqual(docNoi({ url: 'http://127.0.0.1:6174', token: TOKEN, may: 'PC' }), { o: { host: '127.0.0.1', port: 6174 }, token: TOKEN, may: 'PC' }); assert.deepEqual(docNoi({ url: 'unix:/a/wx.sock', token: TOKEN }).o, { socketPath: '/a/wx.sock' }); assert.equal(docNoi({ url: 'http://127.0.0.1:6174', token: TOKEN, may: 'máy chủ', taiCho: true }).taiCho, true); assert.equal(docNoi({ url: 'http://127.0.0.1:6174', token: TOKEN, taiCho: 1 }).taiCho, undefined);
   for (const url of ['http://10.0.0.5:6174', 'https://a.vn', 'http://127.0.0.1.evil.vn:80', 'http://localhost:6174', 'unix:wx.sock', '']) assert.equal(docNoi({ url, token: TOKEN }), null, url); for (const token of ['', 'ngan', `${TOKEN}\n`, 5]) assert.equal(docNoi({ url: 'http://127.0.0.1:6174', token }), null); assert.equal(docNoi(null), null);
 });
 
@@ -99,6 +99,13 @@ test('nhóm và kết bạn: tạo, đổi tên, thêm, xoá, rời, nhận lờ
 test('PC tắt: app nói rõ, không gửi; mở lại thì tự nối và lấy tin lỡ, không bao giờ tự đăng nhập', async () => {
   const lan = G.lanVao; await G.dong(); let a = await X.tt('w1', t => t.st === 'dut'); assert.match(a.tt.loi, /PC/); const r = await X.goi('gui', { id: D, text: 'lúc PC tắt' }); if (r.st === 200) { await doi(() => X.A.hang.dong(r.j.id)?.st === 'loi'); assert.match(X.A.hang.dong(r.j.id).err, /PC/); await X.goi('gui/huy', { id: r.j.id }); } G.tin(MEI, { body: 'tin lúc PC tắt' }); await G.mo(); await X.ok('w1'); await X.tin(D, x => x.text === 'tin lúc PC tắt'); assert.equal(G.lanVao, lan);
   G.hetCur = true; for (const n of G.nghe) n.s.destroy(); await doi(() => LOG.some(x => /app nghỉ quá lâu/.test(x))); await X.ok('w1'); G.tin(MEI, { body: 'sau khi đọc lại' }); await X.tin(D, x => x.text === 'sau khi đọc lại'); assert.equal((await X.conv(D)).tin.filter(x => x.text === 'tin lúc PC tắt').length, 1);
+});
+
+test('phần nối chạy ngay trên máy chủ: đổi được lúc app đang chạy, hỏng thì không bảo chủ đi bật PC, mở lại thì tự nối', async () => {
+  const f = `${dir}/wechat/noi.json`, cu = fs.readFileSync(f, 'utf8'), lan = G.lanVao; assert.equal((await X.goi('state')).j.wx.taiCho, undefined);
+  fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(cu), may: 'máy chủ', taiCho: true })); fs.utimesSync(f, new Date(), new Date(Date.now() + 2000)); await doi(async () => (await X.goi('state')).j.wx.taiCho); assert.equal((await X.goi('state')).j.wx.may, 'máy chủ');
+  await G.dong(); const a = await X.tt('w1', t => t.st === 'dut'); assert.match(a.tt.loi, /trên máy chủ đang mở lại/); assert.doesNotMatch(a.tt.loi, /PC/); G.tin(MEI, { body: 'tin lúc phần nối tắt' }); await G.mo(); await X.ok('w1'); await X.tin(D, x => x.text === 'tin lúc phần nối tắt'); assert.equal(G.lanVao, lan);
+  fs.writeFileSync(f, cu); fs.utimesSync(f, new Date(), new Date(Date.now() + 4000)); await doi(async () => !(await X.goi('state')).j.wx.taiCho); await X.ok('w1');
 });
 
 test('app khởi động lại thì nghe tiếp từ chỗ cũ', async () => {

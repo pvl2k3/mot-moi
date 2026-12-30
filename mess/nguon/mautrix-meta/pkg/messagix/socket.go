@@ -79,6 +79,9 @@ func (c *Client) onSocketConnect(ctx context.Context, s *dgw.Socket, _ func(erro
 	c.socketWasSynced.Store(true)
 	c.socketWasConnected.Store(true)
 	go c.runNativeMailbox(ctx)
+	if c.configs.MessengerOpenWrite && c.nativeMailboxConn() == nil {
+		go c.pollMailbox(ctx, c.mailboxResnapshot.currentSession())
+	}
 
 	return nil
 }

@@ -21,11 +21,13 @@ const NUTDO = (a, v, t) => `<div class="row wrap"><button class="b p do" data-a=
 const veHT = async (id, con = true) => { await rows(true); if (id !== S.conv) return; if (!con) { S.tuMo = null; return roiCuoc('hopthu'); } await detail(); napCot(); };
 
 /* ---------- menu ---------- */
+/** Cuộc này có nút Mở bong bóng chat không: chỉ trong app Android từ bản 1.0.4, trừ trò chuyện ẩn, thư, kênh và cuộc chưa có tin nào (cùng luật với lib/bong.mjs) */
+export const coBong = c => !!window.MotMoi?.bongMo && !!c.last_ts && !c.kin && c.type !== 2 && !c.kenh;
 /** dau: vài mục riêng của nơi mở menu, đứng đầu */
 export const menuHT = async (id, x, y, dau = []) => {
   const la = await layC(id), c = MN = la.type === 2 || (la.last_ts && la.xong === undefined) ? (await api(`conv?id=${enc(id)}`)).conv : la, z = dieuKhien(c), g = c.type === 1, con = z && !c.roi, co = !!c.last_ts, v = on => `${on ? 0 : 1} ${id}`, cx = c.kin ? null : canXong(c), nutX = cx !== null && ['xong', cx ? 'an' : 'gio', chuXong(cx), `${cx} ${id}`], cho = S.tab === 'cho' && H.here() === 'hopthu'; // đang dọn mục Chờ trả lời thì đứng đầu cho nhanh
   menu([...dau, cho && nutX, cho && '-',
-    !c.kin && ['ghim', 'ghim', c.ghim ? 'Bỏ ghim' : 'Ghim lên đầu', id], con && !c.kin && ['htkhac', 'thu', c.khac ? 'Chuyển về Tất cả' : 'Chuyển sang mục Khác', v(c.khac)],
+    !c.kin && ['ghim', 'ghim', c.ghim ? 'Bỏ ghim' : 'Ghim lên đầu', id], coBong(c) && ['bongmo', 'bong', 'Mở bong bóng chat', id], con && !c.kin && ['htkhac', 'thu', c.khac ? 'Chuyển về Tất cả' : 'Chuyển sang mục Khác', v(c.khac)],
     ['gankthe', 'the', 'Gắn nhãn', id], co && (c.unread ? ['dadoc', 'an', 'Đánh dấu đã đọc', id] : ['chuadoc', 'thu', 'Đánh dấu chưa đọc', id]), !cho && nutX, '-',
     con && !g && !c.may && ['htvaonhom', 'nguoi', 'Thêm vào nhóm', id], (con || (c.wx && c.gui && c.ban)) && !g && !c.may && ['doiten', 'but', 'Đổi tên gợi nhớ', id], c.type === 0 && co && !c.may && ['timng', 'tim', 'Mọi tin người này gửi', `${id.split(':').slice(2).join(':')} ${c.name}`],
     c.type !== 2 && !c.roi && (c.tat ? ['tatbao', 'chuong', 'Bật thông báo', id] : ['tatbao', 'tat', 'Tắt thông báo', id]), co && id === S.conv && c.type !== 2 && ['denngay', 'lich', 'Đi tới ngày', ''], '-',
@@ -121,6 +123,7 @@ const guiNH = async () => { anMenu(); const { ds } = await api('nganhang'), cu =
 export const AHT = {
   mailrac: x => doiThu(x, 'rac'), mailspam: x => doiThu(x, 'spam'), mailve: x => doiThu(x, 've'),
   htmenu: (x, e) => menuHT(x || S.conv, ...canh(e)),
+  bongmo: async x => { anMenu(); window.MotMoi.bongMo(await api('bong/mo', { id: x || S.conv })); },
   htkhac: async x => { anMenu(); const [on, id] = tach(x); await api('khac', { id, on: on === '1' }); if (id === S.conv && S.c) S.c.khac = on === '1' ? 1 : undefined; await rows(true); toast(on === '1' ? 'Đã chuyển sang mục Khác.' : 'Đã chuyển về Tất cả.', () => lam(AHT.htkhac)(`${on === '1' ? 0 : 1} ${id}`)); },
   htan: async x => { anMenu(); const [on, id] = tach(x); return anDi(id, on === '1'); }, kinkhoa: () => khoaKin(),
   kinhoi: () => { anMenu(); dlg('Mở trò chuyện ẩn', `<form class="gap8" data-f="kinmo">${oMa('ma', 'Mã 4 số')}<p class="sm dim">Gõ thẳng mã vào ô tìm kiếm cũng mở được.</p>${loi}<button class="b p">Mở</button></form>`); $('input', D).focus(); },

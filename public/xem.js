@@ -3,7 +3,8 @@
 import { $, D, H, KHUNG, VELAI, anToast, dmy, esc, hm, ic, mb, moBang, nut, so, toast } from './chung.js';
 import { xemAnh } from './anh.js';
 import { coChuyen } from './chuyen.js';
-import { CHIA, MO, batDau, chiaMay, coMay, daGiao, hoiCho, moMay, nutTep, taiChia, taiMo, tenCua, thoiTai } from './taive.js';
+import { BAO_LOAT, CHIA, MO, batDau, chiaMay, coMay, daGiao, hoiCho, moLoat, moMay, nutTep, roiLoat, taiChia, taiMo, tenCua, thoiTai } from './taive.js';
+import { banKhi } from './banmoi.js';
 
 const NGU = ms => new Promise(s => setTimeout(s, ms)), TO = 1900 * 1048576; let lan = 0;
 const phan = j => (j.tong > 0 ? ` ${Math.min(99, Math.floor(j.n / j.tong * 100))}% của ${mb(j.tong)}` : j.n > 0 ? ` ${mb(j.n)}` : '');
@@ -17,7 +18,7 @@ export const layTep = async (x, { bao, con = () => true } = {}) => {
   try {
     for (let n = 0; con(); n++) {
       let r; try { r = await fetch(`/f/${x}?co${n ? '=1' : ''}`); hong = 0; } catch { if (++hong > 5) throw new Error('Mất kết nối với máy chủ, thử lại sau.'); await NGU(1500); continue; }
-      const j = await r.json().catch(() => ({})); if (r.status === 401) { H.hetPhien(); throw new Error('Phiên đã hết, đăng nhập lại'); }
+      const j = await r.json().catch(() => ({})); if (r.status === 401) { H.hetPhien(); throw Object.assign(new Error('Phiên đã hết, đăng nhập lại'), { st: 401 }); }
       if (!r.ok) throw Object.assign(new Error(j.loi || 'Máy chủ gặp lỗi, thử lại.'), { st: r.status }); if (r.status !== 202) return j;
       if (con()) noi(`Đang lấy tệp${phan(j)}`); await NGU(n < 5 ? 400 : 900);
     }
@@ -29,6 +30,21 @@ const banKhac = j => (j.ban ? `Link gốc của tệp này đã hết hạn. Đ�
 /** daHoi: đã hỏi chỗ lưu cho cả nhóm tệp rồi. Hỏi trước rồi mới lấy tệp, để hộp chọn hiện ngay lúc bấm. */
 export const taiTep = async (r, i = 0, ten = '', daHoi = false) => { const k = `${r}/${i}`; if (!daHoi && !await hoiCho([{ k, ten }])) return; batDau(k, ten); try { const j = await layTep(k), t = ten || j.ten; giao(k, t); toast(banKhac(j) || `Đang tải về ${t}.`); } catch (e) { thoiTai(k); throw e; } };
 const giao = (k, t) => { batDau(k, t); taiXuong(`/f/${k}?dl`, t); daGiao(k); };
+/** Tải nhiều tệp, mỗi tệp một file riêng như Zalo. ds: [{ k, ten: tên tệp nếu biết, goi: chữ để gọi nó khi báo lỗi, xep: các tệp trùng tên nhau như ảnh thì phải lưu đúng thứ tự }].
+    Hỏi chỗ lưu một lần cho cả loạt. Máy chủ lấy bốn tệp một lúc, tệp nào có trước thì tải trước, một tệp hỏng thì các tệp kia vẫn tải tiếp. Trả false khi người dùng bấm Huỷ ở hộp chọn thư mục; còn lại trả true ngay, việc tải chạy tiếp ở nền. */
+let doiGiao = 0; export const taiLoat = async ds => {
+  if (!await hoiCho(ds)) return false; moLoat(ds); doiGiao += ds.length; for (const { k, ten } of ds) batDau(k, ten); toast(`Đang tải về ${so(ds.length)} tệp.`, null, 8000);
+  const hang = [...ds]; let nhip = Promise.resolve(), xep = Promise.resolve();
+  const hong = (d, ly) => { doiGiao--; thoiTai(d.k); roiLoat(d.k, 'hong', ly); };
+  const mot = async d => {
+    let tha, j = null, loi = null; const truoc = xep; if (d.xep) xep = new Promise(r => { tha = r; });
+    try { j = await layTep(d.k, { bao: () => {} }); } catch (e) { loi = e; } if (d.xep) await truoc;
+    if (j) { await (nhip = nhip.then(() => { giao(d.k, d.ten || j.ten); return NGU(400); })); /* giao dồn một lúc thì trình duyệt bỏ bớt */ doiGiao--; if (!BAO_LOAT) roiLoat(d.k, 'giao'); } tha?.();
+    if (!j) { hong(d, loi?.message || ''); if ([401, 423].includes(loi?.st)) for (const x of hang.splice(0)) hong(x, loi.message); } // hết phiên hay app đang khoá thì các tệp sau hỏi cũng vậy
+  };
+  const tho = async () => { for (let d; (d = hang.shift());) await mot(d); }; for (let i = 0; i < 4; i++) tho(); return true;
+};
+banKhi(() => doiGiao > 0); // đang tải dở một loạt mà trang tự tải lại để lên bản mới là mất các tệp chưa tới lượt
 /** Mở tệp bằng phần mềm của máy: có sẵn thì mở, chưa có thì tải rồi mở */
 const moNgoai = async k => { if (coMay(k) && await moMay(k)) return; const j = await layTep(k); batDau(k, j.ten); await taiMo(k); daGiao(k); if (j.ban) toast(banKhac(j), null, 9000); };
 /** Đưa tệp sang app khác trên điện thoại bằng bảng chia sẻ của máy */
@@ -43,7 +59,7 @@ export const moTep = async (r, i = 0, m = {}) => {
   const l = ++lan, luc = Date.now(), o = [D.open, D.className, location.hash].join(); toast('Đang mở tệp', null, 60_000); const j = await layTep(`${r}/${i}`, { con: () => l === lan }); if (!j || l !== lan) return; // bấm tệp khác rồi thì thôi
   anToast(); if (Date.now() - luc > 6000 && ([D.open, D.className, location.hash].join() !== o || document.activeElement?.matches('input,textarea'))) return toast(`Đã lấy xong ${j.ten}, bấm lại để mở.`, null, 9000); // đợi lâu, người dùng đã sang việc khác: đừng nhảy ra che mất
   const kind = { image: 'photo', video: 'video', audio: 'voice' }[j.xem];
-  if (j.xem === 'pdf') await xemPdf(r, i, j, m.trang, m.tim); else if (kind) xemAnh(r, [{ ...m, r: laTin(r) ? Number(r) : r, i: Number(i), kind, ten: j.ten, text: '' }], '', {}); else { if (coMay(kt) && await moMay(kt)) return; if (MO) { batDau(kt, j.ten); await taiMo(kt); daGiao(kt); } else giao(kt, j.ten); if (!j.ban) toast(MO ? `Đang mở ${j.ten}.` : `Đang tải về ${j.ten}. Loại tệp này mở bằng phần mềm trên máy.`, null, 7000); }
+  if (j.xem === 'pdf') await xemPdf(r, i, { ...j, thu: m.thu }, m.trang, m.tim); else if (kind) xemAnh(r, [{ ...m, r: laTin(r) ? Number(r) : r, i: Number(i), kind, ten: j.ten, text: '' }], '', {}); else { if (coMay(kt) && await moMay(kt)) return; if (MO) { batDau(kt, j.ten); await taiMo(kt); daGiao(kt); } else giao(kt, j.ten); if (!j.ban) toast(MO ? `Đang mở ${j.ten}.` : `Đang tải về ${j.ten}. Loại tệp này mở bằng phần mềm trên máy.`, null, 7000); }
   if (j.ban) toast(banKhac(j), null, 9000);
 };
 
@@ -61,7 +77,7 @@ KHUNG.pdf = e => { if (e.target.closest('.page,.ph0,.pmk')) return true; const k
 const dep = () => { const v = V; V = null; if (!v) return; v.ac.abort(); try { v.xem?.setDocument(null); } catch { /* chưa kịp mở */ } v.viec?.destroy().catch(() => {}); };
 D.addEventListener('close', () => { if (!D.open) dep(); }); D.addEventListener('thaybang', dep);
 const khung = (r, i, j) => `<div><div class="pd"><span class="grow"><b id="dlgh" title="${esc(j.ten)}">${esc(j.ten)}</b><span class="sm dim">${mb(j.size)}</span></span>
-  <span class="row pn"><label class="sm"><input id="ptrang" inputmode="numeric" autocomplete="off" value="1" aria-label="Trang" disabled> / <span id="ptong">…</span></label><span class="vachd"></span>${nut('pdfnho', 'tru', 'Thu nhỏ')}<button class="ib pz" data-a="pdfvua" title="Về cỡ vừa màn hình" aria-label="Về cỡ vừa màn hình">100%</button>${nut('pdfto', 'cong', 'Phóng to')}<span class="vachd"></span>${nut('pdfxoay', 'xoay', 'Xoay trang')}${nut('pdftim', 'tim', 'Tìm trong tệp, Ctrl+F')}</span><span class="row pg">${coChuyen() ? `<button class="b" data-a="chuyentiep" data-v="${r}/${i}" title="Gửi sang tài khoản khác hoặc mail">${ic('chuyen')}<span>Chuyển tiếp</span></button>` : ''}<button class="b" data-a="pdftai" data-v="${r}/${i}" title="Tải về">${ic('tai')}<span>Tải về</span></button>${CHIA ? nut('chiase', 'chiase', 'Chia sẻ sang app khác', `${r}/${i}`) : ''}${MO ? nut('pdfmay', 'ngoai', CHIA ? 'Mở bằng app khác' : 'Mở bằng phần mềm PDF của máy', `${r}/${i}`) : ''}${CHIA ? '' : nutTep(`${r}/${i}`, j.ten, 'muc', j.ten)}</span>${nut('dong', 'x', 'Đóng')}</div>
+  <span class="row pn"><label class="sm"><input id="ptrang" inputmode="numeric" autocomplete="off" value="1" aria-label="Trang" disabled> / <span id="ptong">…</span></label><span class="vachd"></span>${nut('pdfnho', 'tru', 'Thu nhỏ')}<button class="ib pz" data-a="pdfvua" title="Về cỡ vừa màn hình" aria-label="Về cỡ vừa màn hình">100%</button>${nut('pdfto', 'cong', 'Phóng to')}<span class="vachd"></span>${nut('pdfxoay', 'xoay', 'Xoay trang')}${nut('pdftim', 'tim', 'Tìm trong tệp, Ctrl+F')}</span><span class="row pg">${laTin(String(r)) ? nut('xemtin', 'zalo', j.thu ? 'Xem trong thư' : 'Xem trong cuộc trò chuyện', r, ' pgt') : ''}${coChuyen() ? `<button class="b" data-a="chuyentiep" data-v="${r}/${i}" title="Gửi sang tài khoản khác hoặc mail">${ic('chuyen')}<span>Chuyển tiếp</span></button>` : ''}<button class="b" data-a="pdftai" data-v="${r}/${i}" title="Tải về">${ic('tai')}<span>Tải về</span></button>${CHIA ? nut('chiase', 'chiase', 'Chia sẻ sang app khác', `${r}/${i}`) : ''}${MO ? nut('pdfmay', 'ngoai', CHIA ? 'Mở bằng app khác' : 'Mở bằng phần mềm PDF của máy', `${r}/${i}`) : ''}${CHIA ? '' : nutTep(`${r}/${i}`, j.ten, 'muc', j.ten)}</span>${nut('dong', 'x', 'Đóng')}</div>
   <div class="row pf" hidden><input type="search" id="pdfq" placeholder="Tìm trong tệp" aria-label="Tìm trong tệp" autocomplete="off"><span class="sm dim" id="pdfkq" role="status"></span>${nut('pdflui', 'lui', 'Chỗ trước')}${nut('pdftoi', 'vao', 'Chỗ sau')}</div>
   <div class="pk"><div class="pv" tabindex="0" aria-label="Nội dung tệp"><div class="pdfViewer"></div></div><p class="xl" role="status">Đang mở</p></div></div>`;
 VELAI.pdf = () => { const v = V, trang = v?.xem?.pdfDocument ? v.xem.currentPageNumber : 1; return v && { ten: v.j.ten, ve: () => xemPdf(v.r, v.i, v.j, trang) }; };

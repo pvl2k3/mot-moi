@@ -87,7 +87,7 @@ const oNguoi = x => {
   const gc = x.gc ? `Ghi chú: ${to(x.gc)}` : '';
   if (x.k === 'mail') return dong(`data-a="timng" data-v="${esc(x.dc)}" data-n="${esc(x.ten)}" title="Xem mọi thư của người này"`, avThu(x.ten), to(x.ten), x.ts ? tm(x.ts) : '', gc || (x.ten === x.dc ? 'Mail' : to(x.dc)), x.acc);
   if (x.k === 'ng') return dong(`data-a="xemng" data-v="${esc(`${x.acc} ${x.uid}`)}" data-n="${esc(x.ten)}"`, av({ name: x.ten, anh: x.anh }), to(x.ten), '', gc || (x.gz ? `Tên Zalo: ${to(x.gz)}` : nhomChung(x.nhom, x.sn)), x.acc);
-  const phu = gc ? gc : x.gz ? `Tên Zalo: ${to(x.gz)}` : x.sdt ? `<b>${esc(x.sdt)}</b>` : x.type ? (x.sl ? `Nhóm, ${so(x.sl)} người` : 'Nhóm') : x.nhom?.length ? nhomChung(x.nhom) : x.last_ts ? `${x.last_self ? 'Bạn: ' : ''}${bieuH(x.last || '', x.id)}` : 'Chưa có tin';
+  const phu = gc ? gc : x.gz ? `Tên Zalo: ${to(x.gz)}` : x.sdt ? `<b>${esc(x.sdt)}</b>${x.giu ? ', số app đã lưu' : ''}` : x.type ? (x.sl ? `Nhóm, ${so(x.sl)} người` : 'Nhóm') : x.nhom?.length ? nhomChung(x.nhom) : x.last_ts ? `${x.last_self ? 'Bạn: ' : ''}${bieuH(x.last || '', x.id)}` : 'Chưa có tin';
   return dong(`data-a="mo" data-v="${esc(x.id)}"${S.conv === x.id ? ' aria-current="true"' : ''}`, x.type ? av(x) : `<span class="avw" data-tc="${esc(x.id)}">${av(x)}${chamHD(x.id)}</span>`, to(x.name), x.last_ts ? tm(x.last_ts) : '', phu, x.acc, nut('htmenu', 'cham', `Thao tác với ${x.name}`, x.id, ' itm'));
 };
 /** Tin của mình được thả cảm xúc: hình và số lượt đứng trước chữ của tin */
@@ -125,7 +125,7 @@ const CHO = '<p class="dim top0 tmcho" role="status">Đang tìm<span class="dots
 const dauSo = () => !locNg() && ['tat', 'nguoi'].includes(T.muc) && (laSdt(chu()) || mucTen(chu()));
 /** Nội dung danh sách khi đang tìm */
 export const trangTim = () => {
-  const k = chu(), d = T.d; if (!k) return dangLoc() ? trangLoc() : trangGan(); if (!d) return CHO; const sdt = !locNg() && laSdt(k), dauN = !yen || d.q !== k || d.choN || locNg() || !['tat', 'nguoi'].includes(T.muc) ? '' : `${mucTen(k)}${sdt ? mucSo(k, { id: S.acc, bo: new Set(S.ds.filter(c => c.sdt === sdt).map(c => c.acc)), ve: () => { if (chu() === k) veTim(); } }) : ''}`;
+  const k = chu(), d = T.d; if (!k) return dangLoc() ? trangLoc() : trangGan(); if (!d) return CHO; const sdt = !locNg() && laSdt(k), dauN = !yen || d.q !== k || d.choN || locNg() || !['tat', 'nguoi'].includes(T.muc) ? '' : `${mucTen(k)}${sdt ? mucSo(k, { id: S.acc, bo: new Set(S.ds.filter(c => c.sdt === sdt && !c.giu).map(c => c.acc)), co: new Set(S.ds.filter(c => c.sdt === sdt).map(c => c.id)), ve: () => { if (chu() === k) veTim(); } }) : ''}`;
   if (T.muc === 'tat') {
     const L = ['nguoi', 'tin', 'tep', 'chu'].filter(m => d[m].ds.length), dang = m => (m === 'nguoi' ? d.choN : d.cho || !!d.hong); // dang: máy chủ chưa trả lời thì chưa biết có bao nhiêu
     const them = d.mot ? '<p class="sm dim giua1">Gõ thêm chữ để tìm trong tin nhắn và tệp</p>' : d.hong ? '<p class="sm dim giua1">Chưa tìm được trong tin nhắn và tệp. <button class="lk" data-a="timlai">Tìm lại</button></p>' : d.cho ? CHO : ''; if (!L.length) return dauN + (sdt && !d.cho ? (yen && !d.choN ? '' : CHO) : them || (d.choN || d.chua ? CHO : trong1()));

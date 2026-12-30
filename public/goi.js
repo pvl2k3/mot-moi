@@ -53,7 +53,7 @@ const layMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancella
 const tVo = so => ({ vo: true, so, thu: 0, ctx: { state: 'running', resume: async () => {}, close: async () => {} }, may: { port: { postMessage: d => { if ('cam' in d) VO.cam(!!d.cam); } } }, tho: { postMessage: d => { if (d.thoi) VO.thoi(); } } });
 const moVo = async () => { const t = T = tVo(0); try { await VO.mic(); } catch (e) { const thoi = t.het; if (T === t) dongTieng(); throw new Error(thoi ? '' : e.message); } if (t.het) throw new Error(''); return t; };
 /** App báo: đang giữ tiếng của cuộc nào, có rớt không. Bấm Nghe ngoài màn hình khoá thì trang biết nhờ chỗ này. null là không giữ cuộc nào. */
-if (VO) VO.nghe = s => { if (s && C?.st === 'het' && C.so === s.so) return; if (!s) { if (T?.vo && T.so) T = null; } else { if (!T?.vo) T = tVo(s.so); Object.assign(T, { so: s.so, dut: !!s.dut, cam0: !!s.cam0, loa: !!s.loa }); } ve(); reng(); };
+if (VO) VO.nghe = s => { if (s && C?.st === 'het' && C.so === s.so) return; if (!s) { if (T?.vo && T.so) T = null; /* trang đang ẩn thì đường báo tin đã đóng: hỏi thẳng xem cuộc gọi còn không, kẻo trang tưởng mình vẫn đang gọi */ if (document.hidden && dangGoi()) api('cuocgoi').then(r => nhanGoi(r.c)).catch(() => {}); } else { if (!T?.vo) T = tVo(s.so); Object.assign(T, { so: s.so, dut: !!s.dut, cam0: !!s.cam0, loa: !!s.loa }); } ve(); reng(); };
 const moMic = async () => {
   if (VO) return moVo();
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error('Trình duyệt này không mở được micro. Dùng Edge, Chrome hoặc Safari bản mới, và mở app bằng địa chỉ https.');

@@ -38,6 +38,12 @@ test('chữ, tệp, ảnh vào hai lần thì còn một, dòng ở lại nhận
   assert.equal(await gop.chay('z1'), 0); assert.equal(await gop.chay('z1', { het: true }), 0); assert.deepEqual(con(), ['5001', '5002', '5003']);
 });
 
+test('tin thoại: dòng ở lại có chữ bot chép thì không nhận dấu app đã nghe của dòng thừa, chưa có chữ thì nhận cả chữ lẫn dấu', async t => {
+  const { kho, gop, tin } = mo(t), x = n => ({ x: { href: `https://voice-aac-dl.zdn.vn/abc/${n}123456789abcdef.aac`, dur: 5000 } }), a = tin('9101', 0, 'voice', x(1)), a2 = tin('tg301', 900, 'voice', { ...x(1), uid: '', tg: 301 }), b = tin('9102', 60_000, 'voice', x(2)), b2 = tin('tg302', 60_900, 'voice', { ...x(2), uid: '', tg: 302 });
+  kho.addChu(a, 'bot chép'); for (const r of [a2, b2]) { kho.addChu(r, 'app nghe'); kho.q("INSERT INTO ocr(r,i,st,kq,ts) VALUES(?,0,'ok','\"\"',1)").run(r); } assert.equal(await gop.chay('z1'), 2); const chu = r => kho.q('SELECT text FROM chu WHERE r=?').get(r)?.text, dau = r => kho.q('SELECT st FROM ocr WHERE r=?').get(r)?.st;
+  assert.equal(chu(a), 'bot chép'); assert.equal(dau(a), undefined); assert.equal(chu(b), 'app nghe'); assert.equal(dau(b), 'ok'); assert.equal(kho.q('SELECT count(*) n FROM ocr').get().n, 1);
+});
+
 test('hai tin khác nhau thì giữ cả hai, dù chữ giống nhau', async t => {
   const { kho, gop, tin, con } = mo(t), S = { self: 1 };
   tin('6001', 0, 'text', { ...S, text: 'ok' }); tin('c1700000000001', -50, 'text', { ...S, text: 'ok' }); tin('c1700000002001', 1950, 'text', { ...S, text: 'ok' }); // hai lần "ok" cách nhau hai giây, app chỉ có mã chính của lần đầu

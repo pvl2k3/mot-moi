@@ -19,7 +19,7 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 5. **Kho dự phòng trên Telegram không mã hoá.** Tin nhắn và tệp nằm trong hai kênh riêng của bạn, mở Telegram là xem lại được. Nghĩa là **ai vào được Telegram đó thì đọc được hết** tin Zalo, mail của bạn. Hãy bật [xác minh hai bước](https://telegram.org/faq#q-how-does-2-step-verification-work) cho Telegram, hoặc tắt phần này ở bước 4. Mật khẩu, phiên đăng nhập và tin Messenger không đưa lên kho.
 6. **Ghi âm cuộc gọi phải báo cho người bên kia.** App luôn đọc câu "cuộc gọi này được ghi âm" khi ghi cuộc gọi trong app, xin đừng gỡ câu đó. Ghi âm bằng chương trình trên Windows thì không có câu báo, bạn phải tự nói.
 7. **Tin nhắn có của người khác.** Chỉ cài cho tài khoản của chính bạn. Đừng dùng để theo dõi người khác.
-8. **Cài trợ lý AI là tin nhắn có đi tới Anthropic (Claude), kể cả lúc bạn không hỏi gì.** Khi bạn hỏi, app gửi các tin liên quan. Ngoài ra cứ 10 tới 60 phút app tự gửi mấy tin cuối của các cuộc chưa trả lời để xếp mục "đang chờ", và gửi tin 24 giờ qua khi soạn bản nhắc hằng ngày. Tắt phần tự gửi hoặc tắt từng tài khoản, từng cuộc trò chuyện được, xem mục [Trợ lý AI](#trợ-lý-ai). Không cài Claude thì không có gì được gửi, các phần khác vẫn chạy.
+8. **Cài trợ lý AI là tin nhắn có đi tới Anthropic (Claude), kể cả lúc bạn không hỏi gì.** Khi bạn hỏi, app gửi các tin liên quan. Ngoài ra cứ 10 tới 60 phút app tự gửi mấy tin cuối của các cuộc chưa trả lời để xếp mục "đang chờ", và gửi tin 24 giờ qua khi soạn bản nhắc hằng ngày. Cuộc nào bạn đã bấm Dịch thì tin mới của cuộc đó cũng được gửi đi để dịch, tới khi bạn tắt tự dịch. Tắt phần tự gửi hoặc tắt từng tài khoản, từng cuộc trò chuyện được, xem mục [Trợ lý AI](#trợ-lý-ai). Không cài Claude thì không có gì được gửi, các phần khác vẫn chạy.
 9. **App tự cập nhật từ kho này.** Bộ cài đặt sẵn một lịch hỏi kho mỗi giờ, có bản mới thì tự cài lúc 2 tới 5 giờ sáng. Bản nào không có đúng chữ ký của dự án thì không cài. Không muốn máy tự thay mã thì tắt trong Cài đặt, xem [Cập nhật](#cập-nhật-sao-lưu-gỡ).
 10. Phần mềm cho không, không bảo hành. Bạn tự chịu rủi ro khi dùng.
 
@@ -40,6 +40,9 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 - **Gọi Zalo trong app và ghi âm**: phần thử nghiệm. Ghi âm tắt sẵn, bật thì luôn đọc câu báo cho cả hai bên.
 - **Đặt tên gợi nhớ** cho từng người, hiện ở mọi nơi trong app, người kia không thấy.
 - **Ghi chú riêng** về từng người, từng nhóm: công ty, mặt hàng, tình trạng. Chỉ hiện trong app.
+- **Dịch hai chiều với người nước ngoài**: bấm Dịch một lần là app nhớ tiếng của cuộc đó, tin mới tự có bản dịch, chữ bạn soạn đổi được sang tiếng của họ trước khi gửi. Số, ngày, giờ lệch thì báo. App không tự gửi (cần Claude).
+- **Giữ số điện thoại**: số của người trên Zalo mà app từng thấy thì cất lại trên máy chủ của bạn, sau này họ ẩn số vẫn còn.
+- **Chọn nhiều tin** bằng cách giữ chuột ở khoảng trống rồi kéo, tải hết ảnh và tệp trong đó một lần.
 - **Dán bảng từ Excel** vào ô soạn, chọn gửi thành hình hay thành chữ.
 - **Nhờ trợ lý viết lại** tin đang soạn cho gọn, lịch sự hay đúng chính tả. Luôn cho xem trước, không tự gửi (cần Claude).
 - **Khoá app khi để yên** (tắt sẵn), mở lại bằng mã 4 số hoặc mật khẩu.
@@ -155,7 +158,7 @@ sudo bash ~/mot-moi/cai-dat/mo-cua.sh ten-cua-ban
 
 Lệnh này chỉ dùng cho Ubuntu, Debian. Nó làm bốn việc với quyền quản trị: cài Caddy từ kho chính thức và cho máy tự cập nhật Caddy, mở cổng 80 và 443, xin chứng chỉ https, đặt một lệnh chỉnh đồng hồ mỗi giờ (đồng hồ lệch thì mã 2 lớp sai). Máy đang dùng Caddy cho trang khác thì lệnh dừng lại, không ghi đè. Máy chủ thuê ở AWS, Oracle, Google thì phải mở thêm hai cổng đó ở trang quản lý của họ. Máy Oracle thường còn chặn bằng `iptables` ở trong máy, phải tự mở thêm (chưa thử trên Oracle). Xong thì mở `https://ten-cua-ban.duckdns.org` trên điện thoại, chọn **Thêm vào màn hình chính**.
 
-**Điện thoại Android** có app riêng, mở tệp và chia sẻ tệp tiện hơn: [tải Mot-moi.apk](https://github.com/pvl2k3/mot-moi/raw/tai-app/Mot-moi.apk). Link này cố định, lúc nào cũng ra bản mới nhất. Cài xong thì gõ địa chỉ `ten-cua-ban.duckdns.org`.
+**Điện thoại Android** có app riêng, mở tệp và chia sẻ tệp tiện hơn: [tải Mot-moi.apk](https://github.com/pvl2k3/mot-moi/raw/tai-app/Mot-moi.apk). Link này cố định, lúc nào cũng ra bản mới nhất. Cài xong thì gõ địa chỉ `ten-cua-ban.duckdns.org`. Từ bản 1.0.4 app tự lên bản mới và có bong bóng chat nổi trên màn hình (Android 11 trở lên, bật trong **Cài đặt**). Đang dùng bản cũ hơn thì tải lại link này một lần, cài đè lên, không mất gì.
 
 **Máy tính Windows** (Windows 10 trở lên, 64 bit) cũng có app riêng, chạy nền và báo khi có người gọi: [tải Cai-Mot-moi.exe](https://github.com/pvl2k3/mot-moi/raw/tai-app/Cai-Mot-moi.exe) (98 MB). File chưa có chữ ký số nên Windows hiện bảng xanh cảnh báo, bấm **More info** rồi **Run anyway**. Địa chỉ gõ giống trên điện thoại. Chưa mở cửa ra internet thì để đường hầm SSH ở bước 4 chạy rồi gõ `http://localhost:8787`.
 
@@ -209,20 +212,14 @@ systemctl --user restart mot-moi
 
 ### Chép tin thoại ra chữ
 
-Dùng [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Mô hình nặng khoảng 570 MB, máy 2 nhân chép một tin thoại mất chừng nửa phút.
+Mô hình tiếng Việt [viet-asr](https://huggingface.co/coflar-ai/viet-asr) nặng 78 MB, chạy trên máy chủ của bạn, tiếng không gửi đi đâu. Tin 30 giây chép mất chừng 3 giây, tốn khoảng 450 MB RAM lúc nghe:
 
 ```bash
-sudo apt-get install -y cmake g++
-git clone --depth 1 https://github.com/ggml-org/whisper.cpp ~/whisper.cpp && cd ~/whisper.cpp
-cmake -B build -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release && cmake --build build -j2 --target whisper-cli
-bash models/download-ggml-model.sh large-v3-turbo-q5_0
-bash models/download-vad-model.sh silero-v5.1.2
-mkdir -p ~/whisper/bin && cp build/bin/whisper-cli ~/whisper/bin/
-mv models/ggml-large-v3-turbo-q5_0.bin models/ggml-silero-v5.1.2.bin ~/whisper/
-mkdir -p ~/.config/systemd/user/mot-moi.service.d
-printf '[Service]\nEnvironment=MM_WHISPER=%%h/whisper\n' > ~/.config/systemd/user/mot-moi.service.d/whisper.conf
-systemctl --user daemon-reload && systemctl --user restart mot-moi
+sudo apt-get install -y ffmpeg
+cd ~/mot-moi && node cai-dat/lay-mau-nghe.mjs
 ```
+
+App đang chạy tự nhận, không phải khởi động lại. Máy đã cài whisper.cpp theo hướng dẫn cũ thì cứ để đó, app giữ làm máy dự phòng. Máy vẫn có lúc nghe sai, tin quan trọng thì nghe lại.
 
 ### Messenger đi qua máy tính
 

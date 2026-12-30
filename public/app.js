@@ -5,12 +5,14 @@ import { AX } from './anh.js';
 import { AM, moMenu } from './chuot.js';
 import { AMT } from './menutin.js';
 import './vuot.js';
+import './keochon.js';
 import { mucDan } from './danbang.js';
 import { AC, SK, anMenu, canh, chenTag, detail, doiTep, formSoan, khungMoi, menu, themMoi, ttSoan, xoaNhap } from './chat.js';
 import { AND, xoaDan } from './nhandan.js';
 import { AT, ghiMoi, hoiRieng, lopCot, napCot, quenCot, veCot, xoaCot } from './cot.js';
-import { ADB, CDB, danhBa, demLm, formDB, lamLaiMuc, moLm, xoaDB } from './danhba.js';
-import { TIENG } from './dich.js';
+import { ADB, CDB, danhBa, demLm, formDB, lamLaiMuc, moLm, soMoi, xoaDB } from './danhba.js';
+import { TIENG } from './tieng.js';
+import { batDich, chonHo, chuyenCu } from './dichtin.js';
 import { AHN, formHn, homnay, tienDo, xoaHome } from './homnay.js';
 import { ATH, dongThieu, nhacThieu } from './thieu.js';
 import { AHT, CHT, dauKin, formHT, khoaKin, moKin } from './hoithoai.js';
@@ -18,7 +20,8 @@ import { ANV, capNhatBao, denGio, formNhac, napNV, nhanViec, quaGio, xoaViec } f
 import { ANK, catGhi, formNhanh, xoaNhanh } from './nhanh.js';
 import { DOI, dauHong } from './guihong.js';
 import { ANH, boNhan, cauDS, cauNhan, dangNhan, formNhan, hangLoc, nhanDong, nhanMoi, nhanTheoAcc, nutNhan } from './nhan.js';
-import { AHS, formHS, xoaTim } from './nguoi.js';
+import { AHS, formHS, quenTim, xoaTim } from './nguoi.js';
+import { ADD } from './anhto.js';
 import { AGC, formGC } from './ghinguoi.js';
 import { AVL, formVL } from './vietlai.js';
 import { ABOT, xoaBot } from './bot.js';
@@ -34,7 +37,7 @@ import { AVC, mucViec, trangViec, xoaV } from './viec.js';
 import { ATV } from './taive.js';
 import { ACT, CCT } from './chuyen.js';
 import { nhanVao } from './vao.js';
-import { datLop, datNeo, datNho, di, doNeo, khop, veTrang, xoaNho } from './lui.js';
+import { BONG, datLop, datNeo, datNho, di, doNeo, khop, nhanSang, sangChinh, veTrang, xoaNho } from './lui.js';
 import { ALK, CLK } from './laykho.js';
 import { AP } from './xem.js';
 import { AKH, KEM, kemDap, kemHoi, layKem, nutKem, veKem } from './kemhoi.js';
@@ -47,6 +50,7 @@ import { ABAN, CBAN, baoBan, mucBan, nutBan } from './capnhat.js';
 import { ACX } from './camxuc.js';
 import { ABA, formBA, mucDaBo, nutBo, soatBA } from './boacc.js';
 import { AMAY, CMAY, mucMay } from './maynay.js';
+import { ADT, DT, mucDt, nhacDt } from './maydt.js';
 import { AMCP, CMCP, formMcp, mcpVe, mucMcp } from './noimcp.js';
 import { AKM, CKM, boKhoa, dangKhoa, datLai, formKhoa, khiMo, khoaSan, khoaVe, mucKhoa, nhanKhoa, noKhoa, traNo } from './khoaman.js';
 
@@ -61,7 +65,11 @@ const cong = H.hetPhien = async () => {
 };
 /** Có mật khẩu rồi thì còn phải nối Telegram, vì kho dữ liệu nằm ở đó */
 const vao = async () => { await napST(); if (!mo) xemTiep(ST.accs); nghe(); if (canCua()) return moCua(vaoApp); vaoApp(); };
-const vaoApp = () => { $('#gate').hidden = true; $('#gate').innerHTML = ''; $('#app').hidden = false; draw(); nhanGoi(ST.cuoc, choBao); lam(quaGio)(); nhanVao(); baoBan(); datLai(); if (coDay && choBao()) /* đăng xuất rồi vào lại thì máy chủ đã quên máy này */ batDay(false).catch(() => {}); };
+/** Việc quá giờ thì báo ở màn hình chính. Khung bong bóng nhỏ và cứ mở là trang mới, báo ở đó thì che mất tin và báo lại hoài. */
+/** Việc khung bong bóng dặn lại, xem sangChinh trong lui.js. App vừa mở nguội thì vaoApp gọi, đang mở sẵn thì mobao gọi. */
+const lamTiep = () => { if (!BONG && !$('#app').hidden) lam(() => nhanSang(H.lenh))(); };
+const baoTre = () => { if (!BONG) lam(quaGio)(); };
+const vaoApp = () => { $('#gate').hidden = true; $('#gate').innerHTML = ''; $('#app').hidden = false; draw(); lam(chuyenCu)(); nhanGoi(ST.cuoc, choBao); baoTre(); nhanVao(); lamTiep(); nhacDt(); baoBan(); datLai(); if (coDay && choBao()) /* đăng xuất rồi vào lại thì máy chủ đã quên máy này */ batDay(false).catch(() => {}); };
 let henNghe = 0, henThu = 0;
 /** App khởi động lại thì máy chủ web đứng trước trả lỗi 502, trình duyệt bỏ hẳn đường này chứ không tự nối nữa. Phải tự thử lại, bị đăng xuất thì thôi. */
 const catNghe = () => { clearTimeout(henNghe); mo?.close(); mo = null; };
@@ -73,7 +81,7 @@ let luKhoa = '', cuaCho = []; const suaCho = new Set(), luKhoaNghe = { sua: d =>
 addEventListener('khoaman', () => { if (dangKhoa()) { luKhoa = hash(); catGhi(); /* cửa sổ kia bấm khoá giữa lúc bên này đang ghi âm: tắt micro, giữ đoạn đã ghi */ } });
 khiMo(lam(async () => {
   for (const d of cuaCho.splice(0)) toast(`${d.t} ${d.b}`, null, 15000); if (!ST || $('#app').hidden) { mo?.close(); mo = null; return vao(); }
-  if (S.tab === 'kin' || S.c?.kin) await khoaKin().catch(() => {}); if (!mo) nghe(); const doi = [...suaCho]; suaCho.clear(); await moiHet(); if (hash() !== luKhoa) draw(); for (const r of doi) SK.sua({ conv: S.conv, r }); lam(quaGio)();
+  if (S.tab === 'kin' || S.c?.kin) await khoaKin().catch(() => {}); if (!mo) nghe(); const doi = [...suaCho]; suaCho.clear(); await moiHet(); if (hash() !== luKhoa) draw(); for (const r of doi) SK.sua({ conv: S.conv, r }); baoTre();
 }));
 /** lai: đã mất tin một đoạn (vừa đứt, hoặc điện thoại vừa mở lại app) nên nối được thì tải lại hết */
 const nghe = (lai = false) => {
@@ -83,7 +91,7 @@ const nghe = (lai = false) => {
   for (const k in SK) on(k, d => { if (here() === 'hopthu' || k === 'gui') SK[k](d); });
   on('viec', lam(async () => { const w = here(); if (w === 'homnay') await homnay(true); else if (w === 'viec' && S.vt !== 'nhac') await trangViec(true); else if (w === 'hopthu') napCot(); })); on('nhac', () => here() === 'homnay' && homnay(true)); on('cho', lam(async () => { await napST(); nav(); if (here() === 'homnay') await homnay(true); else if (here() === 'hopthu' && S.tab === 'cho') await rows(true); }));
   on('nhacviec', d => denGio(d.ds, choBao)); on('cuocgoi', d => { soGoi++; nhanGoi(d.c, choBao); }); on('nv', lam(async () => { await napNV(); nav(); capNhatBao((await api('nv')).ds); if (here() === 'homnay') homnay(true); if (here() === 'hopthu') napCot(); }));
-  on('hoi', d => { if (d.xoa) { if (S.chat) { S.chat = []; talk(); } } else if (S.dangHoi) choTheo = d.so; else if (!daHoi.has(d.so)) lam(theoHoi)(); }); on('gchu', d => { quenKq(); ghiMoi(d.v, here() !== 'hopthu'); }); on('khoaman', nhanKhoa); on('truycap', nhanTC); on('thunhap', () => { clearTimeout(henThu); henThu = setTimeout(lam(async () => { const cu = soThuHong(); await napST(); if (here() === 'hopthu') { veRows(); S.veNhapThu?.(); } if (here() === 'homnay' && soThuHong() !== cu) homnay(true); }), 400); }); on('cua', d => toast(`${d.t} ${d.b}`, null, 15000)); on('loimoi', d => d.moi && toast(`${d.ten || 'Có người'} mời kết bạn với ${acc(d.acc).name}.`, null, 9000, ['Xem', () => { if (D.open) D.close(); moLm(d.acc); }]));
+  on('hoi', d => { if (d.xoa) { if (S.chat) { S.chat = []; talk(); } } else if (S.dangHoi) choTheo = d.so; else if (!daHoi.has(d.so)) lam(theoHoi)(); }); on('gchu', d => { quenKq(); if (d.so) { quenTim(); lam(soMoi)(); } ghiMoi(d.v, here() !== 'hopthu'); }); on('khoaman', nhanKhoa); on('truycap', nhanTC); on('thunhap', () => { clearTimeout(henThu); henThu = setTimeout(lam(async () => { const cu = soThuHong(); await napST(); if (here() === 'hopthu') { veRows(); S.veNhapThu?.(); } if (here() === 'homnay' && soThuHong() !== cu) homnay(true); }), 400); }); on('cua', d => toast(`${d.t} ${d.b}`, null, 15000)); on('loimoi', d => d.moi && toast(`${d.ten || 'Có người'} mời kết bạn với ${acc(d.acc).name}.`, null, 9000, ['Xem', () => { if (D.open) D.close(); moLm(d.acc); }]));
   on('nap', lam(() => { S.napCu = true; return moiHet(); })); on('tt', lam(async () => { await napST(); soatBA(); await veTele(); veMess(); veWx(); if (dangCua() || $('#app').hidden) return; nav(); baoBan(); if (here() === 'hopthu') { veRows(); ttSoan(); } if (here() === 'caidat') caidat(true); else if (here() === 'homnay') tienDo(); else if (here() === 'danhba') lamLaiMuc(); qrCapNhat?.(); }));
   mo.onerror = () => { if (m === mo) matNoi(); if (m === mo && m.readyState === 2) noiLaiNghe(0); if (!dut) { dut = true; mocDem = 0; for (const x of [ST, S]) if (x.dem) x.dem.t = 0; /* máy chủ vừa khởi động lại mà đồng hồ bị lùi thì số cũ trông như đếm sau */ } }; mo.onopen = () => { if (m === mo) thongNoi(); if (dangKhoa()) { if (dut || lai) { dut = lai = false; api('cuocgoi').then(({ c }) => nhanGoi(c, choBao)).catch(() => {}); } return; } if (dut || lai) { dut = lai = false; const s = soGoi; /* có cuộc gọi báo tới trong lúc nạp thì tin đó mới hơn */ moiHet().then(() => s === soGoi && nhanGoi(ST.cuoc, choBao)).catch(() => {}); } };
 };
@@ -99,15 +107,16 @@ const batDay = async thu => {
 };
 const tatDay = async () => { delete localStorage['mm.day']; const s = coDay && await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription(); if (s) { await api('day/bo', { ep: s.endpoint }).catch(() => {}); await s.unsubscribe(); } };
 navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.mo === 'string') denBao(e.data.mo); });
-addEventListener('mobao', e => { e.preventDefault(); denBao(e.detail); }); // app cài trên máy báo: chủ vừa bấm vào thông báo
+addEventListener('mobao', e => { e.preventDefault(); denBao(e.detail); lamTiep(); }); // app cài trên máy báo: chủ vừa bấm vào thông báo
 
 /* ---------- khung ---------- */
 const TABS = [['homnay', 'Hôm nay', 'nay'], ['hopthu', 'Hộp thư', 'thu'], ['danhba', 'Danh bạ', 'dba'], ['viec', 'Việc', 'viec'], ['kho', 'Kho', 'kho'], ['troly', 'Trợ lý', 'hoi'], ['caidat', 'Cài đặt', 'cai']];
 const here = () => { const h = hash(); return h.startsWith('tin-') ? 'hopthu' : TABS.some(x => x[0] === h) ? h : 'homnay'; }; H.here = here;
 /** Đang mở cuộc nào, đọc từ địa chỉ */
-const datCuoc = () => { const m = /^tin-(.+?)(?:~(\d+))?$/.exec(hash()); S.conv = m ? m[1] : null; S.nhay = m?.[2] ? Number(m[2]) : 0; };
+const datCuoc = () => { const m = /^tin-(.+?)(?:~(\d+))?$/.exec(hash()); S.conv = m ? m[1] : null; S.nhay = m?.[2] ? Number(m[2]) : 0; const t = /^[^:]+:2:/.test(S.conv || ''); if (t !== phongCu) window.MotMoi?.phong?.(phongCu = t); };
+let phongCu = false; // app Android: chỉ đang mở một thư mới cho chụm hai ngón phóng to
 /** Mở một cuộc trò chuyện thì đổi khung ngay trong cú bấm này, không đợi hashchange: phím gõ liền sau đó phải rơi vào đúng người vừa chọn */
-const go = H.go = h => { const san = hash() === h; if (!san) di(h); if (h.startsWith('tin-') && $('#detail') && !dangCua()) { datCuoc(); S.tuMo = null; S.xem = false; khungMoi(true); } if (san) draw(); };
+const go = H.go = h => { if (BONG && !h.startsWith('tin-')) return BONG.ra(h); /* khung bong bóng chỉ có phần chat */ if (BONG) BONG.o(/^tin-([^~]+)/.exec(h)[1]); const san = hash() === h; if (!san) di(h, !!BONG); if (h.startsWith('tin-') && $('#detail') && !dangCua()) { datCuoc(); S.tuMo = null; S.xem = false; khungMoi(true); } if (san) draw(); };
 /* Sáng hay tối: nhớ riêng từng máy, trống là theo máy. mau.js đặt lại lúc mở trang. */
 const mayToi = matchMedia('(prefers-color-scheme:dark)'), dangToi = () => (localStorage['mm.mau'] || (mayToi.matches ? 'dark' : 'light')) === 'dark';
 const datMau = x => { if (x) localStorage['mm.mau'] = document.documentElement.dataset.theme = x; else { delete localStorage['mm.mau']; delete document.documentElement.dataset.theme; } nav(); const e = $('#mau'); if (e) e.value = x; };
@@ -227,8 +236,8 @@ for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (
 const DOI_HOI = 'Đợi em trả lời xong câu trước, hoặc bấm Dừng.', GOI = ['Hôm nay việc gì gấp nhất?', 'Ai đang chờ tôi trả lời?', 'Hôm qua có gì quan trọng?', 'Thanh toán nào chưa làm xong?', 'Tuần này ai gửi báo giá?'];
 const one = m => m.role === 'u' ? `<div class="uh">${m.src?.length ? kemHoi(m.src) : ''}${m.text ? `<p class="u">${esc(m.text)}</p>` : ''}</div>` : `<div class="a">${m.tt ? `<p class="dim">${esc(m.tt)}<span class="dots"></span></p>` : ''}${m.text ? `<p>${chuTL(m)}</p>` : ''}${m.hong ? `<div class="row"><button class="b" data-a="hoilai">${ic('xoay')}Hỏi lại</button></div>` : ''}${m.src?.length ? `${kemDap(m.src)}<details class="srcs"><summary>Tin gốc: ${m.src.length}</summary><ul class="lines">${m.src.map(s => `<li><button class="l" data-a="mo" data-v="${esc(s.conv)}" data-r="${s.r}"><span class="cite">${s.i}</span><span class="grow"><h3>${esc(s.x || 'Tin')}</h3><span class="sm dim">${esc(s.who)} trong ${esc(s.ten)}, ${tmf(s.ts)}, ${esc(acc(s.acc).name)}</span></span></button></li>`).join('')}</ul></details>` : ''}</div>`;
 const troly = async giu => {
-  if (!S.chat) await theoHoi(true); if (here() !== 'troly') return; if (giu && $('#talk')) return;
-  MAIN.innerHTML = `<div id="chat"><div id="talk" aria-live="polite"><div></div></div><div class="askbox"><div id="hkem"></div><form data-f="ask">${nutKem()}<input id="ask2" name="q" autocomplete="off" aria-label="Câu hỏi" placeholder="Hỏi, hoặc gửi ảnh, tệp"><button class="b p" aria-label="Hỏi"><span>Hỏi</span>${ic('gui')}</button></form></div><div class="tha" id="hktha" hidden>Thả vào đây để gửi cho trợ lý</div></div>`; veKem(); talk(); if (S.hoiCho) { const q = S.hoiCho; S.hoiCho = ''; hoi(q); } else { const o = $('#ask2'); if (S.soanHoi) { o.value = S.soanHoi; S.soanHoi = ''; } o.focus({ preventScroll: true }); o.setSelectionRange(o.value.length, o.value.length); o.scrollLeft = o.scrollWidth; }
+  if (!S.chat) await theoHoi(true); if (here() !== 'troly') return; if (giu && $('#talk')) return; const dang = $('#ask2')?.value; // vẽ lại tại chỗ (hai lệnh mở tới sát nhau) thì chữ đang có trong ô không mất
+  MAIN.innerHTML = `<div id="chat"><div id="talk" aria-live="polite"><div></div></div><div class="askbox"><div id="hkem"></div><form data-f="ask">${nutKem()}<input id="ask2" name="q" autocomplete="off" aria-label="Câu hỏi" placeholder="Hỏi, hoặc gửi ảnh, tệp"><button class="b p" aria-label="Hỏi"><span>Hỏi</span>${ic('gui')}</button></form></div><div class="tha" id="hktha" hidden>Thả vào đây để gửi cho trợ lý</div></div>`; veKem(); talk(); if (S.hoiCho) { const q = S.hoiCho; S.hoiCho = ''; hoi(q); } else { const o = $('#ask2'); o.value = S.soanHoi || dang || ''; S.soanHoi = ''; o.focus({ preventScroll: true }); o.setSelectionRange(o.value.length, o.value.length); o.scrollLeft = o.scrollWidth; }
 };
 const cuoiTL = k => k.scrollTop + k.clientHeight > k.scrollHeight - 120;
 /** Chỉ vẽ lại phần có đổi: đang trả lời thì chữ về liên tục, vẽ lại hết thì ảnh ở trên chớp và danh sách tin gốc đang mở bị đóng */
@@ -280,7 +289,7 @@ const caidat = H.caidat = async giu => {
   <div class="opt"><label for="nhacGio">Tự soạn bản nhắc lúc<small>Mỗi ngày một bản. Để trống thì chỉ soạn khi bấm nút</small></label><input type="time" id="nhacGio" data-c="nhacGio" value="${esc(s.nhacGio)}"></div>
   <div class="opt"><span>Tự bỏ việc đã xong<small>Trợ lý đọc tin mới, thấy việc nào xong rồi thì tự bỏ khỏi trang Hôm nay, kèm tin làm căn cứ để xem lại. Chưa chắc thì hỏi lại.</small></span>${sw('tuXong', s.tuXong, 'Tự bỏ việc đã xong')}</div>
   <div class="opt"><span>Tự xếp cuộc đang chờ trả lời<small>Cứ 10 tới 60 phút trợ lý đọc mấy tin cuối của các cuộc chưa trả lời để biết cuộc nào cần trả lời thật. Tắt thì app chỉ đoán bằng luật có sẵn trên máy chủ.</small></span>${sw('loccho', ST.ai.cho, 'Tự xếp cuộc đang chờ trả lời')}</div></section>
-  <section><h2>Dịch và đọc chữ</h2><div class="opt"><label for="sang">Dịch sang<small>${'Translator' in self ? 'Trình duyệt này có sẵn bộ dịch nên dịch miễn phí, ngay trên máy.' : 'Trình duyệt này không có sẵn bộ dịch nên app nhờ trợ lý dịch, tốn một ít hạn mức. Chrome trên máy tính thì không tốn.'}</small></label><select id="sang" data-c="sang">${Object.entries(TIENG).map(([k, t]) => `<option value="${k}"${k === ST.soi.sang ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+  <section><h2>Dịch và đọc chữ</h2><div class="opt"><label for="sang">Dịch sang<small>${ST.ai.co ? 'Trợ lý dịch, chừng một giây mỗi tin, tốn rất ít hạn mức. Bấm Dịch vào tin ở cuộc nào thì từ đó cuộc ấy tự dịch, tắt trong cột thông tin của cuộc đó.' : 'Máy chủ chưa có trợ lý nên chỉ dịch được ở nơi trình duyệt có sẵn bộ dịch, như Chrome trên máy tính.'}</small></label><select id="sang" data-c="sang">${Object.entries(TIENG).map(([k, t]) => `<option value="${k}"${k === ST.soi.sang ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
   <div class="opt"><span>Đọc sẵn chữ trong ảnh<small>${ST.soi.coAnh ? `Để tìm được cả chữ nằm trong ảnh. Máy chủ tự đọc, không tốn hạn mức. ${ST.soi.tong >= 0 ? `Đã đọc ${so(ST.soi.doc)} trên ${so(ST.soi.tong)} ảnh.` : ''}` : '<span class="warn">Máy chủ chưa có bộ đọc chữ.</span>'}</small></span>${sw('docanh', ST.soi.docanh, 'Đọc sẵn chữ trong ảnh')}</div>
   <div class="opt"><span>Chuyển sẵn tin thoại thành chữ<small>${ST.soi.coTieng ? 'Máy chủ tự nghe, không tốn hạn mức.' : '<span class="warn">Máy chủ chưa có bộ nghe tin thoại.</span>'}</small></span>${sw('docthoai', ST.soi.docthoai, 'Chuyển sẵn tin thoại thành chữ')}</div></section>
   ${mucGhi()}
@@ -290,7 +299,7 @@ const caidat = H.caidat = async giu => {
   <div class="opt"><span>Gợi ý nhãn dán khi gõ<small>Gõ đúng từ khoá như chúc mừng, cảm ơn, ok thì hiện nhãn dán hợp với chữ đó ở trên ô soạn, bấm là gửi. Không bấm thì Enter vẫn gửi chữ như thường.</small></span>${sw('goidan', s.goidan, 'Gợi ý nhãn dán khi gõ')}</div>
   ${mucDan()}
   <div class="opt"><span>Báo Đã xem cho người gửi<small>Tắt thì đọc trong app mà người kia không thấy chữ Đã xem. Áp dụng cho Zalo nối bằng mã QR${ST.mess ? ' và Messenger' : ''}. Telegram thì mở ra là luôn báo, theo điều khoản của Telegram, trừ khi đang tắt gửi.${ST.accs.some(a => a.kind === 'wx') ? ' WeChat không có chữ Đã xem, mở ra đọc thì chỉ có số chưa đọc trên điện thoại của mình mất đi.' : ''}</small></span>${sw('baoxem', s.baoxem, 'Báo Đã xem cho người gửi')}</div></section>
-  <section><h2>Thông báo</h2><div class="opt"><span>Hiện thông báo trên máy này<small>${!('Notification' in window) ? iPhone ? 'Bấm nút Chia sẻ của Safari, chọn Thêm vào MH chính, rồi mở app từ biểu tượng đó để bật.' : 'Trình duyệt này không hỗ trợ.' : `Có tin mới hoặc tới giờ nhắc việc thì máy báo, khi app đang mở mà bạn làm việc khác. ${coDay ? 'Đóng app rồi thì vẫn báo việc tới giờ.' : ''} Cuộc trò chuyện đã tắt thông báo thì không báo, trừ khi nhắc tên.`}</small>${choBao() && coDay && !localStorage['mm.day'] ? '<small class="warn">Máy này mới báo được khi app đang mở. Tắt rồi bật lại để thử lần nữa.</small>' : ''}</span>${sw('baomay', choBao(), 'Hiện thông báo trên máy này')}</div>
+  <section><h2>Thông báo</h2><div class="opt"${DT ? ' hidden' : ''}><span>Hiện thông báo trên máy này<small>${!('Notification' in window) ? iPhone ? 'Bấm nút Chia sẻ của Safari, chọn Thêm vào MH chính, rồi mở app từ biểu tượng đó để bật.' : 'Trình duyệt này không hỗ trợ.' : `Có tin mới hoặc tới giờ nhắc việc thì máy báo, khi app đang mở mà bạn làm việc khác. ${coDay ? 'Đóng app rồi thì vẫn báo việc tới giờ.' : ''} Cuộc trò chuyện đã tắt thông báo thì không báo, trừ khi nhắc tên.`}</small>${choBao() && coDay && !localStorage['mm.day'] ? '<small class="warn">Máy này mới báo được khi app đang mở. Tắt rồi bật lại để thử lần nữa.</small>' : ''}</span>${sw('baomay', choBao(), 'Hiện thông báo trên máy này')}</div>
   <div class="opt"><span>Nhắn việc tới giờ qua Telegram<small>${n.co ? 'Không mở app thì bot nhắn riêng cho bạn ngay. Đang mở app thì đợi 3 phút, chưa ai bấm Xong hay Nhắc lại sau mới nhắn. Tin gửi đi bị lỗi cũng báo.' : 'Máy chủ chưa có bot Telegram nào nối với bạn.'}</small>${n.loi ? `<small class="warn">Lần nhắn gần nhất chưa được, app vẫn thử lại. ${esc(n.loi)}</small>` : ''}</span>${n.co ? sw('nhanviec', n.viec, 'Nhắn việc tới giờ qua Telegram') : ''}</div>
   ${n.co ? `<div class="opt"><span>Gửi bản nhắc hằng ngày qua Telegram<small>${s.nhacGio ? `Gửi ngay khi trợ lý soạn xong, bắt đầu soạn lúc ${esc(s.nhacGio)}.` : 'Cần đặt giờ ở mục Tự soạn bản nhắc phía trên trước.'}</small></span>${sw('nhansang', n.sang, 'Gửi bản nhắc hằng ngày qua Telegram')}</div>` : ''}</section>
   <section><h2>Mở app trên điện thoại</h2><div class="opt tk"><span>Mã đăng nhập 2 lớp<small>${ST.cua.lop2 ? `Đang bật. Vào từ ngoài phải có mật khẩu và mã 6 số trên điện thoại. Còn ${ST.cua.du} mã dự phòng.` : 'Chưa bật thì chỉ mở được trên máy tính này, từ ngoài không ai vào được.'}</small></span><span class="row"><button class="b${ST.cua.lop2 ? '' : ' p'}" data-a="lop2tao">${ST.cua.lop2 ? 'Đổi điện thoại' : 'Bật'}</button>${ST.cua.lop2 ? '<button class="b" data-a="lop2tat">Tắt</button>' : ''}</span></div>
@@ -299,7 +308,7 @@ const caidat = H.caidat = async giu => {
   <section><h2>Dữ liệu trong app</h2><div class="opt"><span>${so(ST.accs.reduce((a, b) => a + b.n, 0))} tin nhắn${ST.cu ? `, cũ nhất ${dmy(ST.cu)}` : ''}<small>Chữ của tin nhắn nằm trên máy chủ (VPS) để mở và tìm cho nhanh${coKho() && !ST.luu.ma ? ', có thêm bản lưu trên Telegram' : ''}.</small></span></div>
   <div class="opt"><span>${so(d.n)} ảnh và tệp, tổng cộng ${mb(d.b) || '0 MB'}<small>${coKho() ? `${so(ST.luu.xa || 0)} tệp, ${mb(Math.max(0, d.b - (ST.luu.vpsB || 0))) || '0 MB'} chỉ nằm trên Telegram, mở tới tệp nào thì app lấy tệp đó về. Máy chủ (VPS) chỉ đang giữ ${so(ST.luu.vps || 0)} tệp, ${mb(ST.luu.vpsB) || '0 MB'}.` : 'Tất cả nằm trên máy chủ (VPS), chưa có bản nào trên Telegram.'} Ổ đĩa của VPS còn trống ${mb(d.trong)}.${d.day ? ' <span class="warn">Ổ đĩa sắp đầy nên ngưng tải ảnh mới.</span>' : ''}${d.mess ? ' Ảnh, video Messenger đã chiếm 5 GB nên từ giờ mở tới đâu mới tải tới đó.' : ''}</small></span></div>${mucTep(d.muc)}
   ${t ? `<div class="opt"><span>Đọc lại nhóm Telegram<small>${t.loi ? `<span class="warn">${esc(t.loi)}</span>` : t.xong ? `Xong. Đã đi qua ${so(dd)} tin: ${so(t.dem['da co'])} đã có sẵn, thêm mới ${so(t.dem.them)}, bỏ qua ${so(dd - (t.dem['da co'] || 0) - (t.dem.them || 0))} dòng là cảm xúc, thông báo của bot và tin bot đăng lại lần hai.` : `Đang chạy: ${so(dd)} trên ${so(t.tong)} tin.`}</small></span></div>${t.xong ? '' : '<div class="bar" aria-hidden="true"><i id="tb"></i></div>'}` : ''}</section>
-  ${mucMay()}
+  ${mucMay()}${mucDt()}
   ${mucKhoa()}
   ${mucMcp()}
   <section><h2>Máy đang đăng nhập</h2>${ST.phien.map(p => `<div class="opt"><span>${esc(p.may)}<small>${p.day ? 'Máy này' : 'Dùng lần cuối ' + tmf(p.last)}${p.ngoai ? ', vào từ ngoài' : ''}</small></span>${p.day ? '<button class="b" data-a="ra">Đăng xuất</button>' : `<button class="b" data-a="bophien" data-v="${p.id}">Đăng xuất máy đó</button>`}</div>`).join('')}<div class="opt"><span>Mật khẩu của app</span><button class="b" data-a="doimk">Đổi mật khẩu</button></div></section>${mucBan()}</div></div>`; if ($('#tb')) $('#tb').style.width = `${t.tong ? Math.min(100, dd / t.tong * 100) : 0}%`; MAIN.scrollTop = giu ? y : 0;
@@ -348,7 +357,7 @@ const nhanTele = (k, sau) => async e => { e.disabled = true; try { await api('nh
 const boChu = () => { clearTimeout(tq); S.q = ''; S.tl = {}; boTim(); if ($('#q')) $('#q').value = ''; };
 export const doi = async o => { setST({ ...ST, ...(await api('set', o)), phien: ST.phien }); };
 const A = {
-  ...AM, ...AMT, ...AC, ...AND, ...ACT, ...ALK, ...AT, ...AX, ...ANV(menu), ...AS, ...ATM, ...AVC, ...dungNhom({ chenTag, doiTep }), ...ANK, ...ANH, ...ATL, ...AMESS, ...AWX, ...AHN, ...AP, ...ATV, ...AHT, ...ADB, ...AGHI, ...APHAT, ...AGOI, ...AHS, ...AGC, ...AVL, ...AKM, ...AMAY, ...AMCP, ...ABOT, ...ATH, ...ABAN, ...ATHU(async () => { nav(); if (here() === 'caidat') await caidat(true); else if (here() === 'hopthu') await rows(true); }),
+  ...ADT, ...AM, ...AMT, ...AC, ...AND, ...ACT, ...ALK, ...AT, ...AX, ...ANV(menu), ...AS, ...ATM, ...AVC, ...dungNhom({ chenTag, doiTep }), ...ANK, ...ANH, ...ATL, ...AMESS, ...AWX, ...AHN, ...AP, ...ATV, ...AHT, ...ADB, ...AGHI, ...APHAT, ...AGOI, ...AHS, ...ADD, ...AGC, ...AVL, ...AKM, ...AMAY, ...AMCP, ...ABOT, ...ATH, ...ABAN, ...ATHU(async () => { nav(); if (here() === 'caidat') await caidat(true); else if (here() === 'hopthu') await rows(true); }),
   go: (x, e) => { if (x === 'hopthu') { if (here() === 'hopthu' && S.tim) { S.tim = false; boChu(); rows().catch(() => {}); /* danh sách cũ hiện lại trước, rồi mới lên đầu */ } khoaCo = ''; if ($('#list')) $('#list').scrollTop = 0; } if (e.id === 'nav-hopthu' && S.acc && innerWidth >= 900) return A.src(''); if (e.id === 'nav-viec') mucViec(); go(x); }, timxoa: () => { boChu(); $('#q').focus(); return rows(); }, tai: () => cong(), dong: () => D.close(), undo: () => anToast()?.(), phu: () => { const f = $('#toast').phu; anToast(); return f?.(); }, mo: (x, e) => { D.open && D.close(); S.xem = false; moTin(x, e.dataset.r); },
   src: x => { if (dangLoc() && acc(x)?.kind === 'mail') boTim(); /* mail không có nhắc tên, cảm xúc */ if (S.acc !== x && S.tab.startsWith('tm:')) S.tab = 'all'; S.acc = x; nhanTheoAcc(x); if (here() !== 'hopthu') return go('hopthu'); $('#list').scrollTop = 0; nav(); if (!S.tuMo) return rows(); S.tuMo = null; draw(); }, loc: (x, e) => menu([...(acc(S.acc)?.kind === 'tele' ? [['tab', S.tab === 'chuadoc' ? 'an' : 'thu', `Chưa đọc (${so(S.dem?.chuadoc || 0)})`, 'chuadoc'], ['tab', S.tab === 'cho' ? 'an' : 'gio', `Chờ trả lời (${so(S.dem?.cho || 0)})`, 'cho']] : []), ['tab', S.tab === 'goi' ? 'an' : 'chuong', 'Có nhắc tên', 'goi'], ['tab', S.tab === 'luutru' ? 'an' : 'kho', 'Lưu trữ', 'luutru'], ['tab', S.tab === 'khac' ? 'an' : 'thu', `Mục Khác (${so(S.dem?.khac || 0)})${S.dem?.khacMoi ? `, ${so(S.dem.khacMoi)} chưa đọc` : ''}`, 'khac'], S.tab === 'kin' ? ['kinkhoa', 'khoa', 'Khoá trò chuyện ẩn', ''] : ST.accs.some(a => a.kind === 'zalo' && a.gui) && ['kinhoi', 'khoa', 'Trò chuyện ẩn', ''], '-', ...(acc(S.acc)?.kind === 'tele' ? [['nhanloc', 'loc', 'Lọc theo nhãn', '']] : []), ['dochet', 'an', S.acc ? `Đánh dấu ${acc(S.acc).name} đã đọc hết` : 'Đánh dấu tất cả đã đọc', S.acc]], ...canh(e)), timtatca: x => HT.tim(x, true),
   tab: async x => { anMenu(); if (S.tab === 'kin' && x !== 'kin') { S.tab = x; boNhan(); return khoaKin(); } if (x === 'all' && S.tab === 'all') boNhan(); S.tab = x; $('#list').scrollTop = 0; return rows(); }, xemcho: () => { S.tab = 'cho'; boNhan(); S.tim = false; boChu(); go('hopthu'); },
@@ -368,7 +377,7 @@ const A = {
 Object.assign(HT, {
   sach: () => boChu(), rows: () => rows(), ve: () => veRows(), mo: (c, r) => moTin(c, r), ngay: () => { clearTimeout(tq); quenKq(); return lam(rows)(); }, khap: () => { S.acc = ''; nav(); return rows(); },
   /** Trên điện thoại mà đang mở một cuộc trò chuyện thì phải về danh sách mới thấy kết quả */
-  tim: (q, moi) => { if (moi) { boTim(); S.tl = {}; } S.q = q; const sang = here() !== 'hopthu' || (S.conv && innerWidth < 900); S.tim = sang ? 'trang' : true; S.timE = (history.state?.e ?? 0) + 1; boNhan(); if ($('#q')) $('#q').value = q; if (sang) return go('hopthu'); $('#list').scrollTop = 0; return rows(); },
+  tim: (q, moi) => { if (BONG) return sangChinh('timtatca', q, 'hopthu'); if (moi) { boTim(); S.tl = {}; } S.q = q; const sang = here() !== 'hopthu' || (S.conv && innerWidth < 900); S.tim = sang ? 'trang' : true; S.timE = (history.state?.e ?? 0) + 1; boNhan(); if ($('#q')) $('#q').value = q; if (sang) return go('hopthu'); $('#list').scrollTop = 0; return rows(); },
 });
 H.lenh = (a, v, e) => lam(A[a])(v ?? '', e || document.body);
 /** Nút và biểu mẫu trong bảng mà việc của nó làm vào cuộc đang mở: soi lại bảng có đúng là của cuộc đó không, xem dungCuoc */
@@ -378,7 +387,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 const datCo = x => { const e = document.documentElement; if (x === '1') { delete localStorage['mm.co']; e.style.removeProperty('--co'); } else { localStorage['mm.co'] = x; e.style.setProperty('--co', x); } };
 mcpVe(async () => { if (here() === 'caidat') await caidat(true); });
 khoaVe(async () => { nav(); if (here() === 'caidat') await caidat(true); });
-const C = { ...CCT, ...CKM, ...CMAY, ...CMCP, ...CLK, ...CBAN, cochu: e => datCo(e.value), ...CN1, ...CTL, ...CHT, ...CDB, ...CGHI, mau: e => datMau(e.value), sang: e => doi({ sang: e.value }), tudich: e => { const l = new Set((localStorage['mm.tudich'] || '').split(' ').filter(Boolean)); if (e.checked) l.add(S.conv); else l.delete(S.conv); localStorage['mm.tudich'] = [...l].join(' '); S.boDich = null; themMoi(); }, docanh: e => doi({ docanh: e.checked }), docthoai: e => doi({ docthoai: e.checked }), tuXong: e => doi({ tuXong: e.checked }), loccho: e => doi({ locCho: e.checked }), ai: e => doi({ acc: e.dataset.v, ai: e.checked }), gui: e => doi({ gui: e.checked }), goidan: e => doi({ goidan: e.checked }), guiCho: e => doi({ guiCho: Number(e.value) }), tranTep: e => doi({ tranTep: e.value === '' ? null : Number(e.value) }), baoxem: e => doi({ baoxem: e.checked }), daxem: e => doi({ daxem: e.value }), danbang: e => doi({ danbang: e.value }), nhanviec: nhanTele('viec', 'Đã bật. Mở Telegram xem tin thử vừa gửi.'), nhansang: nhanTele('sang', 'Đã bật. Mở Telegram xem tin thử vừa gửi.'), baomay: async e => { if (e.checked && await Notification.requestPermission() !== 'granted') { e.checked = false; throw new Error('Trình duyệt đang chặn thông báo. Bấm biểu tượng bên trái thanh địa chỉ để cho phép.'); } localStorage['mm.bao'] = e.checked ? '1' : '0'; if (!e.checked) { await tatDay(); return caidat(true); } if (coDay) try { await batDay(true); toast('Đã bật. Đóng app thì tới giờ nhắc việc vẫn báo.'); } catch { toast('Đã bật, nhưng trình duyệt này chỉ báo được khi app đang mở.', null, 7000); } await caidat(true); }, goi: e => doi({ goi: e.value }), ky: e => doi({ ky: e.value }), nhacGio: e => doi({ nhacGio: e.value }), caii: async e => { await api('conv', { id: S.conv, ai: e.checked }); S.c.ai = e.checked ? 1 : 0; veCot(); await rows(true); } };
+const C = { ...CCT, ...CKM, ...CMAY, ...CMCP, ...CLK, ...CBAN, cochu: e => datCo(e.value), ...CN1, ...CTL, ...CHT, ...CDB, ...CGHI, mau: e => datMau(e.value), sang: e => doi({ sang: e.value }), tudich: e => batDich(e.checked), dichho: e => chonHo(e.value), docanh: e => doi({ docanh: e.checked }), docthoai: e => doi({ docthoai: e.checked }), tuXong: e => doi({ tuXong: e.checked }), loccho: e => doi({ locCho: e.checked }), ai: e => doi({ acc: e.dataset.v, ai: e.checked }), gui: e => doi({ gui: e.checked }), goidan: e => doi({ goidan: e.checked }), guiCho: e => doi({ guiCho: Number(e.value) }), tranTep: e => doi({ tranTep: e.value === '' ? null : Number(e.value) }), baoxem: e => doi({ baoxem: e.checked }), daxem: e => doi({ daxem: e.value }), danbang: e => doi({ danbang: e.value }), nhanviec: nhanTele('viec', 'Đã bật. Mở Telegram xem tin thử vừa gửi.'), nhansang: nhanTele('sang', 'Đã bật. Mở Telegram xem tin thử vừa gửi.'), baomay: async e => { if (e.checked && await Notification.requestPermission() !== 'granted') { e.checked = false; throw new Error('Trình duyệt đang chặn thông báo. Bấm biểu tượng bên trái thanh địa chỉ để cho phép.'); } localStorage['mm.bao'] = e.checked ? '1' : '0'; if (!e.checked) { await tatDay(); return caidat(true); } if (coDay) try { await batDay(true); toast('Đã bật. Đóng app thì tới giờ nhắc việc vẫn báo.'); } catch { toast('Đã bật, nhưng trình duyệt này chỉ báo được khi app đang mở.', null, 7000); } await caidat(true); }, goi: e => doi({ goi: e.value }), ky: e => doi({ ky: e.value }), nhacGio: e => doi({ nhacGio: e.value }), caii: async e => { await api('conv', { id: S.conv, ai: e.checked }); S.c.ai = e.checked ? 1 : 0; veCot(); await rows(true); } };
 document.addEventListener('change', e => { const k = e.target.dataset?.c; if (k && C[k]) lam(C[k])(e.target); });
 document.addEventListener('input', e => { if (e.target.id === 'q') {
   S.q = e.target.value; S.tim ||= true; $('.qx').hidden = !S.q; clearTimeout(tq); const k = S.q.trim(); if (!k) { S.tl = {}; boTim(); return lam(rows)(); } if (dangLoc()) boTim(); /* gõ chữ là hết lọc */
@@ -400,6 +409,6 @@ document.addEventListener('submit', async e => {
   } catch (x) { if (w) { w.classList.remove('tin'); w.textContent = x.message; w.hidden = false; w.scrollIntoView({ block: 'nearest' }); } else toast(x.message); } finally { b.disabled = false; }
 });
 // Điện thoại cất app xuống thì ngắt đường báo, để máy chủ biết mà đẩy thông báo thay
-if (matchMedia('(pointer:coarse)').matches) document.addEventListener('visibilitychange', () => { if (!ST || $('#app').hidden) return; if (document.hidden) { mo?.close(); mo = null; thongNoi(); } else if (!mo) { nghe(true); lam(quaGio)(); } });
+if (matchMedia('(pointer:coarse)').matches) document.addEventListener('visibilitychange', () => { if (!ST || $('#app').hidden) return; if (document.hidden) { mo?.close(); mo = null; thongNoi(); } else if (!mo) { nghe(true); baoTre(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ST && !$('#app').hidden) napST().then(() => { nav(); if (here() === 'hopthu') return rows(true).then(() => S.conv && themMoi()); if (here() === 'homnay') return homnay(true); }).catch(() => {}); });
 cong();

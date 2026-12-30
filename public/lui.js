@@ -3,6 +3,12 @@
    Mỗi bước ghi { e, lop, v, vh }. e: thứ tự bước. lop: đang ở lớp thứ mấy, 0 là trang. v, vh: bước và tên của trang danh sách mà cuộc này được mở ra từ đó, để nút < về đúng chỗ. */
 import { $, H, hash, toast } from './chung.js';
 
+/** Trang đang chạy trong khung nhỏ của bong bóng chat trên Android, xem vo.js */
+export const BONG = window.MotMoi?.bong;
+/** Trong khung bong bóng mà bấm việc phải làm ở trang khác (hỏi trợ lý, tìm khắp nơi): để lại lời dặn rồi mở màn hình chính, trang chính đọc và làm tiếp. Hai trang chung một kho localStorage. */
+export const sangChinh = (a, v, u) => { localStorage['mm.sang'] = JSON.stringify({ a, v, luc: Date.now() }); BONG.ra(u); };
+export const nhanSang = lam => { const x = localStorage['mm.sang']; if (!x) return; delete localStorage['mm.sang']; const s = JSON.parse(x); if (Date.now() - s.luc < 60_000 && ['hoive', 'hoichu', 'timtatca'].includes(s.a)) lam(s.a, s.v); };
+
 let LOP = [], VT = null, ban = false, dang = 0, hen = 0, moi = false, lai = null; const NHO = new Map(), sang = () => dispatchEvent(new Event('hashchange'));
 /** l: các lớp từ dưới lên, mỗi lớp là [đang mở mấy tầng, đóng tầng trên cùng] */
 export const datLop = l => { LOP = l; khop(); };
@@ -54,9 +60,11 @@ export const di = (h, thay) => {
   moi = true; location.hash = u;
 };
 /** Rời cuộc đang mở: lùi thật về trang danh sách đã mở ra nó. Vào thẳng từ thông báo hay từ link thì thay bằng Hộp thư, không bao giờ lùi ra khỏi app. ve: chỉ lùi khi đó đúng là trang này. */
-export const roiCuoc = ve => { if (!cuoc(trang()) || dang) return H.go('hopthu'); if (VT.v !== undefined && (!ve || VT.vh === ve)) { luu(); clearTimeout(hen); rut(VT.v - VT.e); } else di('hopthu', true); };
+export const roiCuoc = ve => { if (BONG) return BONG.dong(cuoc(trang()) || ''); if (!cuoc(trang()) || dang) return H.go('hopthu'); if (VT.v !== undefined && (!ve || VT.vh === ve)) { luu(); clearTimeout(hen); rut(VT.v - VT.e); } else di('hopthu', true); };
 
 /* Mở trang: còn đứng ở bước của một lớp (tải lại lúc đang xem ảnh) thì về bước của trang, không để lại bước chết */
 history.scrollRestoration = 'manual'; // tự lo chỗ cuộn, kẻo trình duyệt kéo màn hình đi lúc bàn phím điện thoại đang mở
 if (history.state?.e === undefined) history.replaceState({ e: 0, lop: 0 }, ''); VT = { ...history.state, h: trang() };
 if (VT.lop) { const v = () => setTimeout(() => rut(-VT.lop)); if (document.readyState === 'complete') v(); else addEventListener('load', v, { once: true }); }
+/* Nút lùi của máy lúc đang ở khung bong bóng: còn lớp nào mở thì đóng lớp đó, hết thì app tự thu khung lại */
+if (BONG) window.MotMoi.lui = () => (dang || ban ? 1 : tong() ? (history.back(), 1) : 0);

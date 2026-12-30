@@ -37,6 +37,11 @@ type mailboxResnapshotState struct {
 	lastActivity map[int64]int64
 	echoCursor   string
 	echoUntil    time.Time
+
+	polling    uint64    // session that has a polling loop
+	lastChange time.Time // when a snapshot last had something new
+	failures   int       // snapshots that failed in a row
+	lastForced time.Time // when the socket was last replaced because of that
 }
 
 func (st *mailboxResnapshotState) clearLocked() {
@@ -146,6 +151,7 @@ func (st *mailboxResnapshotState) commitActivity(changed map[int64]int64) {
 			st.lastActivity[threadKey] = ts
 		}
 	}
+	st.lastChange = time.Now()
 }
 
 func (st *mailboxResnapshotState) dumpActivity() map[int64]int64 {
@@ -345,6 +351,7 @@ func (c *Client) resnapshotMailbox(gen uint64) {
 			c.mailboxResnapshot.pending = true
 		}
 	}
+	reconnect := sameSession && c.mailboxResnapshot.noteResultLocked(err == nil, rateLimited)
 	backoff := c.mailboxResnapshot.backoff
 	if c.mailboxResnapshot.sessionCtx != nil && c.mailboxResnapshot.pending {
 		c.armMailboxResnapshotLocked()
@@ -357,5 +364,9 @@ func (c *Client) resnapshotMailbox(gen uint64) {
 			logEvt = logEvt.Dur("backoff", backoff)
 		}
 		logEvt.Msg("Failed to resync mailbox")
+	}
+	if reconnect {
+		zerolog.Ctx(ctx).Warn().Msg("Mailbox resync keeps failing, reconnecting")
+		c.ForceReconnect()
 	}
 }

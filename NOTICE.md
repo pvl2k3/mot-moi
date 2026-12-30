@@ -38,6 +38,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Gói npm `libopus-wasm` (MIT, Copyright (c) 2026 openclaw), bên trong là libopus của Xiph.Org (BSD). Nguyên văn giấy phép nằm trong `node_modules/libopus-wasm/LICENSE` và `THIRD_PARTY_NOTICES.md`.
 
+## Nghe tiếng Việt
+
+Gói npm `sherpa-onnx-node` 2.0.4 của dự án [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), giấy phép Apache-2.0, bên trong có ONNX Runtime (MIT, Copyright (c) Microsoft Corporation). Mô hình [viet-asr](https://huggingface.co/coflar-ai/viet-asr), giấy phép Apache-2.0, không kèm trong gói app: `cai-dat/lay-mau-nghe.mjs` tải từ Hugging Face rồi so mã băm. Nguyên văn Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+
 ## Câu báo ghi âm
 
 `public/tieng/ghi-am.wav` do Piper đọc bằng giọng `vi_VN-vais1000-medium`. Giọng này học từ bộ tiếng VAIS-1000 (Quoc Truong Do, https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus), giấy phép CC BY 4.0. Đã đổi về 16 kHz và cắt khoảng lặng.

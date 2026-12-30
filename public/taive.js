@@ -48,14 +48,24 @@ export const taiMo = k => PC.taiMo(k);
 export const chiaMay = k => PC.chia(k, THAT.get(k) || '').catch(() => false);
 export const taiChia = k => PC.taiChia(k);
 export const ATV = { tepmuc: k => moThuMuc(k) };
+/* ---------- tải một loạt: đợi cả loạt xong mới báo một câu, khỏi hiện lần lượt từng tệp ---------- */
+/** LOAT: mã tệp → loạt nó thuộc về. con: còn đợi, xong: đã nằm trên máy, hong: [tên, lý do] */
+const LOAT = new Map(); export const BAO_LOAT = !!PC?.nghe;
+export const moLoat = ds => { const l = { ten: new Map(ds.map(d => [d.k, d.goi])), con: new Set(ds.map(d => d.k)), xong: [], hong: [] }; for (const k of l.con) { roiLoat(k, 'thoi'); LOAT.set(k, l); } return l; }; // tệp còn dở ở loạt trước thì từ giờ tính cho loạt này
+/** Một tệp trong loạt đã ngã ngũ. st: 'xong' là đã tải xong, 'giao' là đã giao cho trình duyệt tải, 'hong' là không lấy được, 'thoi' là người dùng tự bỏ. Trả false khi tệp không thuộc loạt nào. */
+export const roiLoat = (k, st, ly = '') => {
+  const l = LOAT.get(k); if (!l) return false; LOAT.delete(k); l.con.delete(k); if (st === 'hong') l.hong.push([l.ten.get(k) || TEN.get(k) || 'tệp', ly]); else if (st !== 'thoi') l.xong.push(k); if (l.con.size) return true;
+  const h = l.hong.length, x = l.xong.length, t = l.hong.slice(0, 3).map(([a]) => a).join(', '), ly1 = [...new Set(l.hong.map(([, a]) => a))]; if (!h && (!x || st === 'giao')) return true;
+  toast(`${!x ? '' : BAO_LOAT ? `Đã tải xong ${x} tệp. ` : `Đang tải về ${x} tệp. `}${!h ? '' : `${h > 1 ? `${h} tệp chưa tải được: ` : 'Chưa tải được '}${t}${h > 3 ? ` và ${h - 3} tệp nữa` : ''}.${ly1.length === 1 && ly1[0] ? ` ${ly1[0].replace(/\.$/, '')}.` : ''}`}`.trim(), null, h ? 12_000 : 9000, BAO_LOAT && x ? ['Mở thư mục', () => moThuMuc(l.xong.at(-1))] : null); return true;
+};
 
 if (PC) {
   PC.nghe?.(({ k, st, n, tong, lam } = {}) => {
     if (!k) return; clearTimeout(hen.get(k)); const ten = TEN.get(k) || 'tệp';
     if (st === 'tai') { DANG.set(k, tong > 0 ? `${Math.min(99, Math.floor(n / tong * 100))}%` : ''); ve(k); }
-    else if (st === 'xong') { DANG.delete(k); CO.add(k); HOI.add(k); ve(k); if (lam === 'muc') daMuc(k); else if (lam === 'thieu') thieu(k); else toast(lam ? `Đang mở ${ten}.` : `Đã tải xong ${ten}.`, null, lam ? 5000 : 8000, ['Mở thư mục', () => moThuMuc(k)]); }
-    else if (st === 'thoi') { DANG.delete(k); ve(k); }
-    else if (st === 'hong') { DANG.delete(k); ve(k); toast(`Chưa tải được ${ten}, bấm tải lại.`, null, 7000); }
+    else if (st === 'xong') { DANG.delete(k); CO.add(k); HOI.add(k); ve(k); if (roiLoat(k, 'xong')) return; if (lam === 'muc') daMuc(k); else if (lam === 'thieu') thieu(k); else toast(lam ? `Đang mở ${ten}.` : `Đã tải xong ${ten}.`, null, lam ? 5000 : 8000, ['Mở thư mục', () => moThuMuc(k)]); }
+    else if (st === 'thoi') { DANG.delete(k); ve(k); roiLoat(k, 'thoi'); }
+    else if (st === 'hong') { DANG.delete(k); ve(k); if (!roiLoat(k, 'hong')) toast(`Chưa tải được ${ten}, bấm tải lại.`, null, 7000); }
   });
   /** Khung tệp nào vừa hiện ra thì hỏi app xem đã có trên máy chưa, gom nhiều tệp vào một lần hỏi */
   const CHO = '.ntp[data-k], .t .pics [data-v], .t .vid[data-v]', khoa = e => e.dataset.k || `${e.dataset.v}/0`;

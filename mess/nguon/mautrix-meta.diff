@@ -446,6 +446,270 @@ index 9ad1f7d..dfeae30 100644
  
  	if isSecFetchDocument {
  		headers.Set("sec-fetch-dest", "document")
+diff --git a/pkg/messagix/mailboxpoll.go b/pkg/messagix/mailboxpoll.go
+new file mode 100644
+index 0000000..fea9964
+--- /dev/null
++++ b/pkg/messagix/mailboxpoll.go
+@@ -0,0 +1,84 @@
++package messagix
++
++import (
++	"context"
++	"math/rand/v2"
++	"time"
++
++	"github.com/rs/zerolog"
++)
++
++// Meta doesn't push unencrypted messages on the web socket for accounts with open write enabled, and the sequence
++// bumps that are supposed to trigger a resnapshot don't always arrive either. Clients that can't use the native mailbox
++// stream would then only see new messages after reconnecting, so take a snapshot regularly while the connection is quiet.
++var (
++	mailboxPollInterval     = 60 * time.Second // while there has been activity recently
++	mailboxPollIdleInterval = 2 * time.Minute  // after mailboxPollIdleAfter without any new activity
++	mailboxPollIdleAfter    = 30 * time.Minute
++)
++
++const (
++	mailboxPollMaxFailures     = 5         // failed snapshots in a row before the socket is replaced
++	mailboxPollReconnectWindow = time.Hour // but not more often than this
++)
++
++// nextMailboxPoll returns how long to wait before checking the mailbox again. The time is randomized by ±25 %.
++func (st *mailboxResnapshotState) nextMailboxPoll(now time.Time) time.Duration {
++	st.Lock()
++	defer st.Unlock()
++	interval := mailboxPollInterval
++	if now.Sub(st.lastChange) > mailboxPollIdleAfter {
++		interval = mailboxPollIdleInterval
++	}
++	interval += rand.N(interval/2+1) - interval/4
++	if wait := interval - now.Sub(st.last); wait > 0 && wait < interval {
++		return wait
++	}
++	return interval
++}
++
++// pollMailbox keeps scheduling snapshots until the session it was started for ends.
++func (c *Client) pollMailbox(ctx context.Context, session uint64) {
++	st := &c.mailboxResnapshot
++	st.Lock()
++	if session == 0 || st.session != session || st.polling == session {
++		st.Unlock()
++		return
++	}
++	st.polling = session
++	st.lastChange = time.Now()
++	st.Unlock()
++	zerolog.Ctx(ctx).Debug().Msg("Starting mailbox polling")
++	for {
++		select {
++		case <-ctx.Done():
++			return
++		case <-time.After(st.nextMailboxPoll(time.Now())):
++		}
++		st.Lock()
++		current, recent := st.session == session, time.Since(st.last) < mailboxPollInterval/2
++		st.Unlock()
++		if !current {
++			return
++		} else if !recent {
++			c.scheduleMailboxResnapshotSession(ctx, session)
++		}
++	}
++}
++
++// noteResultLocked counts snapshots that failed in a row and reports when the connection should be replaced.
++func (st *mailboxResnapshotState) noteResultLocked(ok, rateLimited bool) (reconnect bool) {
++	if ok || rateLimited {
++		if ok {
++			st.failures = 0
++		}
++		return false
++	}
++	st.failures++
++	if st.failures < mailboxPollMaxFailures || time.Since(st.lastForced) < mailboxPollReconnectWindow {
++		return false
++	}
++	st.failures = 0
++	st.lastForced = time.Now()
++	return true
++}
+diff --git a/pkg/messagix/mailboxpoll_test.go b/pkg/messagix/mailboxpoll_test.go
+new file mode 100644
+index 0000000..0d3e219
+--- /dev/null
++++ b/pkg/messagix/mailboxpoll_test.go
+@@ -0,0 +1,127 @@
++package messagix
++
++import (
++	"context"
++	"testing"
++	"time"
++)
++
++func TestNextMailboxPoll(t *testing.T) {
++	now := time.Now()
++	for _, tc := range []struct {
++		name             string
++		last, lastChange time.Time
++		min, max         time.Duration
++	}{
++		{"active, just checked", now, now, 45 * time.Second, 75 * time.Second},
++		{"active, checked 30 s ago", now.Add(-30 * time.Second), now, 15 * time.Second, 45 * time.Second},
++		{"idle, just checked", now, now.Add(-time.Hour), 90 * time.Second, 150 * time.Second},
++		{"never checked", time.Time{}, now, 45 * time.Second, 75 * time.Second},
++		{"checked long ago", now.Add(-time.Hour), now, 45 * time.Second, 75 * time.Second},
++	} {
++		st := &mailboxResnapshotState{last: tc.last, lastChange: tc.lastChange}
++		for range 2000 {
++			if got := st.nextMailboxPoll(now); got < tc.min || got > tc.max {
++				t.Fatalf("%s: %v is not between %v and %v", tc.name, got, tc.min, tc.max)
++			}
++		}
++	}
++}
++
++func TestNoteResult(t *testing.T) {
++	st := &mailboxResnapshotState{}
++	fail := func(n int) (reconnects int) {
++		for range n {
++			if st.noteResultLocked(false, false) {
++				reconnects++
++			}
++		}
++		return
++	}
++	if fail(mailboxPollMaxFailures-1) != 0 {
++		t.Fatal("reconnected too early")
++	}
++	st.noteResultLocked(true, false)
++	if fail(mailboxPollMaxFailures-1) != 0 {
++		t.Fatal("a successful snapshot must reset the count")
++	}
++	st.noteResultLocked(false, true)
++	if fail(1) != 1 {
++		t.Fatal("must reconnect after too many failures")
++	}
++	if fail(200) != 0 {
++		t.Fatal("must not reconnect again so soon")
++	}
++	st.lastForced = time.Now().Add(-2 * mailboxPollReconnectWindow)
++	if fail(1) != 1 {
++		t.Fatal("must reconnect again later")
++	}
++}
++
++func TestPollMailbox(t *testing.T) {
++	oldInterval, oldIdle := mailboxPollInterval, mailboxPollIdleInterval
++	mailboxPollInterval, mailboxPollIdleInterval = 20*time.Millisecond, 20*time.Millisecond
++	defer func() { mailboxPollInterval, mailboxPollIdleInterval = oldInterval, oldIdle }()
++
++	c := &Client{}
++	st := &c.mailboxResnapshot
++	start := func(ctx context.Context, session uint64) chan struct{} {
++		done := make(chan struct{})
++		go func() {
++			c.pollMailbox(ctx, session)
++			close(done)
++		}()
++		return done
++	}
++	wait := func(what string, f func() bool) {
++		t.Helper()
++		for range 200 {
++			st.Lock()
++			ok := f()
++			st.Unlock()
++			if ok {
++				return
++			}
++			time.Sleep(5 * time.Millisecond)
++		}
++		t.Fatal(what)
++	}
++	ended := func(what string, ch chan struct{}) {
++		t.Helper()
++		select {
++		case <-ch:
++		case <-time.After(time.Second):
++			t.Fatal(what)
++		}
++	}
++
++	ctx, cancel := context.WithCancel(context.Background())
++	defer cancel()
++	st.session, st.sessionCtx, st.last = 7, ctx, time.Now()
++	ended("a loop for another session must not start", start(ctx, 6))
++	ended("a loop without a session must not start", start(ctx, 0))
++
++	first := start(ctx, 7)
++	wait("the loop didn't start", func() bool { return st.polling == 7 })
++	ended("only one loop per session", start(ctx, 7))
++	wait("no snapshot was scheduled", func() bool { return st.pending && st.timer != nil })
++	// the library's own minimum interval still applies, so nothing must have run yet
++	st.Lock()
++	if st.running {
++		t.Error("ran before the minimum interval")
++	}
++	st.stopLocked()
++	st.Unlock()
++	ended("the loop must end with its session", first)
++
++	ctx2, cancel2 := context.WithCancel(ctx)
++	st.Lock()
++	st.session++
++	st.sessionCtx = ctx2
++	session := st.session
++	st.Unlock()
++	second := start(ctx2, session)
++	wait("no loop for the new session", func() bool { return st.polling == session })
++	cancel2()
++	ended("the loop must end with the connection", second)
++}
+diff --git a/pkg/messagix/mailboxresnapshot.go b/pkg/messagix/mailboxresnapshot.go
+index 6444d96..e362212 100644
+--- a/pkg/messagix/mailboxresnapshot.go
++++ b/pkg/messagix/mailboxresnapshot.go
+@@ -37,6 +37,11 @@ type mailboxResnapshotState struct {
+ 	lastActivity map[int64]int64
+ 	echoCursor   string
+ 	echoUntil    time.Time
++
++	polling    uint64    // session that has a polling loop
++	lastChange time.Time // when a snapshot last had something new
++	failures   int       // snapshots that failed in a row
++	lastForced time.Time // when the socket was last replaced because of that
+ }
+ 
+ func (st *mailboxResnapshotState) clearLocked() {
+@@ -146,6 +151,7 @@ func (st *mailboxResnapshotState) commitActivity(changed map[int64]int64) {
+ 			st.lastActivity[threadKey] = ts
+ 		}
+ 	}
++	st.lastChange = time.Now()
+ }
+ 
+ func (st *mailboxResnapshotState) dumpActivity() map[int64]int64 {
+@@ -345,6 +351,7 @@ func (c *Client) resnapshotMailbox(gen uint64) {
+ 			c.mailboxResnapshot.pending = true
+ 		}
+ 	}
++	reconnect := sameSession && c.mailboxResnapshot.noteResultLocked(err == nil, rateLimited)
+ 	backoff := c.mailboxResnapshot.backoff
+ 	if c.mailboxResnapshot.sessionCtx != nil && c.mailboxResnapshot.pending {
+ 		c.armMailboxResnapshotLocked()
+@@ -358,4 +365,8 @@ func (c *Client) resnapshotMailbox(gen uint64) {
+ 		}
+ 		logEvt.Msg("Failed to resync mailbox")
+ 	}
++	if reconnect {
++		zerolog.Ctx(ctx).Warn().Msg("Mailbox resync keeps failing, reconnecting")
++		c.ForceReconnect()
++	}
+ }
 diff --git a/pkg/messagix/receiverfetch.go b/pkg/messagix/receiverfetch.go
 index f8b1d26..3b4c33a 100644
 --- a/pkg/messagix/receiverfetch.go
@@ -467,6 +731,20 @@ index f8b1d26..3b4c33a 100644
  		"Origin":       {c.GetEndpoint("base_url")},
  	}, encapsulated, types.NONE)
  	if err != nil {
+diff --git a/pkg/messagix/socket.go b/pkg/messagix/socket.go
+index 28aae94..f0cccac 100644
+--- a/pkg/messagix/socket.go
++++ b/pkg/messagix/socket.go
+@@ -79,6 +79,9 @@ func (c *Client) onSocketConnect(ctx context.Context, s *dgw.Socket, _ func(erro
+ 	c.socketWasSynced.Store(true)
+ 	c.socketWasConnected.Store(true)
+ 	go c.runNativeMailbox(ctx)
++	if c.configs.MessengerOpenWrite && c.nativeMailboxConn() == nil {
++		go c.pollMailbox(ctx, c.mailboxResnapshot.currentSession())
++	}
+ 
+ 	return nil
+ }
 diff --git a/pkg/messagix/useragent/browser.go b/pkg/messagix/useragent/browser.go
 new file mode 100644
 index 0000000..484c582

@@ -112,6 +112,10 @@ test('tắt gửi: đọc trong app không báo sang Telegram, hỏi lại danh 
   await X.goi('dochet', { lai: r.cu }); assert.equal(kho.conv(id).unread, 1); await X.goi('set', { gui: true }); await X.goi('conv', { id, doc: true }); await doi(() => M.xem?.[1] === cuoi()); d.unread = 0; await nick.t1.napDS(); assert.equal(kho.get(`docr:${id}`), null);
 });
 
+test('lấy bù tin đã lỡ: báo tới cuộc nào thì giờ tin cuối của cuộc đó đã đúng rồi, điện thoại hỏi bù ngay lúc đó cũng thấy', async () => {
+  const { kho, nick } = X.A, L = [], g = d => L.push([d.conv, kho.conv(d.conv).last_ts > d.tu, kho.conv(d.conv).unread > 0]); await new Promise(r => setTimeout(r, 1100)); for (const z of [S.lan, S.nhom]) { M.bo(z, { message: 'gửi lúc mất kết nối', tu: '41' }); M.dlg.get(z).unread++; }
+  kho.on('bu', g); await nick.t1.napDS(); kho.off('bu', g); assert.deepEqual(L.sort(), [['t1:0:41', true, true], ['t1:1:-100555', true, true]]); for (const [id] of L) await X.goi('conv', { id, doc: true });
+});
 test('chuyển tiếp kèm lời nhắn: tệp tới trước, lời nhắn tới sau, đủ từng nơi', async () => {
   const { kho } = X.A, k = kho.q('SELECT max(id) n FROM gui').get().n, r = kho.q("SELECT r FROM msg WHERE conv='t1:0:41' AND kind='file' AND self=0").get().r, d = kho.convs({ acc: 't1' }).find(c => c.name === 'Nhà mình').id; assert.deepEqual((await X.goi('chuyen', { r: [r], toi: ['t1:0:41', d], chu: 'Xem giúp nhé' })).j, { ok: true, n: 4 });
   await doi(() => kho.q("SELECT count(*) n FROM gui WHERE id>? AND st='xong'").get(k).n === 4); for (const z of [S.lan, S.nho]) { const [a, b] = M.tin.get(z).slice(-2); assert.ok(a.media); assert.equal(b.message, 'Xem giúp nhé'); assert.ok(!b.media); }
