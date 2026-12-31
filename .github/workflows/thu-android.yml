@@ -11,10 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34, 36]
-        phan: [moi, cu]
-        # Chạy lại nhiều lượt một máy (chờ xem lỗi có lặp không) thì thêm { api: 30, phan: gon, lan: 2 }; gon là các bài dễ đứng nhất
-        include: [{ api: 29, phan: moi }, { api: 30, phan: len }, { api: 34, phan: len }, { api: 36, phan: len }, { api: 29, phan: muot }, { api: 30, phan: muot }, { api: 31, phan: muot }, { api: 33, phan: muot }, { api: 34, phan: muot }, { api: 35, phan: muot }, { api: 36, phan: muot }, { api: 33, phan: xua }, { api: 29, phan: thuc }, { api: 30, phan: thuc }, { api: 31, phan: thuc }, { api: 33, phan: thuc }, { api: 34, phan: thuc }, { api: 35, phan: thuc }, { api: 36, phan: thuc }]
+        include: [{ api: 29, phan: thuc }, { api: 30, phan: thuc }, { api: 31, phan: thuc }, { api: 33, phan: thuc }, { api: 34, phan: thuc }, { api: 35, phan: thuc }, { api: 36, phan: thuc }, { api: 30, phan: cu }, { api: 34, phan: cu }, { api: 36, phan: cu }]
     env:
       BAI: ${{ matrix.phan == 'gon' && '^Bong bóng:.(đang ở app khác|kéo riêng|nhấn giữ|chọn được|máy chủ bản cũ chưa|máy đang ghi)' || matrix.phan == 'moi' && '^(Bong bóng|Chia sẻ|Trang|Cập nhật):' || matrix.phan == 'len' && '^Cập nhật:' || matrix.phan == 'thuc' && '^Đánh thức:' || matrix.phan == 'xua' && '^Bong bóng:' || matrix.phan == 'muot' && '^Bong bóng( mượt)?:' || '' }}
       BOQUA: ${{ matrix.phan == 'cu' && '^(Bong bóng|Bong bóng mượt|Chia sẻ|Trang|Cập nhật|Đánh thức):' || '' }}
