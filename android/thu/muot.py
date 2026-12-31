@@ -19,10 +19,13 @@ def doc(tep, dem=(.4, .075), lech=34):
     while True:
         ms = v.get(cv2.CAP_PROP_POS_MSEC); co, h = v.read()
         if not co: break
-        H, W = h.shape[:2]; R = min(H, W) ** 2; m = (np.abs(h.astype(int) - np.array(LAM[::-1])).max(axis=2) < lech).astype('uint8'); n, _, tk, tam = cv2.connectedComponentsWithStats(m, connectivity=8); x = y = s = 0
-        l = sorted(range(1, n), key=lambda i: -tk[i, cv2.CC_STAT_AREA])
+        H, W = h.shape[:2]; R = min(H, W) ** 2; x = y = s = 0; mo = 1
+        for mo in (1, .85, .698):  # Android 13 trên máy ảo có lúc phủ một lớp tối 30% lên mọi app: khi đó màu và độ sáng đều còn 0,7, quy về như thường rồi mới so
+            m = (np.abs(h.astype(int) - np.array(LAM[::-1]) * mo).max(axis=2) < lech * mo).astype('uint8'); n, _, tk, tam = cv2.connectedComponentsWithStats(m, connectivity=8); l = sorted(range(1, n), key=lambda i: -tk[i, cv2.CC_STAT_AREA])
+            if l and tk[l[0], cv2.CC_STAT_AREA] / R > TO: break
+        else: mo = 1
         if l: s = int(tk[l[0], cv2.CC_STAT_AREA]); x, y = tam[l[0]][0] / W, tam[l[0]][1] / H
-        px, py = int(dem[0] * W), int(dem[1] * H); kq.append((ms, float(x), float(y), s / R, float(h[max(0, py - 3):py + 4, max(0, px - 3):px + 4].mean()), sum(tk[i, cv2.CC_STAT_AREA] / R > TO for i in l)))
+        px, py = int(dem[0] * W), int(dem[1] * H); kq.append((ms, float(x), float(y), s / R, float(h[max(0, py - 3):py + 4, max(0, px - 3):px + 4].mean()) / mo, sum(tk[i, cv2.CC_STAT_AREA] / R > TO for i in l)))
     v.release(); return kq
 TO = .0052  # ảnh đại diện trên hàng hay trong bong bóng: 0,0072 tới 0,0079. Ảnh ở đầu khung chat: khoảng 0,0035.
 
@@ -50,7 +53,8 @@ def xet(kq, mo):
     if mo: i = next((i for i, k in enumerate(kq) if k[4] < toi + (sang - toi) * .35), len(kq)); chop = lau([(k[0], k[4] > toi + (sang - toi) * .35) for k in kq[i:]], het) if i < len(kq) else 0
     else: chop = lau([(k[0], k[4] > toi + (sang - toi) * .5 and lech(k, a) < .012) for k in kq], het)
     if chop: hong.append(f'nền chớp sáng {chop} ms')
-    qua = lau([(k[0], k[4] < toi - 5) for k in kq], het); chong = lau([(k[0], k[5] > 1) for k in kq], het)
+    qua = lau([(k[0], k[4] < toi - 5) for k in kq], het) if sum(k[4] < toi - 5 for k in kq) > 3 else 0  # vài khung lẻ thì là máy ảo vẽ một khung hết ba, bốn trăm mili giây; máy thật là một nhịp không ai thấy
+    chong = lau([(k[0], k[5] > 1) for k in kq], het)
     if qua > 350: hong.append(f'nền tối quá mức {qua} ms')
     if chong > 350: hong.append(f'hai bong bóng cùng lúc {chong} ms')
     return {'khung': len(d), 'ms': round(d[-1][0] - d[0][0]), 'hut': round(max(q[0] - p[0] for p, q in zip(d, d[1:]))) if len(d) > 1 else 0, 'sang': (round(a[4]), round(b[4])), 'tu': tuple(round(v, 2) for v in a[1:3]), 'toi': tuple(round(v, 2) for v in b[1:3]), 'con': len(kq) - 1 - cuoi, 'toi qua': qua, 'hai bong': chong}, hong

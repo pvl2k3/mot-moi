@@ -57,7 +57,7 @@ if(BO)fetch('/api/toi').then(r=>{if(!r.ok){$('h').textContent='Đăng nhập';re
 $('h').textContent='Trang thử';nut('Gọi thử',goiDi);nut('Tải tệp',()=>location.href='/f/1/0?dl');nut('Ra ngoài',()=>location.href='https://example.com/');nut('Mở bằng mã',()=>open('https://t.me/botthu/7','_blank','noopener,noreferrer'));const lt=document.createElement('p');lt.innerHTML='<a href="https://tin.example.com/c" target="_blank" rel="noopener noreferrer">Liên kết trong tin</a>';$('n').append(lt);nut('Sang chỗ a',()=>location.hash='a');const f=document.createElement('input');f.type='file';f.id='tep';f.multiple=true;$('n').append(f);ve();
 ngheTrang('')});
 function ngheTrang(o){const e=new EventSource('/api/nghe'+(o?'?trang='+o:''));e.addEventListener('cuocgoi',x=>{C=JSON.parse(x.data).c;if(C&&C.st==='het')C=null;gui({v:'cuoc',c:JSON.parse(x.data).c});ve()});e.addEventListener('lenh',x=>{try{const r=(0,eval)(JSON.parse(x.data).js);Promise.resolve(r).then(v=>goi('nhat',{t:'lenh',v:String(v)}))}catch(l){goi('nhat',{t:'lenh',v:'LỖI '+l.message})}})}
-document.addEventListener('visibilitychange',()=>goi('nhat',{t:'an',an:document.hidden}));
+document.addEventListener('visibilitychange',()=>{goi('nhat',{t:'an',an:document.hidden});if(BO&&!document.hidden)setTimeout(()=>{if(!document.hidden)ve()},150)/* trang thật cũng tải tin mới rồi báo đã hiện, xem public/app.js */});
 gui({v:'san'});
 </script>`;
 
