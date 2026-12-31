@@ -750,13 +750,13 @@ def _():
     p = bay(LAN, MAY, phai=True); w, h = coMan(); sh(f'input swipe {p[0]} {p[1]} {int(w * .2)} {int(h * .6)} 1'); time.sleep(2); d = dau(); dung('BongActivity' not in tren(), 'vuốt mà thành bấm'); dung(d and d[0] <= 5 and d[1] > h * .5, f'{p} {d}'); return str(d)
 @thu('Bong bóng mượt: vừa bấm nút Home mà bấm bong bóng ngay thì vẫn mở, không hiện rồi tắt rồi mới hiện lại')
 def _():
-    import muot; kq = []  # Android 11 trở xuống giữ lệnh mở màn hình của app tới 5 giây sau khi bấm Home
+    import muot; kq = []  # Android 11 trở xuống giữ lệnh mở màn hình của app tới 5 giây sau khi bấm Home, không có cách tránh, chỉ được phép đợi mà không hiện rồi tắt
     for lan in ('khung còn sẵn', 'khung chưa có'):
         if lan == 'khung chưa có': sh(f'am force-stop {GOI}'); time.sleep(1); mo(); dung(co('Trang thử', giay=40)); dung(doi(lambda: tt()['bong'] == ['1'], 30), tt()['bong'])
         p = bay(LAN, MAY)
         if lan == 'khung còn sẵn': cham(*p); dungMo('z2:0:1'); time.sleep(1.5); sh('input keyevent 4'); dungThu(); time.sleep(1)
         nha(); time.sleep(.5); p = tamDau(); t = gio(); muot.quay(f"{RA}/quay-home-{'san' if 'còn' in lan else 'chua'}.mp4", 9, lambda: cham(*p), cho=.3); v = vetApp(t); print(f'   {lan}: {v}', flush=True)
-        dung(not any('không cho mở' in x for x in v) and sum('lộ khung thật' in x for x in v) == 1, f'{lan}: {v}'); m = next(int(x[1:].split()[0]) for x in v if 'lộ khung thật' in x); kq.append(f'{lan} {m} ms'); dungMo('z2:0:1'); dung('chưa' in lan or m < 3500, kq); sh('input keyevent 4'); dungThu()
+        dung(not any('không cho mở' in x for x in v) and sum('lộ khung thật' in x for x in v) == 1, f'{lan}: {v}'); m = next(int(x[1:].split()[0]) for x in v if 'lộ khung thật' in x); kq.append(f'{lan} {m} ms'); dungMo('z2:0:1'); dung(m < (6500 if SDK <= 30 else 3500), kq); sh('input keyevent 4'); dungThu()
     return ', '.join(kq)
 @thu('Bong bóng mượt: bấm đúp hay bấm vội vào khung đang nở thì không trúng app phía dưới')
 def _():
