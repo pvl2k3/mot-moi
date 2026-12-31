@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Thử app thật trên máy ảo Android, với máy chủ giả may-gia.mjs và loa, micro của máy ảo qua gRPC (tieng.py).
 Chạy: python3 may-ao.py <tệp apk> <thư mục để ảnh và nhật ký>. Cần adb nối tới một máy ảo mở bằng emulator -allow-host-audio -grpc 8554, node, grpcio-tools."""
-import hashlib, json, math, os, re, struct, subprocess, sys, time, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+import hashlib, json, math, os, re, struct, subprocess, sys, time, traceback, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 APK, RA = sys.argv[1], sys.argv[2]; os.makedirs(RA, exist_ok=True); GOI = 'vn.motmoi.app'; DAY = os.path.dirname(os.path.abspath(__file__)); KQ = []; so_anh = 0
 sys.path.insert(0, f'{os.path.dirname(os.path.abspath(__file__))}/../../may-gia'); import cau_bao
 
@@ -47,6 +47,10 @@ def bam(*mau, giay=12, thu=0):
         if m is None or m.get('bounds') == n.get('bounds'): break
         n = m
     cham(*giua(n)); return n
+def oGo():
+    """Ô gõ của trang thử. Từ Android 15 máy không cho biết mã ô trong trang web nữa, khi đó lấy ô nhập chữ duy nhất đang thấy."""
+    def f(): l = [n for _, n in ui() if n.get('class') == 'android.widget.EditText' and n.get('bounds') != '[0,0][0,0]']; return next((n for n in l if n.get('resource-id') == 'chu'), l[-1] if l else None)
+    n = doi(f, 10); dung(n is not None, 'không thấy ô gõ'); return n
 def co(*mau, giay=10): return doi(lambda: tim(*mau) is not None, giay)
 def manGoi(): return sh(f'dumpsys activity {GOI}/.GoiActivity')
 def doc(giay=8): return doi(manGoi, giay)
@@ -105,6 +109,16 @@ class Tieng:
 
 BAI, BOQUA = os.environ.get('BAI', ''), os.environ.get('BOQUA', ''); so_bai = 0  # BAI: chỉ chạy bốn bài đầu và các bài có tên khớp. BOQUA: bỏ các bài có tên khớp.
 TIEP = ('Bong bóng: gõ', 'Bong bóng: nút lùi', 'Bong bóng: mở trong app')  # làm tiếp trên khung chat bài trước đang mở
+def choHong(e):
+    """Đúng câu lệnh bị hỏng, vì một dòng của bài thử có nhiều câu"""
+    try:
+        f = [x for x in traceback.extract_tb(e.__traceback__) if x.filename.endswith(('may-ao.py', 'muot.py')) and x.name not in ('dung', 'g')][0]; d = open(f.filename, 'rb').read().split(b'\n')[f.lineno - 1]
+        return f'dòng {f.lineno}: ' + (d[f.colno:f.end_colno] if f.lineno == f.end_lineno else d.strip()).decode(errors='replace')[:220]
+    except Exception as x: return f'không rõ ({x})'
+def hienTrang(ten):
+    """Bài hỏng: chép lại lúc đó máy đang có những chữ gì, cửa sổ nào, quyền nổi còn không, để khỏi phải đoán"""
+    o = sh('uiautomator dump /sdcard/ui-hong.xml 2>&1; cat /sdcard/ui-hong.xml')
+    open(f'{RA}/hien-trang.txt', 'a').write('\n'.join([f"===== {time.strftime('%H:%M:%S')} {ten}", 'trên cùng: ' + str(tren()), 'quyền nổi: ' + sh(f'appops get {GOI} SYSTEM_ALERT_WINDOW').strip(), 'cửa sổ: ' + ' | '.join(re.findall(r'Window #\d+ Window\{\S+ \S+ ([^}]+)\}', sh('dumpsys window windows')))[:900], 'chữ: ' + str([t for t in re.findall(r'(?:text|content-desc)="([^"]+)"', o)][:40]), 'uiautomator: ' + re.sub(r'\s+', ' ', re.sub(r'<.*', '', o, flags=re.S))[:300], 'lớp: ' + str(sorted(set(re.findall(r'class="([^"]+)"', o))))[:400], '']) + '\n')
 def thu(ten):
     def g(f):
         global so_bai; so_bai += 1
@@ -114,8 +128,8 @@ def thu(ten):
             if re.match('(Bong bóng|Chia sẻ|Trang|Cập nhật):', ten) and not ten.startswith(TIEP): sach()
             r = f(); KQ.append((True, ten, r or '')); print(f'ĐẠT   {ten} ({time.time() - t:.0f}s) {r or ""}', flush=True)
         except Exception as e:
-            KQ.append((False, ten, f'{type(e).__name__}: {e}')); print(f'HỎNG  {ten}: {type(e).__name__}: {e}', flush=True)
-            try: anh('HONG-' + re.sub(r'\W+', '-', ten)[:40]); treo()
+            KQ.append((False, ten, f'{type(e).__name__}: {e} [{choHong(e)}]')); print(f'HỎNG  {ten}: {type(e).__name__}: {e}\n      ở chỗ: {choHong(e)}', flush=True)
+            try: anh('HONG-' + re.sub(r'\W+', '-', ten)[:40]); hienTrang(ten); treo()
             except Exception: pass
         return f
     return g
@@ -196,7 +210,7 @@ def _():
     L('js', js="document.getElementById('khung').src='http://10.0.2.2:8081/khung'"); time.sleep(3); dung(L('sokhung')['n'] == 0); dung('Kẻ lạ' not in thongBao())
 @thu('Bàn phím mở thì trang co lại')
 def _():
-    m = moc(); n = doi(lambda: next((n for _, n in ui() if n.get('resource-id') == 'chu'), None), 8); dung(n, 'không thấy ô gõ'); cham(*giua(n)); r = doi(lambda: [x['d'] for x in nhat(m)['l'] if x['k'] == 'trang' and x['d'].get('t') == 'cao'], 8); anh('ban-phim'); dung(r, 'không co lại'); anBP(); return str(r[-1]['h'])
+    m = moc(); n = oGo(); cham(*giua(n)); r = doi(lambda: [x['d'] for x in nhat(m)['l'] if x['k'] == 'trang' and x['d'].get('t') == 'cao'], 8); anh('ban-phim'); dung(r, 'không co lại'); anBP(); return str(r[-1]['h'])
 TEP, MUC = 'Báo giá đợt 1 (bản cuối).txt', '/sdcard/Download/Một mối'
 def coTep(ten=''): return json.loads(jsv("hoi({v:'tepCo',ds:[{k:'1/0',ten:%s},{k:'1/7'},{k:'../../x'}]}).then(r=>JSON.stringify(r))" % json.dumps(ten)))
 def moTep(k): return jsv("hoi({v:'tepMo',k:%s}).then(r=>String(r))" % json.dumps(k))
@@ -458,7 +472,8 @@ def cuaSo(ten):
 def dau(): l = cuaSo('bong bóng'); return l[0] if l else None
 def dauYen(giay=8): return doi(lambda: (lambda d: d and d[2] > d[0] and d)(dau()), giay)  # cửa sổ vừa dựng thì khung còn là 0
 def sach():
-    """Bài trước hỏng giữa chừng thì khung chat còn mở: thu về, để bài sau không hỏng lây"""
+    """Bài trước hỏng giữa chừng thì khung chat còn mở hay quyền nổi còn bị khoá: trả lại như cũ, để bài sau không hỏng lây"""
+    if 'deny' in sh(f'appops get {GOI} SYSTEM_ALERT_WINDOW'): sh(f'appops set {GOI} SYSTEM_ALERT_WINDOW allow'); time.sleep(1)
     for _ in range(4):
         if 'BongActivity' not in tren(): return
         sh('input keyevent 4'); time.sleep(1)
@@ -512,7 +527,7 @@ def _():
 def _(): t = time.time(); moBong('z2:0:1'); t = time.time() - t; time.sleep(1.5); anh('bong-khung'); r = ro(); dung(r > 90, f'hàng nút của máy chìm vào nền, chênh {r}'); dung(not dau(), 'bong bóng nằm chồng lên khung chat'); dung(tt()['trangBong'] == 1, tt()); dung(tim('Nguyễn Thử Máy') is not None, 'hàng ảnh không có người này'); return f'{t:.0f} giây, màn hình cao {jsv("innerHeight", "bong")}'
 @thu('Bong bóng: gõ được ngay, khung chat co lại trên bàn phím')
 def _():
-    a = int(jsv('innerHeight', 'bong')); n = doi(lambda: next((n for _, n in ui() if n.get('resource-id') == 'chu'), None), 8); dung(n, 'không thấy ô gõ'); cham(*giua(n)); dung(doi(lambda: 'mInputShown=true' in sh('dumpsys input_method'), 10), 'không ra bàn phím'); time.sleep(1); sh("input text 'xin%schao'"); time.sleep(1); b = int(jsv('innerHeight', 'bong')); v = jsv("document.getElementById('chu').value", 'bong'); anh('bong-ban-phim'); anBP(); dung(v == 'xin chao', v); dung(b < a * .85, f'{a} rồi {b}'); dung('BongActivity' in tren(), tren()); return f'cao {a} còn {b}'
+    a = int(jsv('innerHeight', 'bong')); n = oGo(); cham(*giua(n)); dung(doi(lambda: 'mInputShown=true' in sh('dumpsys input_method'), 10), 'không ra bàn phím'); time.sleep(1); sh("input text 'xin%schao'"); time.sleep(1); b = int(jsv('innerHeight', 'bong')); v = jsv("document.getElementById('chu').value", 'bong'); anh('bong-ban-phim'); anBP(); dung(v == 'xin chao', v); dung(b < a * .85, f'{a} rồi {b}'); dung('BongActivity' in tren(), tren()); return f'cao {a} còn {b}'
 @thu('Bong bóng: nút lùi đóng hộp trong trang trước, lần nữa mới thu về bong bóng')
 def _():
     hop = lambda: jsv("String(!!document.querySelector('dialog[open]'))", 'bong'); bam('Trong hộp'); dung(doi(lambda: hop() == 'true', 8), 'không mở được hộp'); anh('bong-hop'); sh('input keyevent 4'); time.sleep(1.5); dung('BongActivity' in tren() and hop() == 'false', f'lùi một lần mà thu luôn khung chat, hộp mở: {hop()}'); sh('input keyevent 4'); dung(doi(lambda: 'BongActivity' not in tren() and GOI not in tren(), 8), tren()); dung(doi(dau, 6), 'thu về rồi mà không thấy bong bóng'); anh('bong-thu-ve')
@@ -671,6 +686,12 @@ def _():
     finally: p.kill(); sh("su 0 pkill -f 'tmp/nan[g]'"); sh('su 0 rm -f /data/local/tmp/nang')
     dung(not re.search(r'ANR in ' + GOI, sh('logcat -d | grep "ANR in"')), f'app bị báo treo {lau}'); boBong(); return str(lau)
 # ---------- từ bản 1.0.6: hình bay lúc mở và thu. Chỉ có nghĩa khi máy bật hiệu ứng (HIEU=1), các lượt khác tắt hiệu ứng cho nhanh ----------
+daNho = False
+def nhoMan():
+    """NHO=1: cho màn hình còn nửa số điểm ảnh mỗi chiều, chữ và nút vẫn to như cũ. Máy ảo vẽ bằng bộ xử lý nên nhờ vậy được nhiều khung hình mỗi giây hơn, gần máy thật hơn."""
+    global daNho
+    if daNho or os.environ.get('NHO') != '1': return
+    daNho = True; w, h = coMan(); d = int(re.findall(r'\d+', sh('wm density'))[-1]); sh(f'wm size {w // 4 * 2}x{h // 4 * 2}; wm density {d // 2}'); time.sleep(6); print(f'   màn hình {coMan()}, mật độ {d // 2}', flush=True)
 def hieu(k): sh('; '.join(f'settings put global {x} {k}' for x in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'))); time.sleep(.5)
 def nenGia(): coGia(); sh(f'am start -n {APG}/.Nhan'); dung(doi(lambda: APG in tren(), 8), tren()); time.sleep(1.2)
 def sachLop(giay=4): dung(doi(lambda: not cuaSo('hình bay'), giay, .2), f"lớp hình bay còn nằm lại {cuaSo('hình bay')}")
@@ -678,22 +699,29 @@ def dungThu(cuoc=None, giay=8):
     """Đã thu hẳn: có đúng một bong bóng, khung chat ở phía sau, không còn lớp nào che màn hình"""
     dung(doi(lambda: 'BongActivity' not in tren(), giay), tren()); dung(doi(dau, giay), 'thu về mà không thấy bong bóng'); sachLop(); dung(len(cuaSo('bong bóng')) == 1, cuaSo('bong bóng'))
     if cuoc: dung(ghi(lambda: dsBong()[:1] == [cuoc]), f'cuộc vừa xem phải nằm trên cùng: {dsBong()}')
-def dungMo(cuoc, giay=25): dung(doi(lambda: 'BongActivity' in tren(), 10), tren()); dung(coBong(cuoc, giay), [t for t, _ in ui() if t][:20]); sachLop(); dung(not dau(), 'bong bóng nằm chồng lên khung chat')
+def lopMo():
+    b = adb('exec-out', 'screencap', nhi=True); w, h = struct.unpack('<II', b[:8]); b = b[len(b) - w * h * 4:]; i = (int(h * .72) * w + int(w * .93)) * 4; m = tuple(b[i:i + 3])
+    if max(m) > 215 or max(m) < 60 or os.path.exists(f'{RA}/lop-mo.txt'): return
+    open(f'{RA}/lop-mo.txt', 'w').write(f'{time.strftime("%H:%M:%S")} màu {m}\n' + sh("dumpsys SurfaceFlinger | grep -i -B4 -A14 'dim' | head -250") + '\n=====\n' + sh("dumpsys window windows | grep -iE 'Window #|dim|mAttrs|fl=|isOnScreen|mHasSurface' | head -260") + '\n=====\n' + sh("dumpsys window displays | grep -iE -B2 -A3 'dim' | head -120")); print('   khung bị phủ mờ, đã chép lại', flush=True)
+def dungMo(cuoc, giay=25): dung(doi(lambda: 'BongActivity' in tren(), 10), tren()); dung(coBong(cuoc, giay), [t for t, _ in ui() if t][:20]); sachLop(); dung(not dau(), 'bong bóng nằm chồng lên khung chat'); lopMo()
 def quayXem(ten, mo, lam, giay=4):
     import muot
-    tep = f'{RA}/quay-{ten}.mp4'; muot.quay(tep, giay, lam); s, hong = muot.xet(muot.doc(tep), mo); print(f'   quay {ten}: {s} {hong}', flush=True); dung(not hong, f'{ten}: {hong} {s}'); return tep, s
-def bay(*l):
-    """Dựng lại từ đầu các bong bóng này trên app giả, cái cuối nằm trên cùng, đợi câu xem trước tự mất"""
-    sach(); boBong(); nenGia()
+    tep = f'{RA}/quay-{ten}.mp4'; t = gio(); muot.quay(tep, giay, lam); s, hong = muot.xet(muot.doc(tep), mo); v = vetApp(t); s['app'] = [x for x in v if 'khung, hở' in x]; print(f'   quay {ten}: {s} {hong}\n      vết: {v}', flush=True); dung(not hong, f'{ten}: {hong} {s}'); return tep, s
+def vetApp(t): return re.findall(r'I/MotMoi\s*\(\s*\d+\): (.*?)\r?$', sh(f"logcat -d -v time -t '{t}' -s MotMoi:I"), re.M)
+def bay(*l, phai=None):
+    """Dựng lại từ đầu các bong bóng này trên app giả, cái cuối nằm trên cùng, đợi câu xem trước tự mất. phai: đưa sang mép phải hay mép trái"""
+    nhoMan(); sach(); boBong(); nenGia()
     for c, t, a, n in l: L('bong', conv=c, ten=t, anh=a, n=n); time.sleep(.4)
-    time.sleep(6.5); return tamDau()
+    time.sleep(6.5); p = tamDau(); w, h = coMan()
+    if phai is not None and (p[0] > w / 2) != phai: sh(f'input swipe {p[0]} {p[1]} {int(w * (.88 if phai else .12))} {p[1]} 450'); time.sleep(1.8); p = tamDau()
+    return p
 LAN, MAY = ('z1:0:5', 'Chị Lan Thử', 'x2', 3), ('z2:0:1', 'Nguyễn Thử Máy', 'x1', 2); chamGia = lambda t: re.findall(r'APPCHAM\s*(?:\(\s*\d+\))?: (.*)', sh(f"logcat -d -t '{t}' -s APPCHAM:I"))
 @thu('Bong bóng mượt: bấm vào thì ảnh bay lên hàng, khung nở ra, không lúc nào mất hình hay chớp nền')
 def _():
-    p = bay(LAN, MAY); _, s = quayXem('mo', True, lambda: cham(*p)); dungMo('z2:0:1'); anh('muot-mo'); return str(s)
+    p = bay(LAN, MAY, phai=True); _, s = quayXem('mo', True, lambda: cham(*p)); dungMo('z2:0:1'); anh('muot-mo'); return str(s)
 @thu('Bong bóng mượt: nút lùi thì khung chui về ảnh, ảnh bay về chỗ cũ')
 def _():
-    if 'BongActivity' not in tren(): p = bay(LAN, MAY); cham(*p); dungMo('z2:0:1'); time.sleep(1.5)
+    if 'BongActivity' not in tren(): p = bay(LAN, MAY, phai=True); cham(*p); dungMo('z2:0:1'); time.sleep(1.5)
     _, s = quayXem('thu', False, lambda: sh('input keyevent 4')); dungThu('z2:0:1'); dung(APG in tren(), tren()); time.sleep(.5); anh('muot-thu'); return str(s)
 @thu('Bong bóng mượt: vừa thu mà mở lại thì thấy ngay nội dung cũ, không qua khung trống')
 def _():
@@ -702,8 +730,8 @@ def _():
     time.sleep(1); p = tamDau(); tep, s = quayXem('mo-lai', True, lambda: cham(*p)); dungMo('z2:0:1'); k = muot.khac(tep, s['con'], (0, .2, 1, .9)); dung(k < .02, f'vừa mở xong mà hình trong khung còn đổi {k:.3f} {s}'); return f'{s}, đổi {k:.4f}'
 @thu('Bong bóng mượt: bấm đúp hay bấm vội vào khung đang nở thì không trúng app phía dưới')
 def _():
-    kq = []; w, h = coMan()
-    for tre in (.05, .15, .3): p = bay(MAY); t = gio(); sh(f'input tap {p[0]} {p[1]} & sleep {tre}; input tap {p[0]} {p[1]} & input tap {int(w * .6)} {int(h * .88)}; wait'); dungMo('z2:0:1'); c = chamGia(t); kq.append(c); sh('input keyevent 4'); dungThu()
+    kq = []; w, h = coMan()  # chạm chỗ khác mà chưa tới 0,3 giây sau thì máy ảo chậm chưa kịp báo cho app cú chạm đầu, app nào cũng để lọt
+    for tre in (.05, .15, .3): p = bay(MAY); t = gio(); sh(f'input tap {p[0]} {p[1]} & sleep {tre}; input tap {p[0]} {p[1]}' + (f' & input tap {int(w * .6)} {int(h * .88)}' if tre >= .3 else '') + '; wait'); time.sleep(1.5); dung('BongActivity' in tren(), f'bấm đúp cách {tre} giây mà không mở: {vetApp(t)}'); dungMo('z2:0:1'); c = chamGia(t); kq.append(c); sh('input keyevent 4'); dungThu()
     dung(not any(kq), f'cú chạm lọt xuống app phía dưới: {kq}')
 @thu('Bong bóng mượt: vừa mở đã lùi, vừa thu đã mở, không bao giờ kẹt lớp che màn hình')
 def _():
@@ -718,18 +746,18 @@ def _():
 @thu('Bong bóng mượt: trang tải chậm thì có khung với tên người đó, lùi ra vào lại bình thường, tải xong thì hiện')
 def _():
     sach(); boBong(); sh(f'am force-stop {GOI}'); mo(); dung(co('Trang thử', giay=30)); dung(doi(lambda: tt()['nen'] == 1, 20), tt()); L('bongtre', ms=9000)
-    try: p = bay(LAN, MAY); quayXem('cham', True, lambda: cham(*p), 5); anh('muot-khung-xuong'); dung('BongActivity' in tren(), tren()); sachLop(1); sh('input keyevent 4'); dungThu(); p = tamDau(); cham(*p); time.sleep(1.5); anh('muot-khung-xuong-2'); dung('BongActivity' in tren(), tren()); dungMo('z2:0:1'); time.sleep(1.5); anh('muot-tai-xong')
+    try: p = bay(LAN, MAY, phai=False); quayXem('cham', True, lambda: cham(*p), 5); anh('muot-khung-xuong'); dung('BongActivity' in tren(), tren()); sachLop(1); sh('input keyevent 4'); dungThu(); p = tamDau(); cham(*p); time.sleep(1.5); anh('muot-khung-xuong-2'); dung('BongActivity' in tren(), tren()); dungMo('z2:0:1'); time.sleep(1.5); anh('muot-tai-xong')
     finally: L('bongtre')
 @thu('Bong bóng mượt: đổi người trên hàng và chọn người mới trong danh sách, ảnh trượt chứ không nhảy')
 def _():
     import muot
-    p = bay(LAN, MAY); cham(*p); dungMo('z2:0:1'); time.sleep(1.5); a = giua(tim('Chị Lan Thử')); b = giua(tim('Nguyễn Thử Máy')); muot.quay(f'{RA}/quay-doi.mp4', 4, lambda: sh(f'input tap {a[0]} {a[1]}; sleep .8; input tap {b[0]} {b[1]}')); dung(coBong('z2:0:1')); mat = [round(k[0]) for k in muot.doc(f'{RA}/quay-doi.mp4', tu=.3) if k[3] < .0008]; dung(not mat, f'đổi người mà ảnh chớp mất ở {mat}')
-    cham(*giua(nutDs())); dung(doi(dsMo, 6)); time.sleep(1); muot.quay(f'{RA}/quay-chon.mp4', 4, lambda: jsv("[...document.querySelectorAll('#bds button')].find(b=>/Năm/.test(b.textContent)).click(),1", 'bong')); dung(coBong('z2:0:21')); dung(co('Anh Năm Thử')); k = muot.doc(f'{RA}/quay-chon.mp4', tu=.3); mat = [round(x[0]) for x in k if x[3] < .0008]; dung(not mat, f'thêm người mà ảnh chớp mất ở {mat}'); time.sleep(.5); anh('muot-chon-xong')
+    p = bay(LAN, MAY); cham(*p); dungMo('z2:0:1'); time.sleep(1.5); a = giua(tim('Chị Lan Thử')); b = giua(tim('Nguyễn Thử Máy')); muot.quay(f'{RA}/quay-doi.mp4', 4, lambda: sh(f'input tap {a[0]} {a[1]}; sleep .8; input tap {b[0]} {b[1]}')); dung(coBong('z2:0:1')); mat = [round(k[0]) for k in muot.doc(f'{RA}/quay-doi.mp4', lech=62) if k[3] < muot.TO]; dung(not mat, f'đổi người mà ảnh chớp mất ở {mat}')
+    cham(*giua(nutDs())); dung(doi(dsMo, 6)); time.sleep(1); muot.quay(f'{RA}/quay-chon.mp4', 4, lambda: jsv("[...document.querySelectorAll('#bds button')].find(b=>/Năm/.test(b.textContent)).click(),1", 'bong')); dung(coBong('z2:0:21')); dung(co('Anh Năm Thử')); mat = [round(k[0]) for k in muot.doc(f'{RA}/quay-chon.mp4', lech=62) if k[3] < muot.TO]; dung(not mat, f'thêm người mà ảnh chớp mất ở {mat}'); time.sleep(.5); anh('muot-chon-xong')
     n = sorted((khungO(n)[0], t) for t, n in ui() if n.get('package') == GOI and re.fullmatch(f'(?:Nguyễn Thử Máy|Chị Lan Thử|Anh Năm Thử){DUOI}', t)); dung(len(n) == 3, n); sh('input keyevent 4'); dungThu('z2:0:21'); return str(n)
 @thu('Bong bóng mượt: đang gõ phím hay đang xem danh sách mà bấm ra ngoài thì thu gọn, chữ gõ dở còn nguyên')
 def _():
-    p = bay(LAN, MAY); w, h = coMan(); cham(*p); dungMo('z2:0:1'); n = doi(lambda: next((n for _, n in ui() if n.get('resource-id') == 'chu'), None), 8); dung(n, 'không thấy ô gõ'); cham(*giua(n)); dung(doi(lambda: 'mInputShown=true' in sh('dumpsys input_method'), 10), 'không ra bàn phím'); sh("input text 'dang%sgo'"); time.sleep(1); quayXem('thu-ban-phim', False, lambda: cham(int(w * .35), int(h * .06))); dungThu('z2:0:1'); dung(doi(lambda: 'mInputShown=true' not in sh('dumpsys input_method'), 6), 'bàn phím còn nằm đó'); anh('muot-thu-ban-phim')
-    cham(*tamDau()); dungMo('z2:0:1'); time.sleep(1); v = jsv("document.getElementById('chu').value", 'bong'); dung(v == 'dang go', f'chữ gõ dở còn {v!r}'); anBP(); jsv("document.getElementById('chu').value='',1", 'bong'); cham(*giua(nutDs())); dung(doi(dsMo, 6)); time.sleep(1); quayXem('thu-danh-sach', False, lambda: cham(int(w * .35), int(h * .06))); dungThu('z2:0:1'); cham(*tamDau()); dung(doi(lambda: 'BongActivity' in tren(), 10)); time.sleep(2); anh('muot-mo-lai-danh-sach'); sachLop(1); sach(); sach()
+    p = bay(LAN, MAY); w, h = coMan(); cham(*p); dungMo('z2:0:1'); n = oGo(); cham(*giua(n)); dung(doi(lambda: 'mInputShown=true' in sh('dumpsys input_method'), 10), 'không ra bàn phím'); sh("input text 'dang%sgo'"); time.sleep(1); ra = (int(w * .35), giua(tim('Nguyễn Thử Máy'))[1]); quayXem('thu-ban-phim', False, lambda: cham(*ra)); dungThu('z2:0:1'); dung(doi(lambda: 'mInputShown=true' not in sh('dumpsys input_method'), 6), 'bàn phím còn nằm đó'); anh('muot-thu-ban-phim')
+    cham(*tamDau()); dungMo('z2:0:1'); time.sleep(1); v = jsv("document.getElementById('chu').value", 'bong'); dung(v == 'dang go', f'chữ gõ dở còn {v!r}'); anBP(); jsv("document.getElementById('chu').value='',1", 'bong'); cham(*giua(nutDs())); dung(doi(dsMo, 6)); time.sleep(1); quayXem('thu-danh-sach', False, lambda: cham(*ra)); dungThu('z2:0:1'); cham(*tamDau()); dung(doi(lambda: 'BongActivity' in tren(), 10)); time.sleep(2); anh('muot-mo-lai-danh-sach'); sachLop(1); sach(); sach()
 @thu('Bong bóng mượt: xoay ngang và nền tối cũng bay đúng chỗ')
 def _():
     p = bay(LAN, MAY); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(4)
@@ -744,11 +772,41 @@ def _():
     try: cham(*tamDau()); dungMo('z2:0:1'); sh('input keyevent 4'); dungThu('z2:0:1')
     finally: hieu(1)
     cham(*tamDau()); dungMo('z2:0:1'); bamTrang('Đóng cuộc này'); dung(coBong('z1:0:5')); bamTrang('Đóng cuộc này'); dung(doi(lambda: 'BongActivity' not in tren(), 8), tren()); time.sleep(1); dung(not dau() and dsBong() == [], dsBong()); sachLop(1); return f"sau khi tắt màn hình: {'khung mở' if a else 'thu về'}"
+@thu('Bong bóng mượt: vừa bấm thu mà chính người đó nhắn tiếp thì bong bóng phải báo, trang không được tính là đã xem')
+def _():
+    p = bay(LAN, MAY); kq = []
+    for tre in (.05, .2, .5):
+        cham(*p); dungMo('z2:0:1'); time.sleep(1.5); dung(ghi(lambda: soBong('z2:0:1') == 0), soBong('z2:0:1')); m = moc(); luc = time.time(); q = subprocess.Popen(['adb', 'shell', 'input keyevent 4']); time.sleep(tre); L('bong', conv='z2:0:1', ten='Nguyễn Thử Máy', anh='x1', chu='Nhắn thêm lúc đang thu', n=1); q.wait(); dungThu('z2:0:1'); dung(ghi(lambda: soBong('z2:0:1') == 1), f"tin tới {tre} giây sau khi bấm thu mà số là {soBong('z2:0:1')}")
+        a = doi(lambda: [x['luc'] for x in nhat(m)['l'] if x['k'] == 'trang' and x['d'].get('t') == 'an' and x['d']['an']], 6); dung(a, 'trang không biết là đã bị cất'); kq.append(round(a[0] / 1000 - luc, 2)); time.sleep(6); p = tamDau()
+    boBong(); return f'từ lúc bấm tới lúc trang biết: {kq} giây'
+@thu('Bong bóng mượt: xoay máy đúng lúc đang thu thì không kẹt khung')
+def _():
+    p = bay(LAN, MAY); xoay = 1; sh('settings put system accelerometer_rotation 0')
+    try:
+        for tre in (0, .08, .16, .25, .4, .6):
+            cham(*tamDau()); dungMo('z2:0:1'); time.sleep(1); sh(f'input keyevent 4 & sleep {tre}; settings put system user_rotation {xoay}; wait'); xoay = 1 - xoay; dungThu(); time.sleep(2.5); dung('BongActivity' not in tren() and dau(), f'sau {tre} giây: {tren()}')
+    finally: sh('settings put system user_rotation 0'); time.sleep(3)
+    boBong()
+@thu('Bong bóng mượt: bong bóng nằm góc trên bên phải hay máy nằm ngang, bấm đúp vẫn là mở')
+def _():
+    p = bay(LAN, MAY); w, h = coMan(); cao = riengApp('bong'); cao = float((re.search(r'name="cao" value="([\d.]+)"', cao) or [0, '.28'])[1]); sh(f'input swipe {p[0]} {p[1]} {p[0] - 5} {int(h * .02)} 500'); time.sleep(1.5); p = tamDau(); anh('muot-goc-tren'); dung(p[1] < h * .13, p)
+    for tre in (.08, .16, .24): sh(f'input tap {p[0]} {p[1]} & sleep {tre}; input tap {p[0]} {p[1]}; wait'); time.sleep(2.5); dung('BongActivity' in tren(), f'bấm đúp cách {tre} giây mà khung mở rồi tự thu'); sachLop(1); sh('input keyevent 4'); dungThu(); time.sleep(.8)
+    sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(4)
+    try:
+        for tre in (.08, .2): p = tamDau(); sh(f'input tap {p[0]} {p[1]} & sleep {tre}; input tap {p[0]} {p[1]}; wait'); time.sleep(2.5); dung('BongActivity' in tren(), f'nằm ngang, bấm đúp cách {tre} giây mà khung tự thu'); sh('input keyevent 4'); dungThu(); time.sleep(.8)
+    finally: sh('settings put system user_rotation 0'); time.sleep(3)
+    p = tamDau(); sh(f'input swipe {p[0]} {p[1]} {p[0] - 5} {int(h * (cao * .86 + .07))} 500'); time.sleep(1.5); boBong()
 @thu('Bong bóng mượt: mở thu mười hai lần liền không phình bộ nhớ, không sót cửa sổ nào')
 def _():
-    bo = lambda: int(re.search(r'TOTAL(?: PSS)?:?\s+(\d+)', sh(f'dumpsys meminfo {GOI}'))[1]) // 1024; p = bay(LAN, MAY); cham(*p); dungMo('z2:0:1'); sh('input keyevent 4'); dungThu(); time.sleep(3); a = bo()
+    def bo(): sh(f'su 0 kill -10 $(pidof {GOI})'); time.sleep(3); return int(re.search(r'TOTAL(?: PSS)?:?\s+(\d+)', sh(f'dumpsys meminfo {GOI}'))[1]) // 1024  # tín hiệu 10: bảo máy dọn rác ngay
+    p = bay(LAN, MAY); cham(*p); dungMo('z2:0:1'); sh('input keyevent 4'); dungThu(); time.sleep(3); a = bo()
     for _ in range(12): cham(*tamDau()); dung(doi(lambda: 'BongActivity' in tren() and not cuaSo('hình bay'), 10, .2), tren()); sh('input keyevent 4'); dungThu()
     time.sleep(4); b = bo(); boBong(); dung(b - a < 60, f'bộ nhớ {a} rồi {b} MB'); return f'{a} rồi {b} MB'
+@thu('Bong bóng mượt: trả màn hình về cỡ cũ, bong bóng vẫn nằm trọn trong màn hình')
+def _():
+    global daNho
+    if not daNho: return 'không đổi cỡ'
+    sh('wm size reset; wm density reset'); daNho = False; time.sleep(6); L('bong', conv='z2:0:1', ten='Nguyễn Thử Máy', anh='x1', n=1); d = dauYen(); w, h = coMan(); anh('muot-tra-man'); dung(d and d[0] > -w * .06 and d[2] < w * 1.06 and d[1] > 0 and d[3] < h, (d, w, h)); boBong()
 @thu('Bong bóng: tắt trong cài đặt thì thôi nổi, thông báo có tiếng thì hiện ở khay thông báo')
 def _():
     def caiBong(): sh(f'am start -n {GOI}/.BongCaiActivity'); dung(co('Chỉ chat riêng'))

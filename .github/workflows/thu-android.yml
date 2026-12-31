@@ -19,6 +19,7 @@ jobs:
       BAI: ${{ matrix.phan == 'gon' && '^Bong bóng:.(đang ở app khác|kéo riêng|nhấn giữ|chọn được|máy chủ bản cũ chưa|máy đang ghi)' || matrix.phan == 'moi' && '^(Bong bóng|Chia sẻ|Trang|Cập nhật):' || matrix.phan == 'len' && '^Cập nhật:' || matrix.phan == 'muot' && '^Bong bóng( mượt)?:' || '' }}
       BOQUA: ${{ matrix.phan == 'cu' && '^(Bong bóng|Bong bóng mượt|Chia sẻ|Trang|Cập nhật):' || '' }}
       HIEU: ${{ matrix.phan == 'muot' && '1' || '0' }}
+      NHO: ${{ matrix.phan == 'muot' && matrix.api != 30 && matrix.api != 34 && '1' || '0' }}
       KHO_THU: ${{ github.workspace }}/${{ matrix.phan == 'len' && 'kho-len' || 'kho' }}
       CAC_BAN: ${{ matrix.phan == 'len' && '1.0.5,1.0.6,1.0.7' || '1.0.6,1.0.7,1.0.8' }}
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
@@ -55,7 +56,7 @@ jobs:
               try: a = Image.open(f).convert('RGB'); a.thumbnail((1000, 1000)); o = io.BytesIO(); a.save(o, 'JPEG', quality=62); them(os.path.basename(f)[:-3] + 'jpg', o.getvalue())
               except Exception as e: print(f, e)
           for f in sorted(glob.glob('ket-qua/quay-*.mp4')): them(os.path.basename(f), open(f, 'rb').read()[:3000000])
-          for f in ['ket-qua/ket-qua.txt', 'ket-qua/nhat-ky-app.txt', 'ket-qua/may-chu.json', 'ket-qua/treo.txt']:
+          for f in ['ket-qua/ket-qua.txt', 'ket-qua/nhat-ky-app.txt', 'ket-qua/may-chu.json', 'ket-qua/treo.txt', 'ket-qua/hien-trang.txt', 'ket-qua/lop-mo.txt']:
               if os.path.exists(f): them(os.path.basename(f), open(f, 'rb').read()[-400000:])
           t.close(); s = base64.b64encode(b.getvalue()).decode(); print('ANH-DAU'); [print('ANH:' + s[i:i + 4000]) for i in range(0, len(s), 4000)]; print('ANH-CUOI')
           P
