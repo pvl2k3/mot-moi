@@ -3,10 +3,12 @@
 import subprocess, time
 LAM = (40, 150, 220)
 
-def quay(ra, giay, lam, cho=1.3):
-    """Quay giay giây, đợi máy quay chạy rồi mới làm việc cần quay. Trả lại kết quả của lam."""
-    c = 'su 0 rm -f /sdcard/quay.mp4; w=$(wm size | tail -1 | grep -o "[0-9]*x[0-9]*"); a=${w%x*}; b=${w#*x}; r=$(dumpsys input | grep -m1 -oE "SurfaceOrientation: [0-9]" | grep -o "[0-9]$"); [ "$r" = 1 -o "$r" = 3 ] && { t=$a; a=$b; b=$t; }; c=4; [ $((a < b ? a : b)) -lt 700 ] && c=2; ' f'screenrecord --size $((a / c * 2))x$((b / c * 2)) --bit-rate 6000000 --time-limit {giay} /sdcard/quay.mp4'
-    p = subprocess.Popen(['adb', 'shell', c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT); time.sleep(cho); r = lam(); loi = p.communicate(timeout=giay + 40)[0].decode('utf-8', 'replace').strip(); time.sleep(.5)
+def quay(ra, giay, lam, cho=.6):
+    """Quay giay giây (cộng 2 giây cho máy quay khởi động), đợi tệp phim có dữ liệu (máy quay đã chạy) rồi mới làm việc cần quay. Trả lại kết quả của lam."""
+    giay += 2; c = 'su 0 rm -f /sdcard/quay.mp4; w=$(wm size | tail -1 | grep -o "[0-9]*x[0-9]*"); a=${w%x*}; b=${w#*x}; r=$(dumpsys input | grep -m1 -oE "SurfaceOrientation: [0-9]" | grep -o "[0-9]$"); [ "$r" = 1 -o "$r" = 3 ] && { t=$a; a=$b; b=$t; }; c=4; [ $((a < b ? a : b)) -lt 700 ] && c=2; ' f'screenrecord --size $((a / c * 2))x$((b / c * 2)) --bit-rate 6000000 --time-limit {giay} /sdcard/quay.mp4'
+    p = subprocess.Popen(['adb', 'shell', c], stdout=subprocess.PIPE, stderr=subprocess.STDOUT); het = time.time() + 5
+    while time.time() < het and (subprocess.run(['adb', 'shell', 'stat -c %s /sdcard/quay.mp4 2>/dev/null'], capture_output=True, text=True).stdout.strip() or '0') == '0': time.sleep(.1)
+    time.sleep(cho); r = lam(); loi = p.communicate(timeout=giay + 40)[0].decode('utf-8', 'replace').strip(); time.sleep(.5)
     k = subprocess.run(['adb', 'pull', '/sdcard/quay.mp4', ra], capture_output=True, text=True)
     if k.returncode: raise AssertionError(f'không quay được màn hình: {loi} {k.stderr}')
     return r

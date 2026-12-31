@@ -720,7 +720,8 @@ def dungThu(cuoc=None, giay=8):
 def dungMo(cuoc, giay=25): dung(doi(lambda: 'BongActivity' in tren(), 10), tren()); dung(coBong(cuoc, giay), [t for t, _ in ui() if t][:20]); sachLop(); dung(not dau(), 'bong bóng nằm chồng lên khung chat')
 def quayXem(ten, mo, lam, giay=4, lech=34):
     import muot
-    tep = f'{RA}/quay-{ten}.mp4'; t = gio(); muot.quay(tep, giay, lam); s, hong = muot.xet(muot.doc(tep, lech=lech), mo); v = vetApp(t); s['app'] = [x for x in v if 'khung, hở' in x]; print(f'   quay {ten}: {s} {hong}\n      vết: {v}', flush=True); dung(not hong, f'{ten}: {hong} {s}'); return tep, s
+    tep = f'{RA}/quay-{ten}.mp4'; t = gio(); muot.quay(tep, giay + (2 if SDK <= 29 else 0), lam)  # lệnh chạm của máy ảo Android 10 có khi hơn 2 giây mới tới
+    s, hong = muot.xet(muot.doc(tep, lech=lech), mo); v = vetApp(t); s['app'] = [x for x in v if 'khung, hở' in x]; print(f'   quay {ten}: {s} {hong}\n      vết: {v}', flush=True); dung(not hong, f'{ten}: {hong} {s}'); return tep, s
 def bay(*l, phai=None):
     """Dựng lại từ đầu các bong bóng này trên app giả, cái cuối nằm trên cùng, đợi câu xem trước tự mất. phai: đưa sang mép phải hay mép trái"""
     nhoMan(); sach(); boBong(); nenGia()
@@ -744,16 +745,19 @@ def _():
         t = gio(); cham(*tamDau()); dungMo('z2:0:1'); time.sleep(1.5); sh('input keyevent 4'); dungThu()
         if any('chụp khung chat' in x and 'bỏ' not in x for x in vetApp(t)): break
     else: return 'máy ảo chậm quá, bốn lần đều không chụp kịp, không thử được'
-    time.sleep(1); p = tamDau(); t = gio(); tep, s = quayXem('mo-lai', True, lambda: cham(*p)); dungMo('z2:0:1'); k = min(muot.khac(tep, s['con'] - i, (0, .2, 1, .9)) for i in range(3)); dung('+' in ''.join(vetApp(t)) and any(x.endswith(' có hình lần trước') for x in vetApp(t)), f'app không dùng hình lần trước: {vetApp(t)}'); dung(k < .02, f'vừa mở xong mà hình trong khung còn đổi {k:.3f} {s}'); return f'{s}, đổi {k:.4f}'
+    time.sleep(1); p = tamDau(); t = gio(); tep, s = quayXem('mo-lai', True, lambda: cham(*p)); dungMo('z2:0:1'); k = min(muot.khac(tep, s['con'] - i, (0, .2, 1, .9)) for i in range(3)); dung('+' in ''.join(vetApp(t)) and any(' ms có hình lần trước' in x for x in vetApp(t)), f'app không dùng hình lần trước: {vetApp(t)}'); dung(k < .02, f'vừa mở xong mà hình trong khung còn đổi {k:.3f} {s}'); sh('input keyevent 4'); dungThu(); dung(APG in tren(), f'thu khung lại mà không về app đang dùng: {tren()}'); return f'{s}, đổi {k:.4f}'
+@thu('Bong bóng mượt: vuốt cực nhanh thì bong bóng vẫn theo tới chỗ nhấc tay, không bị tính là bấm')
+def _():
+    p = bay(LAN, MAY, phai=True); w, h = coMan(); sh(f'input swipe {p[0]} {p[1]} {int(w * .2)} {int(h * .6)} 1'); time.sleep(2); d = dau(); dung('BongActivity' not in tren(), 'vuốt mà thành bấm'); dung(d and d[0] <= 5 and d[1] > h * .5, f'{p} {d}'); return str(d)
 @thu('Bong bóng mượt: vừa bấm nút Home mà bấm bong bóng ngay thì vẫn mở, không hiện rồi tắt rồi mới hiện lại')
 def _():
-    import muot; kq = []  # Android 11 trở xuống giữ lệnh mở màn hình của app tới 5 giây sau khi bấm Home
+    import muot; kq = []  # Android 11 trở xuống giữ lệnh mở màn hình của app tới 5 giây sau khi bấm Home, không có cách tránh, chỉ được phép đợi mà không hiện rồi tắt
     for lan in ('khung còn sẵn', 'khung chưa có'):
         if lan == 'khung chưa có': sh(f'am force-stop {GOI}'); time.sleep(1); mo(); dung(co('Trang thử', giay=40)); dung(doi(lambda: tt()['bong'] == ['1'], 30), tt()['bong'])
         p = bay(LAN, MAY)
         if lan == 'khung còn sẵn': cham(*p); dungMo('z2:0:1'); time.sleep(1.5); sh('input keyevent 4'); dungThu(); time.sleep(1)
-        nha(); time.sleep(1); p = tamDau(); t = gio(); muot.quay(f"{RA}/quay-home-{'san' if 'còn' in lan else 'chua'}.mp4", 9, lambda: cham(*p), cho=.8); v = vetApp(t); print(f'   {lan}: {v}', flush=True)
-        dung(not any('không cho mở' in x for x in v) and sum('lộ khung thật' in x for x in v) == 1, f'{lan}: {v}'); m = next(int(x[1:].split()[0]) for x in v if 'lộ khung thật' in x); kq.append(f'{lan} {m} ms'); dungMo('z2:0:1'); dung('chưa' in lan or m < 3500, kq); sh('input keyevent 4'); dungThu()
+        nha(); time.sleep(.5); p = tamDau(); t = gio(); muot.quay(f"{RA}/quay-home-{'san' if 'còn' in lan else 'chua'}.mp4", 9, lambda: cham(*p), cho=.3); v = vetApp(t); print(f'   {lan}: {v}', flush=True)
+        dung(not any('không cho mở' in x for x in v) and sum('lộ khung thật' in x for x in v) == 1, f'{lan}: {v}'); m = next(int(x[1:].split()[0]) for x in v if 'lộ khung thật' in x); kq.append(f'{lan} {m} ms'); dungMo('z2:0:1'); dung(m < (6500 if SDK <= 30 else 3500), kq); sh('input keyevent 4'); dungThu()
     return ', '.join(kq)
 @thu('Bong bóng mượt: bấm đúp hay bấm vội vào khung đang nở thì không trúng app phía dưới')
 def _():
@@ -932,6 +936,7 @@ def _(): mo(); dung(co('Trang thử', giay=30)); moTay('z2:0:8', 'Chị Mai Th�
 # ---------- từ bản 1.0.7: Google đánh thức app đã đóng (Day.java), khỏi phải chạy nền kèm một dòng thông báo nằm mãi. Cần máy ảo có dịch vụ Google Play và ra được Internet. ----------
 DONG_NEN = 'Đang nối với máy chủ'
 def day(**p): return L('day', **p)
+def daygui(k, d, **p): return json.load(urllib.request.urlopen('http://127.0.0.1:8081/daygui?' + urllib.parse.urlencode({'k': k, 'd': d, **p}), timeout=30))
 def dongHan(giay=20):
     """App bị dọn hẳn khỏi bộ nhớ như máy vẫn làm, khác với bấm Buộc dừng (Buộc dừng thì Android cấm mọi thứ đánh thức app cho tới khi chủ máy mở lại)"""
     nha(); time.sleep(1.5)
@@ -946,6 +951,18 @@ def cheB(): return doi(lambda: DONG_NEN not in thongBao() and not re.search(r'\.
 def goiDay(giay=25, **p):
     """Gọi tới lúc app đã đóng, trả về số giây tới lúc đổ chuông"""
     m = moc(); t = time.time(); L('goitoi', **p); r = doi(lambda: 'Đang gọi Zalo tới' in thongBao(), giay, .15); t = time.time() - t; dung(r, 'không đổ chuông; ' + str([x for x in nhat(m)['l'] if x['k'] in ('day gui', 'day/nhan', 'cuocgoi/reo')])); l = reo(m); dung(l and l[0]['duong'] == 'day', f'không phải Google đánh thức: {l}'); dung(len(l) == 1, f'reo hai lần: {l}'); return t
+def donTB():
+    """Gỡ hết thông báo của app. Android 16 gom từ vài cái trở lên thành một nhóm, bấm vào nhóm thì chỉ mở app chứ không ra trang của từng cái."""
+    sh(f'su 0 service call notification 1 s16 {GOI} i32 0'); return doi(lambda: 'Cuộc gọi nhỡ từ' not in thongBao().split('Notification List')[-1].split('mSoundNotificationKey')[0].split('mArchive')[0], 5)
+def dangKeu():
+    """Máy có đang phát chuông cuộc gọi không, hỏi thẳng hệ thống nên không phụ thuộc card tiếng của máy ảo"""
+    return re.search(r'USAGE_NOTIFICATION_RINGTONE[^\n]*state:started|state:started[^\n]*USAGE_NOTIFICATION_RINGTONE', sh('dumpsys audio')) is not None
+def chuongLien(t, giay=7):
+    """Chuông phải kêu, và kêu liền chừng đó giây: có lần Android tắt ngang lúc thông báo được cập nhật. Loa máy ảo lên trễ vài giây nên đợi tới lúc nghe thấy rồi mới đo."""
+    dung(doi(dangKeu, 10, .3), 'máy không phát chuông: ' + '; '.join(re.findall(r'.*USAGE_NOTIFICATION_RINGTONE.*', sh('dumpsys audio'))[-3:])[:600]); t1 = time.time(); tat = 0
+    while time.time() - t1 < giay: tat += not dangKeu(); time.sleep(.6)
+    dung(tat <= 1, f'chuông tắt ngang, {tat} lần hỏi thấy máy không còn phát'); to = lambda: (lambda x: max(Tieng.to(x[i:i + 8000]) for i in range(0, max(1, len(x) - 7999), 8000)))(Tieng.doc(4)); n = doi(lambda: (lambda v: v if v > 100 else 0)(to()), 8) or 0
+    return loa(n, 100, 'chuông to', t) + f', kêu liền {giay} giây'
 def batB():
     """Bài trước hỏng thì đưa app về lại chế độ đã được đánh thức"""
     day(bat=1, chan=0); sh('svc wifi enable'); sh('svc data enable'); donCuoc()
@@ -957,10 +974,14 @@ def _():
     time.sleep(14); m = moc(); nha(); t1 = time.time(); r = doi(lambda: DONG_NEN not in thongBao(), 60, .5); t1 = time.time() - t1; dung(r and cheB(), f"cất app rồi mà vẫn chạy nền kèm thông báo: {[x for x in nhat()['l'] if x['k'].startswith('day')]}"); dung(day()['nhan'] > 0, day()); sh('cmd statusbar expand-notifications'); time.sleep(1.5); anh('danh-thuc-sau'); sh('cmd statusbar collapse'); return f'địa chỉ sau {t:.0f} giây, hết dòng thông báo {t1:.0f} giây sau khi cất app, lúc đang thử có dòng thông báo: {tr}'
 @thu('Đánh thức: app đã bị dọn khỏi bộ nhớ, có người gọi vẫn đổ chuông, từ chối được')
 def _():
-    batB(); dongHan(); g = goiDay(); time.sleep(2.5); anh('danh-thuc-goi'); n = Tieng.to(Tieng.doc(2)); dung(doi(lambda: dichVu('CanhService'), 5), 'đang đổ chuông mà không giữ app sống'); m = moc(); L('het', ly='Cuộc gọi nhỡ'); dung(coTB('Cuộc gọi nhỡ từ Nguyễn Thử Máy', 15), 'không báo nhỡ'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 6), 'hết cuộc mà còn chuông'); dung(cheB(), 'hết cuộc mà dòng chạy nền còn nằm đó')
+    batB(); dongHan(); t0 = gio(); g = goiDay(); time.sleep(2); anh('danh-thuc-goi'); n = chuongLien(t0); dung(doi(lambda: dichVu('CanhService'), 5), 'đang đổ chuông mà không giữ app sống'); m = moc(); L('het', ly='Cuộc gọi nhỡ'); dung(coTB('Cuộc gọi nhỡ từ Nguyễn Thử Máy', 15), 'không báo nhỡ'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 6), 'hết cuộc mà còn chuông'); dung(cheB(), 'hết cuộc mà dòng chạy nền còn nằm đó')
     ds = []
     for _ in range(3): dongHan(); ds.append(goiDay()); L('het', ly='Đã nghe trên máy khác'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 12), 'nghe máy khác mà vẫn kêu'); time.sleep(1.5)
-    dung(thongBao().count('Cuộc gọi nhỡ từ Nguyễn Thử Máy') < 6, 'báo nhỡ thừa'); return f'đổ chuông sau {g:.1f} giây, ba lần sau {", ".join(f"{x:.1f}" for x in ds)}, chuông to {n:.0f}'
+    dongHan(); goiDay(); time.sleep(1.2); nut = doi(lambda: tim('Từ chối', 'Decline', 'DECLINE'), 8) if 'GoiActivity' not in tren() else None; t = time.time(); bam('Từ chối', 'Decline', 'DECLINE') if nut is not None else nutGoi('Từ chối'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 12, .2), 'bấm Từ chối mà vẫn kêu'); tc = time.time() - t; dung(doi(lambda: tt()['c'] is None, 8), 'máy chủ không biết là đã từ chối'); time.sleep(1.5)
+    dung(thongBao().count('Cuộc gọi nhỡ từ Nguyễn Thử Máy') < 6, 'báo nhỡ thừa'); return f'đổ chuông sau {g:.1f} giây, ba lần sau {", ".join(f"{x:.1f}" for x in ds)}, {n}, bấm Từ chối {tc:.1f} giây sau thì im'
+@thu('Đánh thức: người gọi có ảnh đại diện: chuông không tắt ngang, lần sau có ảnh ngay')
+def _():
+    batB(); dongHan(); t0 = gio(); goiDay(anh='x2'); n = chuongLien(t0, 9); donCuoc(); dung(doi(lambda: sh(f'su 0 ls /data/data/{GOI}/cache/nguoi-goi').strip().endswith('.png'), 8), 'không để dành ảnh: ' + sh(f'su 0 ls -la /data/data/{GOI}/cache/nguoi-goi')); dongHan(); t0 = gio(); goiDay(anh='x2'); time.sleep(1.5); anh('danh-thuc-co-anh'); dung(re.search(r'android\.largeIcon=Icon|largeIcon=Icon|android\.largeIcon', thongBao()), 'thông báo không có ảnh'); n2 = chuongLien(t0, 9); donCuoc(); dung(doi(lambda: not dangKeu(), 6), 'hết cuộc mà loa còn kêu'); return f'lần đầu {n}; lần sau {n2}'
 @thu('Đánh thức: khoá máy bằng mã PIN, app đã đóng: sáng màn hình, nghe được, micro chạy')
 def _():
     batB(); sh('locksettings set-pin 1234'); dongHan(); sh('input keyevent 223'); time.sleep(4); t0 = gio(); g = goiDay(); dung(doi(lambda: 'Awake' in sh('dumpsys power | grep mWakefulness='), 8), 'màn hình không sáng'); dung(doi(lambda: 'GoiActivity' in tren(), 8), tren()); time.sleep(2); anh('danh-thuc-khoa'); noi_ = lambda: (tt()['c'] or {}).get('st') == 'noi' and tt()['tieng']
@@ -976,11 +997,11 @@ def _():
     dung('IDLE' in st, r + st); anh('danh-thuc-ngu'); dung(v, tren()); donCuoc(); return f'{g:.1f} giây, {st}'
 @thu('Đánh thức: mất mạng lúc có người gọi, có mạng lại thì báo cuộc nhỡ đúng một lần, không đổ chuông muộn')
 def _():
-    batB(); sh('cmd notification cancel_all 2>/dev/null'); dongHan(); c0 = thongBao().count('Cuộc gọi nhỡ từ'); sh('svc wifi disable'); sh('svc data disable'); time.sleep(4); L('goitoi'); time.sleep(3); L('het', ly='Cuộc gọi nhỡ'); time.sleep(33); sh('svc wifi enable'); sh('svc data enable'); t = time.time(); kq = []
+    batB(); donTB(); dongHan(); c0 = thongBao().count('Cuộc gọi nhỡ từ'); sh('svc wifi disable'); sh('svc data disable'); time.sleep(4); L('goitoi'); time.sleep(3); L('het', ly='Cuộc gọi nhỡ'); time.sleep(33); sh('svc wifi enable'); sh('svc data enable'); t = time.time(); kq = []
     dung(doi(lambda: (kq.append(1) if 'Đang gọi Zalo tới' in thongBao() else None) or thongBao().count('Cuộc gọi nhỡ từ') > c0, 150, 1), 'không báo cuộc nhỡ'); t = time.time() - t; time.sleep(6); dung(not kq, 'đổ chuông cho cuộc đã hết'); return f'{t:.0f} giây sau khi có mạng'
 @thu('Đánh thức: tin gọi tới trễ, cuộc đã hết từ lâu: tự tắt chuông, chỉ báo nhỡ')
 def _():
-    batB(); dongHan(); L('daygui', k='cuocgoi', d=json.dumps({'c': {'so': 987001, 'st': 'do', 'ten': 'Khách Gọi Trễ', 'conv': 'z2:0:1', 'anh': '', 'di': False}})); dung(coTB('Vừa có cuộc gọi từ Khách Gọi Trễ', 30), 'không báo'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 6), 'chuông còn kêu')
+    batB(); dongHan(); daygui('cuocgoi', json.dumps({'c': {'so': 987001, 'st': 'do', 'ten': 'Khách Gọi Trễ', 'conv': 'z2:0:1', 'anh': '', 'di': False}})); dung(coTB('Vừa có cuộc gọi từ Khách Gọi Trễ', 30), 'không báo'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 6), 'chuông còn kêu')
 @thu('Đánh thức: nhắc việc và bong bóng tới lúc app đã đóng')
 def _():
     batB(); dongHan(); L('nhac'); dung(coTB('Tới giờ: Gửi báo giá', 30), 'không nhắc việc'); boBong() if dau() else None; dongHan(); L('bong', conv='z2:0:4', ten='Chị Tư Thử', n=2, anh='x2'); t = time.time(); dung(doi(dau, 60), f'không nổi bong bóng: {day()}'); t = time.time() - t; time.sleep(1); anh('danh-thuc-bong'); L('bongdoc', ds='z2:0:4'); r = doi(lambda: 'z2:0:4' not in dsBong() or soBong('z2:0:4') == 0, 40); dung(r, 'đọc ở máy khác mà số chưa đọc còn nguyên'); boBong(); return f'bong bóng sau {t:.0f} giây'
@@ -994,7 +1015,7 @@ def _():
     dung(coTB('Thử chuông Một mối', 40), 'không đổ chuông thử'); t = time.time() - t; time.sleep(2.5); anh('danh-thuc-thu-reo'); dung('Awake' in sh('dumpsys power | grep mWakefulness='), 'màn hình không sáng'); dung(doi(lambda: 'Thử chuông Một mối' not in thongBao(), 45, 1), 'chuông thử không tự tắt'); time.sleep(2); dung('Cuộc gọi nhỡ từ Thử chuông' not in thongBao(), 'cuộc thử mà báo nhỡ'); moKhoa()
 @thu('Đánh thức: máy chặn thì quay lại chạy nền và nói thật, sửa xong thì thử lại được')
 def _():
-    batB(); sh('settings put global auto_time 0'); di = lambda phut: sh(f"su 0 date @$(( $(date +%s) + {phut * 60} ))"); nhan0 = day()['nhan']; day(chan=1)
+    batB(); donTB(); dongHan(); mo(); time.sleep(2); nha(); sh('settings put global auto_time 0'); di = lambda phut: sh(f"su 0 date @$(( $(date +%s) + {phut * 60} ))"); nhan0 = day()['nhan']; day(chan=1)
     try:
         dongHan(); L('goitoi'); time.sleep(8); dung('Đang gọi Zalo tới' not in thongBao(), 'chặn rồi mà vẫn tới'); L('het', ly='Cuộc gọi nhỡ'); time.sleep(1); dung(day()['hut'] >= 2, day()); dung(kiem()); time.sleep(8); dung(coTB('Cuộc gọi nhỡ từ Nguyễn Thử Máy', 5), 'kiểm định kỳ mà không báo cuộc nhỡ'); dung('Điện thoại đang chặn Một mối' not in thongBao(), 'kết luận sớm quá'); di(11); kiem(); dung(coTB('Điện thoại đang chặn Một mối', 20), 'không nói cho chủ máy biết'); dung(doi(lambda: tt()['nen'] == 1, 20), 'không quay lại chạy nền'); dung(coTB(DONG_NEN, 8) or coTB('mất mạng', 1), 'chạy nền mà không có dòng thông báo'); sh('cmd statusbar expand-notifications'); time.sleep(1.5); anh('danh-thuc-bi-chan'); bam('Điện thoại đang chặn Một mối'); time.sleep(2.5); dung('QuyenActivity' in tren(), tren())
         for _ in range(6):
@@ -1003,6 +1024,9 @@ def _():
         anh('danh-thuc-bi-chan-quyen'); dung(tim('Máy đang chặn, app đóng rồi.*') is not None, [t for t, _ in ui() if t]); day(chan=0); bam('Thử đổ chuông'); nha(); dung(coTB('Thử chuông Một mối', 30), 'thử chuông không reo'); dung(doi(lambda: 'Thử chuông Một mối' not in thongBao(), 45, 1)); mo(); time.sleep(3); nha(); dung(doi(lambda: cheB(), 90, 2), 'sửa rồi mà vẫn chạy nền'); dung('Điện thoại đang chặn Một mối' not in thongBao(), 'hết bị chặn mà còn báo')
     finally: day(chan=0); sh(f"su 0 date @{int(time.time())}"); sh('settings put global auto_time 1')
     dongHan(); return f'gọi lại sau {goiDay():.1f} giây' + (donCuoc() or '')
+@thu('Đánh thức: máy chủ lùi về bản cũ thì app chạy nền lại, lên lại bản mới thì thôi')
+def _():
+    batB(); donTB(); dongHan(); day(bat=0); kiem(); dung(doi(lambda: tt()['nen'] == 1, 40), 'không ai đánh thức nữa mà app không chạy nền lại'); dung(coTB(DONG_NEN, 15), 'chạy nền mà không có dòng thông báo'); L('goitoi'); dung(coTB('Đang gọi Zalo tới', 10), 'máy chủ cũ gọi mà im'); donCuoc(); day(bat=1); mo(); dung(co('Trang thử', giay=30)); sh('svc wifi disable'); sh('svc data disable'); time.sleep(3); sh('svc wifi enable'); sh('svc data enable'); m = moc(); r = doi(lambda: any(x['k'] == 'day/tt' for x in nhat(m)['l']) and day()['may'], 90, 1); nha(); dung(doi(cheB, 120, 2), f'máy chủ lên lại mà vẫn chạy nền: {r} {day()}'); dongHan(); g = goiDay(); donCuoc(); return f'{g:.1f} giây'
 @thu('Đánh thức: hết phiên đăng nhập, app đã đóng thì vẫn báo, đăng nhập lại thì chạy tiếp')
 def _():
     batB(); dongHan(); L('dangxuat'); day(bo=1); kiem(); dung(coTB('Một mối cần đăng nhập lại', 20), 'không báo'); mo(); time.sleep(3); m = moc()
@@ -1019,5 +1043,6 @@ def _():
 
 s = open(f'{RA}/logcat.txt').read() if os.path.exists(f'{RA}/logcat.txt') else ''; s += log(); loi = re.findall(r'FATAL EXCEPTION[\s\S]{0,1500}', s) + re.findall(r'.*ANR in ' + GOI + '.*', s); loi = [x for x in loi if GOI in x]
 KQ.append((not loi, 'App không sập lần nào', loi[0][:900] if loi else '')); treo(); open(f'{RA}/nhat-ky-app.txt', 'w').write('\n'.join(x for x in s.split('\n') if re.search('MotMoi|chromium|QueuedWork|SharedPreferencesImpl', x)))
-json.dump(nhat()['l'], open(f'{RA}/may-chu.json', 'w'), ensure_ascii=False, indent=0); may.kill(); Tieng.p.kill()
+catDai = lambda v: v[:300] if isinstance(v, str) else {k: catDai(w) for k, w in v.items()} if isinstance(v, dict) else [catDai(w) for w in v[:200]] if isinstance(v, list) else v
+json.dump([catDai(x) for x in nhat()['l']], open(f'{RA}/may-chu.json', 'w'), ensure_ascii=False, indent=0); may.kill(); Tieng.p.kill()  # cắt chuỗi dài (tiếng thu, tệp), không thì phần cần xem bị đẩy mất
 dat = sum(k for k, _, _ in KQ); im = sum('KHÔNG ĐO' in str(b) for k, _, b in KQ if k); t = '\n'.join(f"{'ĐẠT  ' if k else 'HỎNG '} {a}{' | ' + str(b) if b else ''}" for k, a, b in KQ); open(f'{RA}/ket-qua.txt', 'w').write(f'Android API {SDK}: {dat}/{len(KQ)}, trong đó {im} bài không đo được tiếng\n{t}\n'); print(f'\n===== {dat}/{len(KQ)} =====\n{t}'); sys.exit(0 if dat == len(KQ) else 1)
