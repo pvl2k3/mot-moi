@@ -76,3 +76,8 @@ test('tự mở bong bóng cho một cuộc: có tên, số chưa đọc; ẩn, 
   await mo(G1); A.kho.q('UPDATE conv SET kin=1 WHERE id=?').run(G1); await doi(() => cuoi(a, 'bongdoc').some(d => d.bo?.includes(G1))); assert.equal(a.bong().length, 1, 'tự mở thì không báo như tin mới tới các máy'); A.kho.q('UPDATE conv SET kin=0 WHERE id=?').run(G1); a.tat();
   await goi('khoaman/khoa', {}); assert.equal((await mo(C1)).st, 423); await goi('khoaman/mo', { mk: 'mat-khau-thu' }); assert.equal((await fetch(`${U}/api/bong/mo`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: '{}' })).status, 401);
 });
+test('hỏi bù: máy chỉ cho nổi vài cuộc, hay tắt nổi vài cuộc, thì các cuộc khác không chiếm chỗ của cuộc được nổi', async () => {
+  const tu = Date.now() - 1, L = Array.from({ length: 12 }, (_, i) => `z2:0:4110${String(i).padStart(2, '0')}`); await ngu(5); for (const [i, c] of L.entries()) { A.kho.setConv({ acc: 'z2', zid: c.slice(5), type: 0, name: `Người ${i}` }); tin(c, `việc ${i}`, { ts: Date.now() + i }); } const hoi = async q => (await goi(`bong?tu=${tu}${q}`)).j.ds.map(d => d.conv);
+  assert.deepEqual(await hoi(''), L.slice(7).reverse(), 'như cũ: năm cuộc mới nhất'); const chi = await hoi(`&chi=${encodeURIComponent(`${L[0]},${L[1]}`)}`); assert.ok(chi.includes(L[0]) && chi.includes(L[1])); assert.equal(chi.length, 7, 'năm cuộc chỉ để báo, hai cuộc được nổi'); const tru = await hoi(`&tru=${encodeURIComponent(L.slice(5).join(','))}`); for (const c of L.slice(0, 5)) assert.ok(tru.includes(c), c); assert.equal(tru.length, 10); assert.equal((await hoi('&chi=')).length, 5, 'chưa chọn cuộc nào thì vẫn đủ để báo');
+  for (const c of L) await goi('conv', { id: c, doc: true });
+});

@@ -116,7 +116,7 @@ test('điện thoại đang gọi: thu nhỏ thành thanh mỏng, trang và khun
     await p.locator('.dh .back').click(); await p.waitForSelector('#rows .it'); ok(await che('#list'), 'Hộp thư');
     await cuoc({ ten, st: 'het', ly: 'Đã kết thúc' }); assert.ok(await p.locator('#goiv [data-a=goidong]').isVisible()); await p.locator('#goiv [data-a=goidong]').click(); assert.equal(await p.evaluate(() => getComputedStyle(document.body).paddingTop + document.documentElement.className.includes('goinho')), '0pxfalse'); await het(p);
   }
-  const q = await mo(`tin-${LAN}`); await q.evaluate(async () => (await import('/goi.js')).nhanGoi({ so: 7, st: 'noi', acc: 'z2', giay: 5, ten: 'Lan' })); await q.locator('[data-a=goinho]').click(); assert.equal(await q.evaluate(() => getComputedStyle(document.body).paddingTop), '0px', 'máy tính như cũ'); await het(q);
+  const q = await mo(`tin-${LAN}`); await q.evaluate(async () => (await import('/goi.js')).nhanGoi({ so: 7, st: 'noi', acc: 'z2', giay: 5, ten: 'Lan' })); await q.locator('[data-a=goinho]').click(); await ngu(100); const m = await q.evaluate(() => { const g = document.querySelector('#goiv').getBoundingClientRect(), d = document.querySelector('.dh').getBoundingClientRect(), s = document.querySelector('.soan').getBoundingClientRect(); return { mong: g.height < 64, ngang: Math.round(g.width) === innerWidth, duoi: d.top >= g.bottom - 1, du: s.bottom <= innerHeight + 1 }; }); assert.deepEqual(m, { mong: true, ngang: true, duoi: true, du: true }, 'máy tính: thanh mỏng trên cùng, trang lùi xuống dưới nó'); await het(q);
 });
 test('đầu khung chat: hình tài khoản luôn thấy trên điện thoại dù người kia vừa truy cập, chữ không cụt', { skip }, async () => {
   for (const w of [360, 390, 430, 1366]) {

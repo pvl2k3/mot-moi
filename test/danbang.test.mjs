@@ -114,7 +114,7 @@ test('app tự vẽ trên màn hình phóng 100% tới 300%, chỉnh cỡ chữ 
   }
 });
 test('Cài đặt có dòng chọn mặc định, lưu ở máy chủ, giá trị lạ thì bỏ qua', { skip }, async () => {
-  for (const dt of [false, true]) { dat('hoi'); const p = await mo(dt, 'caidat'); await p.waitForSelector('#danbang'); assert.deepEqual(await p.$$eval('#danbang option', L => L.map(x => x.value)), ['hoi', 'hinh', 'chu']); assert.equal(await p.inputValue('#danbang'), 'hoi'); await p.selectOption('#danbang', 'hinh'); await doi(() => K.get('dan.bang') === 'hinh'); await p.reload(); await p.waitForSelector('#danbang'); assert.equal(await p.inputValue('#danbang'), 'hinh'); await het(p); }
+  for (const dt of [false, true]) { dat('hoi'); const p = await mo(dt, 'caidat-nhantin'); await p.waitForSelector('#danbang'); assert.deepEqual(await p.$$eval('#danbang option', L => L.map(x => x.value)), ['hoi', 'hinh', 'chu']); assert.equal(await p.inputValue('#danbang'), 'hoi'); await p.selectOption('#danbang', 'hinh'); await doi(() => K.get('dan.bang') === 'hinh'); await p.reload(); await p.waitForSelector('#danbang'); assert.equal(await p.inputValue('#danbang'), 'hinh'); await het(p); }
   const set = async v => { await fetch(`${U}/api/set`, { method: 'POST', headers: { cookie: ck, 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ danbang: v }) }); return K.get('dan.bang'); }; assert.equal(await set('la'), 'hinh'); assert.equal(await set(1), 'hinh'); assert.equal(await set('chu'), 'chu');
 });
 test('bấm đúp vào thẻ Hình hay Chữ không rơi xuống danh sách mở nhầm người khác', { skip }, async () => {

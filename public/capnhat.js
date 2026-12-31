@@ -4,10 +4,12 @@ import { $, D, ST, api, dlg, esc, ic, napST, sw, tmf, toast } from './chung.js';
 const X = () => ST.capnhat || {}, LAU = 'Dữ liệu được chép giữ lại trước. App tắt khoảng 1 phút rồi tự mở lại, đang gọi hay đang gửi tệp thì đợi xong mới làm. Bản mới không chạy được thì tự quay về bản đang dùng.';
 /** Nút ở cột trái, chỉ có khi có bản mới */
 export const nutBan = () => (X().moi ? `<button class="banmoi" data-a="capnhat" title="Có bản mới, cập nhật">${ic('tai')}<span>Có bản mới</span></button>` : '');
+/** Một dòng trong danh sách mục của Cài đặt */
+export const ttBan = () => { const x = X(); return x.dang ? 'Đang cập nhật' : x.moi ? `Có bản mới ${x.moi.ban}` : `Đang chạy bản ${x.ban || 'không rõ'}`; };
 /** Mục trong Cài đặt */
 export const mucBan = () => {
   const x = X(); if (!x.co) return ''; const m = x.moi;
-  return `<section><h2>Phiên bản</h2><div class="opt"><span>Đang chạy bản ${esc(x.ban || 'không rõ')}<small>${x.dang ? 'Đang cập nhật, app sẽ tắt khoảng 1 phút rồi tự mở lại.' : m ? `Có bản mới ${esc(m.ban)}.${m.ghi ? ` ${esc(m.ghi)}` : ''}` : `Chưa có bản nào mới hơn.${x.luc ? ` Hỏi lần cuối ${tmf(x.luc)}.` : ''}`}</small>${x.loi ? `<small class="warn">${esc(x.loi)}</small>` : ''}</span>${m && !x.dang ? '<button class="b p" data-a="capnhat">Cập nhật</button>' : ''}</div>
+  return `<section><div class="opt"><span>Đang chạy bản ${esc(x.ban || 'không rõ')}<small>${x.dang ? 'Đang cập nhật, app sẽ tắt khoảng 1 phút rồi tự mở lại.' : m ? `Có bản mới ${esc(m.ban)}.${m.ghi ? ` ${esc(m.ghi)}` : ''}` : `Chưa có bản nào mới hơn.${x.luc ? ` Hỏi lần cuối ${tmf(x.luc)}.` : ''}`}</small>${x.loi ? `<small class="warn">${esc(x.loi)}</small>` : ''}</span>${m && !x.dang ? '<button class="b p" data-a="capnhat">Cập nhật</button>' : ''}</div>
   <div class="opt"><span>Tự cập nhật lúc nửa đêm<small>Có bản mới thì máy chủ tự lên trong khoảng 2 tới 5 giờ sáng. ${LAU}</small></span>${sw('tucapnhat', !x.tat, 'Tự cập nhật lúc nửa đêm')}</div></section>`;
 };
 export const ABAN = {

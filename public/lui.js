@@ -5,20 +5,20 @@ import { $, H, hash, toast } from './chung.js';
 
 /** Trang đang chạy trong khung nhỏ của bong bóng chat trên Android, xem vo.js */
 export const BONG = window.MotMoi?.bong;
-/** Trong khung bong bóng mà bấm việc phải làm ở trang khác (hỏi trợ lý, tìm khắp nơi): để lại lời dặn rồi mở màn hình chính, trang chính đọc và làm tiếp. Hai trang chung một kho localStorage. */
+/** Trong khung bong bóng mà bấm việc phải làm ở trang khác (hỏi trợ lý, soạn thư): để lại lời dặn rồi mở màn hình chính, trang chính đọc và làm tiếp. Hai trang chung một kho localStorage. */
 export const sangChinh = (a, v, u) => { localStorage['mm.sang'] = JSON.stringify({ a, v, luc: Date.now() }); BONG.ra(u); };
-export const nhanSang = lam => { const x = localStorage['mm.sang']; if (!x) return; delete localStorage['mm.sang']; const s = JSON.parse(x); if (Date.now() - s.luc < 60_000 && ['hoive', 'hoichu', 'timtatca'].includes(s.a)) lam(s.a, s.v); };
+export const nhanSang = lam => { const x = localStorage['mm.sang']; if (!x) return; delete localStorage['mm.sang']; const s = JSON.parse(x); if (Date.now() - s.luc < 60_000 && ['hoisang', 'hoive', 'hoichu', 'thumoi', 'thunhap', 'nhachen'].includes(s.a)) lam(s.a, s.v); };
 
 let LOP = [], VT = null, ban = false, dang = 0, hen = 0, moi = false, lai = null; const NHO = new Map(), sang = () => dispatchEvent(new Event('hashchange'));
 /** l: các lớp từ dưới lên, mỗi lớp là [đang mở mấy tầng, đóng tầng trên cùng] */
 export const datLop = l => { LOP = l; khop(); };
 const tong = () => LOP.reduce((a, [n]) => a + n(), 0), dongTren = () => LOP.findLast(([n]) => n())?.[1]();
-const trang = () => { const h = decodeURIComponent(location.hash.slice(1)); return h || 'homnay'; }, cuoc = h => /^tin-([^~]+)/.exec(h)?.[1];
-/** Bước mới đi tới trang h thì trang danh sách đứng ngay trước nó là trang nào */
-const truoc = h => (!cuoc(h) ? {} : !cuoc(VT.h) ? { v: VT.e - VT.lop, vh: VT.h } : cuoc(h) === cuoc(VT.h) ? { v: VT.v, vh: VT.vh } : {}), dat = (s, u) => { history.replaceState(s, '', u); NHO.delete(s.e); VT = { ...s, h: trang() }; };
+const trang = () => { const h = decodeURIComponent(location.hash.slice(1)); return h || 'homnay'; }, cuoc = h => /^tin-([^~]+)/.exec(h)?.[1], muc = h => h.startsWith('caidat-');
+/** Bước mới đi tới trang h thì trang danh sách đứng ngay trước nó là trang nào. Một mục của Cài đặt cũng vậy, danh sách của nó là #caidat. */
+const truoc = h => (muc(h) ? (muc(VT.h) ? { v: VT.v, vh: VT.vh } : { v: VT.e - VT.lop, vh: VT.h }) : !cuoc(h) ? {} : !cuoc(VT.h) ? { v: VT.e - VT.lop, vh: VT.h } : cuoc(h) === cuoc(VT.h) ? { v: VT.v, vh: VT.vh } : {}), dat = (s, u) => { history.replaceState(s, '', u); NHO.delete(s.e); VT = { ...s, h: trang() }; };
 
 /* ---------- chỗ đang cuộn của mỗi trang ---------- */
-const CUON = ['#main', '#list', '.dbc', '#khor .skc', '#talk']; let THEM = { lay: () => ({}), dat: () => {} };
+const CUON = ['#main', '#list', '.dbc', '#khor .skc', '#talk', '#cdn', '#cdp']; let THEM = { lay: () => ({}), dat: () => {} };
 /** Trang có gì khác cần nhớ ngoài chỗ cuộn (bộ lọc của Kho) thì khai ở đây */
 export const datNho = o => { THEM = o; };
 /** Giữ một dòng của danh sách đứng yên khi các dòng khác đổi chỗ. Ghi lại các dòng đang thấy, vẽ xong thì lấy dòng đầu tiên còn đứng cạnh dòng kế của nó làm mốc: dòng vừa nhảy lên đầu không làm mốc được. Đang ở đầu danh sách thì để như cũ. */
@@ -36,7 +36,7 @@ export const xoaNho = () => NHO.clear();
 
 /* ---------- bước trong lịch sử ---------- */
 /** Số bước phải bằng số lớp đang mở. Mở thì thêm ngay, đóng thì đợi một chút vì bảng này hay nhường chỗ cho bảng khác. */
-export const khop = () => {
+export const khop = H.khop = () => {
   if (ban || dang || !VT) return; clearTimeout(hen); const n = tong(); if (n < VT.lop) { hen = setTimeout(() => { const n = tong(); if (n < VT.lop && !ban && !dang) rut(n - VT.lop); else khop(); }, 80); return; }
   them(n);
 };
@@ -61,6 +61,8 @@ export const di = (h, thay) => {
 };
 /** Rời cuộc đang mở: lùi thật về trang danh sách đã mở ra nó. Vào thẳng từ thông báo hay từ link thì thay bằng Hộp thư, không bao giờ lùi ra khỏi app. ve: chỉ lùi khi đó đúng là trang này. */
 export const roiCuoc = ve => { if (BONG) return BONG.dong(cuoc(trang()) || ''); if (!cuoc(trang()) || dang) return H.go('hopthu'); if (VT.v !== undefined && (!ve || VT.vh === ve)) { luu(); clearTimeout(hen); rut(VT.v - VT.e); } else di('hopthu', true); };
+/** Từ một mục của Cài đặt về danh sách mục */
+export const roiMuc = () => { if (dang) return H.go('caidat'); if (VT.v !== undefined && VT.vh === 'caidat') { luu(); clearTimeout(hen); rut(VT.v - VT.e); } else di('caidat', true); };
 
 /* Mở trang: còn đứng ở bước của một lớp (tải lại lúc đang xem ảnh) thì về bước của trang, không để lại bước chết */
 history.scrollRestoration = 'manual'; // tự lo chỗ cuộn, kẻo trình duyệt kéo màn hình đi lúc bàn phím điện thoại đang mở

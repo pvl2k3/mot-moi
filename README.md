@@ -44,6 +44,7 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 - **Giữ số điện thoại**: số của người trên Zalo mà app từng thấy thì cất lại trên máy chủ của bạn, sau này họ ẩn số vẫn còn.
 - **Chọn nhiều tin** bằng cách giữ chuột ở khoảng trống rồi kéo, tải hết ảnh và tệp trong đó một lần.
 - **Dán bảng từ Excel** vào ô soạn, chọn gửi thành hình hay thành chữ.
+- **Gửi số tài khoản ngân hàng**: lưu sẵn nhiều số, chọn một hay nhiều cái rồi gửi thành thẻ có mã QR.
 - **Nhờ trợ lý viết lại** tin đang soạn cho gọn, lịch sự hay đúng chính tả. Luôn cho xem trước, không tự gửi (cần Claude).
 - **Khoá app khi để yên** (tắt sẵn), mở lại bằng mã 4 số hoặc mật khẩu.
 - **Cổng chỉ đọc cho Claude** (tắt sẵn): hỏi về tin nhắn, thư trong app ngay từ claude.ai hay Claude Code. Claude chỉ tìm và đọc, không gửi, không sửa. Bật lên thì phần tin Claude đọc sẽ đi tới Anthropic.
@@ -140,7 +141,7 @@ Vào **Cài đặt**, mục **Tài khoản**.
 - **Mail khác**: nhập địa chỉ và mật khẩu, app tự dò máy chủ.
 - **Messenger**: làm trên máy tính, vì phải chép phiên đăng nhập từ trình duyệt sang. App chỉ từng bước ngay trong hộp thoại, không hỏi mật khẩu Facebook. Nối xong thì đừng bấm Đăng xuất ở trình duyệt đó. Có máy Windows hay mở thì làm phần [Messenger đi qua máy tính](#messenger-đi-qua-máy-tính) trước khi nối.
 
-Gửi tin từ app tắt sẵn, bật trong **Cài đặt**, mục **Gửi tin từ app**.
+Gửi tin từ app tắt sẵn, bật trong **Cài đặt**, mục **Nhắn tin**.
 
 ![Cài đặt](docs/hinh/cai-dat.png)
 
@@ -158,9 +159,9 @@ sudo bash ~/mot-moi/cai-dat/mo-cua.sh ten-cua-ban
 
 Lệnh này chỉ dùng cho Ubuntu, Debian. Nó làm bốn việc với quyền quản trị: cài Caddy từ kho chính thức và cho máy tự cập nhật Caddy, mở cổng 80 và 443, xin chứng chỉ https, đặt một lệnh chỉnh đồng hồ mỗi giờ (đồng hồ lệch thì mã 2 lớp sai). Máy đang dùng Caddy cho trang khác thì lệnh dừng lại, không ghi đè. Máy chủ thuê ở AWS, Oracle, Google thì phải mở thêm hai cổng đó ở trang quản lý của họ. Máy Oracle thường còn chặn bằng `iptables` ở trong máy, phải tự mở thêm (chưa thử trên Oracle). Xong thì mở `https://ten-cua-ban.duckdns.org` trên điện thoại, chọn **Thêm vào màn hình chính**.
 
-**Điện thoại Android** có app riêng, mở tệp và chia sẻ tệp tiện hơn: [tải Mot-moi.apk](https://github.com/pvl2k3/mot-moi/raw/tai-app/Mot-moi.apk). Link này cố định, lúc nào cũng ra bản mới nhất. Cài xong thì gõ địa chỉ `ten-cua-ban.duckdns.org`. Từ bản 1.0.4 app tự lên bản mới và có bong bóng chat nổi trên màn hình (Android 11 trở lên, bật trong **Cài đặt**). Đang dùng bản cũ hơn thì tải lại link này một lần, cài đè lên, không mất gì.
+**Điện thoại Android** có app riêng, mở tệp và chia sẻ tệp tiện hơn: [tải Mot-moi.apk](https://github.com/pvl2k3/mot-moi/raw/tai-app/Mot-moi.apk). Link này cố định, lúc nào cũng ra bản mới nhất. Cài xong thì gõ địa chỉ `ten-cua-ban.duckdns.org`. Từ bản 1.0.4 app tự lên bản mới và có bong bóng chat nổi trên màn hình (Android 11 trở lên, bật trong **Cài đặt**). Trong khung bong bóng có mũi tên ở đầu cuộc trò chuyện, từ bản 1.0.5 thêm nút tròn cạnh ảnh đại diện, để xem, tìm và mở luôn cuộc khác. Từ bản 1.0.7, có người gọi Zalo thì máy đổ chuông dù app đã đóng: máy chủ nhờ Google đánh thức app, nội dung đi qua Google đã mã hoá. Máy Xiaomi phải bật thêm **Tự khởi chạy** cho app, chỉnh và thử ở **Cài đặt**, mục **Điện thoại và máy tính**. Đang dùng bản cũ hơn thì tải lại link này một lần, cài đè lên, không mất gì.
 
-**Máy tính Windows** (Windows 10 trở lên, 64 bit) cũng có app riêng, chạy nền và báo khi có người gọi: [tải Cai-Mot-moi.exe](https://github.com/pvl2k3/mot-moi/raw/tai-app/Cai-Mot-moi.exe) (98 MB). File chưa có chữ ký số nên Windows hiện bảng xanh cảnh báo, bấm **More info** rồi **Run anyway**. Địa chỉ gõ giống trên điện thoại. Chưa mở cửa ra internet thì để đường hầm SSH ở bước 4 chạy rồi gõ `http://localhost:8787`.
+**Máy tính Windows** (Windows 10 trở lên, 64 bit) cũng có app riêng, chạy nền và báo khi có người gọi: [tải Cai-Mot-moi.exe](https://github.com/pvl2k3/mot-moi/raw/tai-app/Cai-Mot-moi.exe) (98 MB). File chưa có chữ ký số nên Windows hiện bảng xanh cảnh báo, bấm **More info** rồi **Run anyway**. Từ bản 1.0.8 app tự lên bản mới, đang dùng bản cũ hơn thì tải lại link này một lần, cài đè lên. Từ bản 1.0.10 có chụp màn hình chọn vùng và xem ảnh ở cửa sổ rời. Địa chỉ gõ giống trên điện thoại. Chưa mở cửa ra internet thì để đường hầm SSH ở bước 4 chạy rồi gõ `http://localhost:8787`.
 
 Cách cài và mã kiểm tra của hai app: [tai-app](https://github.com/pvl2k3/mot-moi/tree/tai-app).
 

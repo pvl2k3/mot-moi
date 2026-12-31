@@ -127,7 +127,7 @@ test('45, 46: lời mời thật mới báo, máy chủ nhớ số chưa xem, m�
 });
 
 test('53: trên điện thoại nói trước là phải quét từ máy khác', { skip }, async () => {
-  for (const [w, co] of [[390, true], [1280, false]]) { const p = await mo('caidat', '.set', w); await lenh(p, 'noi', 'z2'); await p.waitForSelector('#dlg [data-a=qr]'); assert.equal(/mở app này trên máy tính hay máy khác/.test(await p.locator('#dlg').innerText()), co, `${w}`); await dong(p); }
+  for (const [w, co] of [[390, true], [1280, false]]) { const p = await mo('caidat-taikhoan', '.set', w); await lenh(p, 'noi', 'z2'); await p.waitForSelector('#dlg [data-a=qr]'); assert.equal(/mở app này trên máy tính hay máy khác/.test(await p.locator('#dlg').innerText()), co, `${w}`); await dong(p); }
 });
 
 test('68: lời mời vào nhóm và tắt thông báo ghi cả ngày', { skip }, async () => {
@@ -137,12 +137,12 @@ test('68: lời mời vào nhóm và tắt thông báo ghi cả ngày', { skip }
 });
 
 test('71: đăng xuất máy khác thì trang Cài đặt đứng yên', { skip }, async () => {
-  for (let i = 0; i < 4; i++) await fetch(`${U}/api/vao`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ mk: 'mat-khau-thu' }) });
-  const p = await mo('caidat', '[data-a=bophien]'), n = await p.locator('[data-a=bophien]').count(); await p.locator('[data-a=bophien]').last().scrollIntoViewIfNeeded(); const cu = await p.evaluate(() => document.querySelector('#main').scrollTop); assert.ok(cu > 500); await p.locator('[data-a=bophien]').last().click(); await doi(async () => await p.locator('[data-a=bophien]').count() === n - 1); await ngu(150); const moi = await p.evaluate(() => document.querySelector('#main').scrollTop); assert.ok(Math.abs(moi - cu) < 120, `${cu} -> ${moi}`); await dong(p);
+  for (let i = 0; i < 7; i++) await fetch(`${U}/api/vao`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ mk: 'mat-khau-thu' }) });
+  const p = await mo('caidat-baomat', '[data-a=bophien]'), n = await p.locator('[data-a=bophien]').count(); await p.locator('#maydn summary').click(); await p.evaluate(() => [...document.querySelectorAll('[data-a=bophien]')].at(-1).scrollIntoView({ block: 'center' })); const cu = await p.evaluate(() => document.querySelector('#cdp').scrollTop); assert.ok(cu > 100, `${cu}`); await p.locator('[data-a=bophien]').last().click(); await doi(async () => await p.locator('[data-a=bophien]').count() === n - 1); await ngu(150); assert.equal(await p.locator('#maydn details').evaluate(e => e.open), true, 'phần đang mở vẫn mở'); const moi = await p.evaluate(() => document.querySelector('#cdp').scrollTop); assert.ok(Math.abs(moi - cu) < 120, `${cu} -> ${moi}`); await dong(p);
 });
 
 test('52: đổi mật khẩu phải gõ hai lần giống nhau, xem được chữ', { skip }, async () => {
-  const p = await mo('caidat', '[data-a=doimk]'); await p.locator('[data-a=doimk]').click(); const f = p.locator('form[data-f=mk]'); await f.locator('[name=cu]').fill('mat-khau-thu'); await f.locator('[name=moi]').fill('mat-khau-thu-2'); await f.locator('[name=moi2]').fill('mat-khau-thu-22'); await f.locator('button.p').click(); await f.locator('.warn:not([hidden])').waitFor(); assert.match(await f.locator('.warn').innerText(), /chưa giống nhau/);
+  const p = await mo('caidat-baomat', '[data-a=doimk]'); await p.locator('[data-a=doimk]').click(); const f = p.locator('form[data-f=mk]'); await f.locator('[name=cu]').fill('mat-khau-thu'); await f.locator('[name=moi]').fill('mat-khau-thu-2'); await f.locator('[name=moi2]').fill('mat-khau-thu-22'); await f.locator('button.p').click(); await f.locator('.warn:not([hidden])').waitFor(); assert.match(await f.locator('.warn').innerText(), /chưa giống nhau/);
   assert.equal(await f.locator('[name=moi]').getAttribute('type'), 'password'); await f.locator('[data-a=xemmk]').click(); assert.equal(await f.locator('[name=moi]').getAttribute('type'), 'text'); assert.equal(await f.locator('[name=moi2]').getAttribute('type'), 'text');
   await f.locator('[name=moi2]').fill('mat-khau-thu-2'); await f.locator('button.p').click(); await doi(async () => !await p.locator('#dlg[open]').count()); assert.equal((await goi('vao', { mk: 'mat-khau-thu-2' })).st, 200); assert.equal((await goi('vao', { mk: 'mat-khau-thu' })).st, 401); await dong(p);
 });
@@ -154,7 +154,7 @@ test('70: đăng xuất không báo mất kết nối, hỏng mạng thì ở l�
     new MutationObserver(() => { const t = document.querySelector('#toast')?.innerText; if (t) (self.CAU ??= []).push(t); }).observe(document, { subtree: true, childList: true, characterData: true });
   };
   const moi = (await fetch(`${U}/api/vao`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mm': '1' }, body: JSON.stringify({ mk: (await goi('vao', { mk: 'mat-khau-thu-2' })).st === 200 ? 'mat-khau-thu-2' : 'mat-khau-thu' }) })).headers.get('set-cookie').split(';')[0], giu = ck; ck = moi;
-  const p = await trang(1280, 780, {}, dk); let day = 0, chan = false; await p.route('**/api/day', r => (r.request().method() === 'POST' ? (day++, r.fulfill({ json: { ok: true } })) : r.continue())); await p.route('**/api/ra', async r => { if (chan) return r.abort(); await ngu(200); await r.continue(); }); await p.goto(`${U}/#caidat`); await p.waitForSelector('[data-a=ra]'); await doi(() => day === 1);
+  const p = await trang(1280, 780, {}, dk); let day = 0, chan = false; await p.route('**/api/day', r => (r.request().method() === 'POST' ? (day++, r.fulfill({ json: { ok: true } })) : r.continue())); await p.route('**/api/ra', async r => { if (chan) return r.abort(); await ngu(200); await r.continue(); }); await p.goto(`${U}/#caidat-baomat`); await p.waitForSelector('[data-a=ra]'); await doi(() => day === 1);
   chan = true; await p.locator('.set [data-a=ra]').click(); await ngu(300); assert.equal(await p.locator('#app').isVisible(), true); assert.equal((await goi('nv', { chu: 'Việc thử đường báo' })).st, 200); chan = false; await p.evaluate(() => { self.CAU = []; });
   await p.locator('.set [data-a=ra]').click(); await p.waitForSelector('#gate form[data-f=vao]'); await ngu(400); assert.ok(!(await p.evaluate(() => self.CAU || [])).some(x => /Mất kết nối/.test(x))); assert.equal(day, 1);
   ck = giu; const mk = (await goi('vao', { mk: 'mat-khau-thu-2' })).st === 200 ? 'mat-khau-thu-2' : 'mat-khau-thu'; await p.locator('#gate [name=mk]').fill(mk); await p.locator('#gate button.p').click(); await p.waitForSelector('#app:not([hidden])'); await doi(() => day === 2); await dong(p);

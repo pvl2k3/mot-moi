@@ -9,7 +9,8 @@ import { bamTep, banKhi } from './banmoi.js';
 import { chuaKhoa, khiMo, matNeuRa } from './khoaman.js';
 import { layKho } from './laykho.js';
 import { moVietLai } from './vietlai.js';
-import { khop } from './lui.js';
+import { BONG, khop, sangChinh } from './lui.js';
+import { XEM, guiVe } from './cuaxem.js';
 
 /** T: thư đang soạn. O: khung soạn, nằm ngoài phần được vẽ lại khi có tin mới */
 let T = null, O = null, kn = 0; banKhi(() => !!T); chuaKhoa(() => !!T?.tep.some(f => f.dang)); const enc = encodeURIComponent, HOP = () => ST.accs.filter(a => a.kind === 'mail' && a.src && a.gui); export const hopGui = () => HOP(); const OO = [['toi', 'Tới'], ['cc', 'Cc'], ['bcc', 'Bcc']];
@@ -83,7 +84,7 @@ export const soanTu = async (r, kieu, chu = '', tep = [], khac = false) => {
 /** Bấm Trả lời mà thư đó đang có bản viết dở thì mở bản ấy ra, vẫn cho viết một thư khác từ đầu */
 const baoDo = (r, kieu) => toast(`Đây là thư đang viết dở${kieu === 'tca' ? ', xem lại dòng Tới' : ''}.`, null, 8000, ['Viết thư khác', () => soanTu(r, kieu, '', [], true)]);
 /** Thư mới có sẵn tệp lấy từ tin, từ thư khác, từ Kho hay từ trợ lý. Tệp đã nằm trên máy chủ rồi. Tiêu đề lấy theo tên tệp, sửa được. */
-export const soanTep = async ({ acc: a, toi = [], tep = [], chu = '' }) => { san(); await cat(); const d = await api('thu/moi', { acc: a, toi }), t = tep[0]?.name.replace(/\.[^.]{1,8}$/, ''); mo({ ...d, tep, sub: !tep.length ? '' : tep.length > 1 ? `${t} và ${tep.length - 1} tệp khác` : t }); if (chu) $('#thn', O).firstChild.innerHTML = esc(chu).replace(/\n/g, '<br>'); doi(); };
+export const soanTep = async ({ acc: a, toi = [], tep = [], chu = '' }) => { if (XEM) return guiVe('soantep', JSON.stringify({ acc: a, toi, tep, chu })); /* cửa sổ rời không có chỗ soạn thư */ san(); await cat(); const d = await api('thu/moi', { acc: a, toi }), t = tep[0]?.name.replace(/\.[^.]{1,8}$/, ''); mo({ ...d, tep, sub: !tep.length ? '' : tep.length > 1 ? `${t} và ${tep.length - 1} tệp khác` : t }); if (chu) $('#thn', O).firstChild.innerHTML = esc(chu).replace(/\n/g, '<br>'); doi(); };
 export const moNhap = async id => { san(); let gio = 0; if (T?.id === id) { O.classList.remove('nho'); return vaoO(); } await cat(false); let d = await doiLay(api(`thu/mo?nhap=${enc(id)}`)); if (['cho', 'hen'].includes(d.st)) { const r = await api('gui/huy', { id: d.gui }); if (!r.ok) throw new Error('Thư này vừa gửi đi rồi.'); if (d.st === 'hen') { gio = d.at; toast('Đã ngưng lịch gửi của thư này.'); } d = await api(`thu/mo?nhap=${enc(id)}`); } if (d.st === 'dang') throw new Error('Thư này đang gửi.'); if (T) return T.id === id ? undefined : chuaMo('nháp', () => moNhap(id)); mo({ ...d, hen: gio }); chuLuu('Thư nháp'); S.veNhapThu?.(); };
 
 /* ---------- đính kèm ---------- */
@@ -117,7 +118,8 @@ export const thuGui = d => { const t = DI.get(d.id); if (!t || !['xong', 'loi'].
 let GY = null, gySeq = 0, hGY = 0, gyBam = null;
 const chot = k => { const e = $(`#th${k}`, O), l = tach(e.value); if (!l.length) return false; const co = new Set(T[k].map(v => v.dc.toLowerCase())); T[k].push(...l.filter(v => !co.has(v.dc.toLowerCase()))); e.value = ''; anGY(); veDc(k); doi(); return true; };
 const anGY = () => { GY = null; gySeq++; const e = O && $('#thgy', O); if (e) { e.hidden = true; e.innerHTML = ''; } O?.querySelectorAll('.cds input').forEach(x => x.setAttribute('aria-expanded', 'false')); };
-const veGY = () => { const e = $('#thgy', O), x = $(`#th${GY.o}`, O); e.innerHTML = GY.l.map((v, i) => `<button type="button" role="option" data-a="thchon" data-v="${i}" aria-selected="${i === GY.i}"><b>${esc(goiTen(v))}</b>${v.ten ? `<span class="dim">${esc(v.dc)}</span>` : ''}</button>`).join(''); const r = x.closest('.tho'); e.hidden = false; e.style.top = `${r.offsetTop + r.offsetHeight}px`; x.setAttribute('aria-expanded', 'true'); };
+const veGY = () => { const e = $('#thgy', O), x = $(`#th${GY.o}`, O); e.innerHTML = GY.l.map((v, i) => `<button type="button" role="option" data-a="thchon" data-v="${i}" aria-selected="${i === GY.i}"><b>${esc(goiTen(v))}</b>${v.ten ? `<span class="dim">${esc(v.dc)}</span>` : ''}</button>`).join(''); const r = x.closest('.tho'); e.hidden = false; e.style.top = `${r.offsetTop + r.offsetHeight}px`; e.style.maxHeight = `${Math.min(300, Math.max(112, O.getBoundingClientRect().bottom - e.getBoundingClientRect().top - 8))}px` /* bàn phím điện thoại che nửa dưới */; x.setAttribute('aria-expanded', 'true');
+  const c = $('[aria-selected=true]', e); if (!c) e.scrollTop = 0; else if (c.offsetTop < e.scrollTop) e.scrollTop = c.offsetTop - 6; else if (c.offsetTop + c.offsetHeight > e.scrollTop + e.clientHeight) e.scrollTop = c.offsetTop + c.offsetHeight - e.clientHeight + 6; }; // người đang tô luôn nằm trong phần nhìn thấy, kẻo Enter chọn trúng người bị khuất
 /** vao: vừa bấm Enter mà danh sách chưa kịp theo phần chữ đang gõ, nên đợi danh sách mới: đúng một người khớp thì lấy, nhiều người thì hiện ra cho chọn */
 const timGY = async (o, vao = false) => {
   clearTimeout(hGY); const s = ++gySeq, x = $(`#th${o}`, O), q = x.value.trim(); if (!q) return anGY(); const l = (await api(`thu/goiy?acc=${T.acc}&q=${enc(q)}`)).ds; if (s !== gySeq || !T || !x.isConnected || x.value.trim() !== q) return;
@@ -135,7 +137,7 @@ const chuCua = h => { h.style.cssText = 'position:fixed;left:-9999px;white-space
 let chonCu = null; const giuChon = () => { const s = getSelection(); chonCu = s.rangeCount && $('#thn', O).contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null; }, traChon = () => { const e = $('#thn', O); e.focus(); if (chonCu) { const s = getSelection(); s.removeAllRanges(); s.addRange(chonCu); } };
 const nghe = e => {
   e.addEventListener('input', x => { const t = x.target, k = /^th(toi|cc|bcc)$/.exec(t.id)?.[1]; if (k) { if (/[,;\n]/.test(t.value)) return chot(k); if (GY) { Object.assign(GY, { i: -1, chon: false }); O.querySelectorAll('#thgy [aria-selected=true]').forEach(b => b.setAttribute('aria-selected', 'false')); } clearTimeout(hGY); hGY = setTimeout(lam(() => T && timGY(k)), 130); return; } if (t.id === 'thtu') return; doi(); });
-  e.addEventListener('focusout', x => { const k = /^th(toi|cc|bcc)$/.exec(x.target.id)?.[1]; if (k && T && !x.relatedTarget?.closest?.('#thgy')) { if ($(`#th${k}`, O)?.value.includes('@')) chot(k); anGY(); } });
+  e.addEventListener('focusout', x => { const k = /^th(toi|cc|bcc)$/.exec(x.target.id)?.[1]; if (k && T && !x.relatedTarget?.closest?.('#thgy')) { if ($(`#th${k}`, O)?.value.includes('@')) chot(k); anGY(); const d = $(`#th${k}`, O)?.closest('.cds'); if (d) d.scrollTop = 0; /* hàng bị co: đứng lại ở người nhận đầu tiên, không phải ở dòng trống cuối */ } });
   e.addEventListener('keydown', x => {
     if (x.isComposing) return; if (x.key === 'Enter' && (x.ctrlKey || x.metaKey)) { x.preventDefault(); return lam(gui)(); } const k = /^th(toi|cc|bcc)$/.exec(x.target.id)?.[1]; if (!k) return;
     if (GY) { if (['ArrowDown', 'ArrowUp'].includes(x.key)) { x.preventDefault(); GY.i = x.key === 'ArrowDown' ? (GY.i + 1) % GY.l.length : (GY.i > 0 ? GY.i : GY.l.length) - 1; GY.chon = true; return veGY(); } if (x.key === 'Escape') { x.preventDefault(); return anGY(); } }
@@ -166,7 +168,7 @@ export const formThu = async (k, d, f) => {
 };
 export const xoaThu = () => { if (T) dong(); DI.clear(); };
 export const ATHU = ve => ({
-  thumoi: () => soanMoi(), thunhap: x => { anMenu(); return dsNhap(x); }, thmo: x => moNhap(x), thxoanhap: async x => { const [id, a = ''] = x.split(' '); await api('thu/bo', { nhap: id }); if (T?.id === id) dong(); await dsNhap(a); },
+  thumoi: () => (BONG ? sangChinh('thumoi', '', 'hopthu') : soanMoi()), thunhap: x => { anMenu(); return BONG ? sangChinh('thunhap', x, 'hopthu') : dsNhap(x); }, thmo: x => moNhap(x), thxoanhap: async x => { const [id, a = ''] = x.split(' '); await api('thu/bo', { nhap: id }); if (T?.id === id) dong(); await dsNhap(a); },
   thtl: x => soanTu(x, 'tl'), thtca: x => soanTu(x, 'tca'), thct: x => soanTu(x, 'ct'),
   thgui: () => gui(), thdong: () => cat(), thnho: () => { if (innerWidth < 900) return; O.classList.toggle('nho'); khop(); if (!O.classList.contains('nho')) vaoO(); }, thto: () => { T.to = !T.to; O.classList.remove('nho'); O.classList.toggle('phong', T.to); localStorage['mm.thuto'] = T.to ? '1' : '0'; khop(); },
   thcc: (x, e) => { e.hidden = true; for (const k of ['cc', 'bcc']) $(`[data-o=${k}]`, O).hidden = false; $('#thcc', O).focus(); }, thbodc: x => { const [o, i] = x.split(' '); T[o].splice(Number(i), 1); veDc(o); doi(); $(`#th${o}`, O).focus(); }, thsuadc: x => { const [o, i] = x.split(' '), [v] = T[o].splice(Number(i), 1), e = $(`#th${o}`, O); veDc(o); e.value = v.ten && dung(v.dc) ? `${v.ten} <${v.dc}>` : v.dc; e.focus(); doi(); }, thchon: x => chonGY(gyBam || GY?.l[x]),

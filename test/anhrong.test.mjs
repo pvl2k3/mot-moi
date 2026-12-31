@@ -36,3 +36,17 @@ test('bản rỗng đã lỡ cất từ trước thì tự lấy lại, kể c�
   kho.q('INSERT INTO luu(r,i,k,tg,off,len,sha,ts,chac,ro) VALUES(?,0,?,1,0,0,?,?,1,1)').run(b, 'k', 'x', Date.now()); assert.equal((await lay(`/v/${a}`)).status, 200); assert.equal(dong(a).size, PNG.length);
   assert.equal(await A.tep.vaRong(), 1); assert.equal(dong(b).size, PNG.length); assert.equal(kho.q('SELECT count(*) n FROM luu WHERE r=?').get(b).n, 0); assert.equal(await A.tep.vaRong(), 0); assert.ok(nk.some(x => /1 ảnh từng cất bản rỗng, lấy lại được 1/.test(x)));
 });
+
+const TIENG = Buffer.from('OggS tiếng giả'), thoai = (them = {}) => tin('voice', them, { dur: 4000 });
+test('tin thoại vừa tới mà Zalo chưa có tệp (404) hay trả trang chữ thì hỏi lại, đừng ghi là hết; tin cũ mà 404 là hết thật', async () => {
+  let n = 0; tra = () => (++n < 3 ? new Response('', { status: 404 }) : new Response(TIENG)); const a = thoai(); assert.equal((await lay(`/f/${a}`)).status, 200); assert.equal(n, 3); assert.equal(dong(a).size, TIENG.length);
+  n = 0; tra = () => (++n < 2 ? new Response('<!DOCTYPE html><html><body>Not ready</body></html>') : new Response(TIENG)); const b = thoai(); assert.equal((await lay(`/f/${b}`)).status, 200); assert.equal(n, 2); assert.equal(dong(b).size, TIENG.length);
+  tra = () => new Response('', { status: 404 }); const c = thoai(); assert.equal((await lay(`/f/${c}`)).status, 503); assert.equal(dong(c).st, 'loi'); n = 0; tra = () => { n++; return new Response('', { status: 404 }); }; const d = thoai({ ts: Date.now() - 864e5 }); assert.notEqual((await lay(`/f/${d}`)).status, 200); assert.equal(n, 1); assert.equal(dong(d).st, 'het'); const e = tin('photo'); n = 0; await A.tep.lay(e); assert.equal(n, 1, 'ảnh thì như cũ'); assert.equal(dong(e).st, 'het');
+});
+test('thử dồn dập mà hỏng thì tính một lần, để việc nền còn lấy lại được; cách nhau trên mười phút mới tính thêm, đủ ba thì thôi', async () => {
+  tra = () => { throw new Error('mất mạng'); }; const r = thoai(), hong = async () => { await assert.rejects(A.tep.lay(r), e => e.st === 503); return dong(r).tries; }, lui = () => kho.q('UPDATE tep SET ts=ts-660000 WHERE r=?').run(r), can = async () => { A.tep.lanQuet = 0; return (await A.tep.canTai(40, [], new Set())).includes(r); };
+  assert.equal(await hong(), 1); assert.equal(await hong(), 1); assert.equal(await hong(), 1); assert.equal(await can(), false, 'vừa hỏng xong'); lui(); assert.equal(await can(), true); assert.equal(await hong(), 2); lui(); assert.equal(await hong(), 3); lui(); assert.equal(await can(), false); assert.equal(await hong(), 4); A.tep.thuLai('z2'); assert.equal(dong(r).tries, 0); assert.equal(await hong(), 1); tra = () => new Response(TIENG); assert.ok(await A.tep.lay(r));
+});
+test('chỗ dừng của việc tự tải: ổ đầy, tới mức đã đặt, Messenger đầy, kênh Telegram', () => {
+  const T = A.tep, c = 'z2:0:90001', trong = T.trong; try { T.trong = () => 50 * 1024 ** 3; assert.equal(T.thoiTu(c), false); T.messDay = true; assert.equal(T.thoiTu(c), false); assert.equal(T.thoiTu('f1:0:1'), true); T.messDay = false; kho.set('kenh:t1:1:-1005', { n: 3 }); assert.equal(T.thoiTu('t1:1:-1005'), true); assert.equal(T.thoiTu('t1:1:-1006'), false); T.trong = () => 11 * 1024 ** 3; assert.equal(T.thoiTu(c), true); } finally { T.trong = trong; }
+});

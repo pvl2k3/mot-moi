@@ -1,0 +1,78 @@
+// Bảng tài khoản ngân hàng trên trình duyệt thật: chọn nhiều cái rồi gửi, tìm, thêm, sửa, xoá, dán cả dòng, chèn vào ô soạn của nơi không dùng Zalo. Máy không có playwright thì bỏ qua phần trình duyệt.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { dung } from '../server.mjs';
+import { PNG } from './gia.mjs';
+import { vaoGia, zaloGia } from './gia-zalo.mjs';
+
+let A, U, ck, data, z, K; const br = await (async () => { try { return await createRequire(import.meta.url)('playwright').chromium.launch(); } catch { return null; } })(), skip = br ? false : 'máy này không có playwright hoặc chưa tải Chromium cho nó';
+const HINH = process.env.HINH_NH || ''; // thư mục chụp hình để xem bằng mắt, để trống thì thôi
+const ngu = ms => new Promise(r => setTimeout(r, ms)), doi = async (f, ms = 6000) => { const t = Date.now(); for (;;) { const r = await f(); if (r) return r; if (Date.now() - t > ms) throw new Error(`đợi quá lâu: ${f}`); await ngu(20); } };
+const AN = 'z2:0:40001', BOT = 't1:0:77', VCB = 970436, TCB = 970407, MB = 970422;
+const goi = async (k, b) => { const r = await fetch(`${U}/api/${k}`, { method: b === undefined ? 'GET' : 'POST', headers: { cookie: ck || '', ...(b === undefined ? {} : { 'content-type': 'application/json', 'x-mm': '1' }) }, body: b === undefined ? undefined : JSON.stringify(b) }); return { st: r.status, j: await r.json().catch(() => null), r }; };
+const the = () => z.lenh.filter(l => l[0] === '/api/transfer/card').map(l => l[1].numAccBank);
+before(async () => {
+  if (!br) return; data = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-nh-')); z = await zaloGia({ nguoi: { 40001: 'An Vật Tư' } });
+  z.S.nh = [{ id: '1', account_id: 501, bin: VCB, bank_number: '0071001234567', holder_name: 'PHAM VAN THU', is_default: true }, { id: '2', account_id: 502, bin: TCB, bank_number: '19031234567890', holder_name: 'PHAM VAN THU', is_default: false }];
+  A = await dung({ data, bot: '', port: 0, tele: null, batTele: false, claude: { co: false }, log: () => {}, hoan: 0, nhip: 40, tep: { fetchFn: async u => (HINH && /bank|logo|nh\d/i.test(String(u)) ? new Response('', { status: 404 }) : new Response(HINH && fs.existsSync(path.join(HINH, 'mat.png')) ? fs.readFileSync(path.join(HINH, 'mat.png')) : PNG, { headers: { 'content-type': 'image/png' } })) }, zalo: vaoGia(z) }); U = `http://127.0.0.1:${A.port}`; K = A.kho; const n = A.nick.z2; n.nghiNhom = n.nghiAnh = 5;
+  ck = (await goi('vao', { mk: 'mat-khau-thu' })).r.headers.get('set-cookie').split(';')[0]; await goi('zalo/qr', { acc: 'z2', hieu: true }); await doi(() => n.tt.st === 'ok' && K.conv(AN)); await goi('set', { gui: true });
+  K.q("INSERT INTO acc(id,kind,name,src,who) VALUES('t1','tele','Tele thử','gia','Tele thử') ON CONFLICT(id) DO UPDATE SET src='gia'").run(); A.nick.t1 = { tt: { st: 'ok' }, muc: { mb: 100, cam: [] }, xinAnh() {}, den: () => null, dungLai() {}, gui: async () => ({}), ttChat: () => ({}) };
+  let i = 0; const tin = (conv, ten, chu, o = {}) => { const [acc, type, zid] = conv.split(':'); K.setConv({ acc, zid, type: Number(type), name: ten }); K.add({ id: `${acc}:gia${++i}`, conv, ts: Date.now() - 9e5 + i * 1000, uid: zid, who: ten, self: 0, kind: 'text', text: chu, x: {}, ...o }, true); };
+  tin(AN, 'An Vật Tư', 'Anh cho em xin số tài khoản để chuyển cọc nhé'); tin(BOT, 'Hải Telegram', 'Cho mình xin số tài khoản'); tin(AN, 'An Vật Tư', 'Vietcombank', { kind: 'other', x: { nh: { ten: 'ACB', stk: '123456789', chu: 'NGUYEN THI AN', qr: '' } } });
+});
+after(async () => { await br?.close(); await A?.tat(); if (data) fs.rmSync(data, { recursive: true, force: true }); });
+
+const mo = async (conv, w = 1366, toi = false) => {
+  const dt = w < 900, c = await br.newContext({ viewport: dt ? { width: w, height: 844 } : { width: w, height: 768 }, hasTouch: dt, isMobile: dt, serviceWorkers: 'block', colorScheme: toi ? 'dark' : 'light', deviceScaleFactor: HINH ? 2 : 1 }), [n, v] = ck.split('='); await c.addCookies([{ name: n, value: v, url: U }]); const p = await c.newPage(); p.loi = []; p.setDefaultTimeout(5000); p.on('pageerror', e => p.loi.push(e.message));
+  await p.goto(`${U}/#hopthu`); await p.waitForSelector('#rows .it'); await p.evaluate(async id => (await import('/chung.js')).H.go(`tin-${id}`), conv); await p.waitForSelector('.ms .t'); await p.evaluate(() => document.fonts.ready); return p;
+};
+const lenh = (p, a, v) => p.evaluate(async ([a, v]) => (await import('/chung.js')).H.lenh(a, v), [a, v]), bang = async p => { await lenh(p, 'guinh'); await p.waitForSelector('dialog.bkd #ctds, dialog.bkf1 form'); await doi(() => p.evaluate(() => document.querySelector('#nkz')?.hidden !== false)); }, chup = async (p, ten) => { if (HINH) { await ngu(350); await p.screenshot({ path: path.join(HINH, `${ten}.png`) }); } };
+const dong = p => p.$$eval('.bkr', L => L.map(e => [e.querySelector('.bk1 b').textContent, e.querySelector('.bk2').textContent, e.querySelector('input').checked])), het = async p => { assert.deepEqual(p.loi, []); await p.context().close(); };
+/** Không gì tràn ra ngoài bảng, không nút nào bị che */
+const gon = async p => assert.deepEqual(await p.evaluate(() => { const d = document.querySelector('dialog[open]'), r = d.getBoundingClientRect(), L = []; if (d.scrollWidth > d.clientWidth + 1) L.push(`tràn ngang ${d.scrollWidth} trên ${d.clientWidth}`); if (r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) L.push('bảng ra ngoài màn hình'); for (const b of d.querySelectorAll('.row .b, .bkf1 .b')) { const q = b.getBoundingClientRect(), t = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (q.height && !b.contains(t) && t !== b) L.push(`nút ${b.textContent} bị che`); } return L; }), []);
+
+test('mở bảng thấy cả danh sách, chọn nhiều cái gửi một lượt, đúng thứ tự', { skip }, async () => {
+  const p = await mo(AN); await bang(p); await doi(async () => (await dong(p)).length === 2); assert.deepEqual(await dong(p), [['Vietcombank', '0071001234567', true], ['Techcombank', '19031234567890', false]]); await gon(p); await chup(p, 'pc-danh-sach-2');
+  assert.equal(await p.locator('#nkgui').innerText(), 'Gửi'); await p.locator('.bkr', { hasText: 'Techcombank' }).locator('.chon').click(); assert.equal(await p.locator('#nkgui').innerText(), 'Gửi 2 tài khoản'); const t = the().length; await p.locator('#nkgui').click(); await doi(() => the().length === t + 2); assert.deepEqual(the().slice(t), ['0071001234567', '19031234567890']); await doi(() => p.evaluate(() => !document.querySelector('dialog[open]'))); await het(p);
+});
+test('thêm bằng cách dán cả dòng, chọn ngân hàng, lưu xong chọn sẵn; tìm; sửa; xoá rồi hoàn tác', { skip }, async () => {
+  const p = await mo(AN); await bang(p); await p.locator('[data-a=nkthem]').click(); await p.waitForSelector('dialog.bkf1 form'); await gon(p); await chup(p, 'pc-them-trong');
+  await p.evaluate(() => { const o = document.querySelector('[name=so]'), d = new DataTransfer(); d.setData('text/plain', 'MB Bank 0903 123 456 - Chủ TK: Phạm Văn Thử'); o.focus(); o.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await doi(async () => (await p.locator('[name=so]').inputValue()) === '0903123456'); assert.equal(await p.locator('[name=ten]').inputValue(), 'PHAM VAN THU'); assert.match(await p.locator('#nknhv').innerText(), /^MB/);
+  await p.locator('[data-a=nknh]').click(); await p.waitForSelector('#nknds button'); await chup(p, 'pc-chon-ngan-hang'); await p.locator('#nknq').fill('sai gon thuong tin'); assert.match(await p.locator('#nknds button').first().innerText(), /Sacombank/); await p.locator('#nknq').fill('vcb'); assert.match(await p.locator('#nknds button').first().innerText(), /Vietcombank/); await p.locator('#nknq').fill('quân đội'); await p.keyboard.press('Enter'); await p.waitForSelector('[name=so]');
+  assert.equal(await p.locator('[name=so]').inputValue(), '0903123456', 'chọn ngân hàng xong số vẫn còn'); await p.locator('[name=ghi]').fill('Mua vật tư'); await p.locator('[name=z_z2]').uncheck(); await chup(p, 'pc-them-du'); await p.locator('dialog button.p').click(); await p.waitForSelector('#ctds .bkr');
+  let d = await dong(p); assert.equal(d.length, 3); assert.deepEqual(d.filter(x => x[2]).map(x => x[1]), ['0903123456'], 'cái vừa thêm được chọn'); assert.equal(z.S.nh.length, 2);
+  for (const [b, s, t] of [[970418, '21510001234567', 'Công ty TNHH Thử Nghiệm'], [970415, '101870001234', 'Phạm Văn Thử'], [970405, '6200205123456', 'Phạm Văn Thử'], [970416, '88889999', 'Phạm Văn Thử'], [970403, '060123456789', 'Phạm Văn Thử']]) assert.equal((await goi('nganhang/luu', { bin: b, so: s, ten: t })).st, 200);
+  await p.keyboard.press('Escape'); await doi(() => p.evaluate(() => !document.querySelector('dialog[open]'))); await bang(p); await doi(async () => (await dong(p)).length === 8); await gon(p); await chup(p, 'pc-danh-sach-8');
+  await p.locator('#nkq').fill('mua vat'); assert.deepEqual((await dong(p)).map(x => x[1]), ['0903123456']); await p.locator('#nkq').fill('8888 9'); assert.deepEqual((await dong(p)).map(x => x[1]), ['88889999']); await p.locator('#nkq').fill('cong thuong'); assert.deepEqual((await dong(p)).map(x => x[1]), ['101870001234']); await p.locator('#nkq').fill('khong co gi'); assert.match(await p.locator('#ctds').innerText(), /Không có tài khoản nào khớp/); await p.locator('#nkq').fill('');
+  await p.locator('.bkr', { hasText: '0903123456' }).click({ button: 'right' }); await p.waitForSelector('.menu, #menu'); await chup(p, 'pc-chuot-phai'); await p.getByText('Sửa', { exact: true }).click(); await p.waitForSelector('[name=ghi]'); assert.equal(await p.locator('[name=ghi]').inputValue(), 'Mua vật tư'); await p.locator('[name=ghi]').fill('Mua cáp'); await p.locator('dialog button.p').click(); await p.waitForSelector('#ctds .bkr'); assert.match(await p.locator('.bkr', { hasText: '0903123456' }).innerText(), /Mua cáp/);
+  await p.locator('.bkr', { hasText: '0903123456' }).locator('[data-a=nkmenu]').click(); await p.getByText('Xoá khỏi danh sách', { exact: true }).click(); await doi(async () => (await dong(p)).length === 7); await chup(p, 'pc-xoa-hoan-tac'); await p.getByText('Hoàn tác').click(); await doi(async () => (await dong(p)).length === 8); assert.match(await p.locator('.bkr', { hasText: '0903123456' }).innerText(), /Mua cáp/);
+  await p.locator('.bkr', { hasText: '19031234567890' }).locator('[data-a=nkmenu]').click(); await p.getByText('Xoá khỏi danh sách', { exact: true }).click(); await p.waitForSelector('[data-a=nkxoa2]'); await chup(p, 'pc-xoa-hoi'); await p.getByText('Xoá cả trong Zalo').click(); await doi(() => z.S.nh.length === 1); await doi(async () => (await dong(p)).length === 7);
+  await p.locator('.bkr', { hasText: '0071001234567' }).locator('[data-a=nkmenu]').click(); await p.getByText('Xem mã QR', { exact: true }).click(); await p.waitForSelector('dialog .qr2'); await doi(() => p.$eval('.qr2', e => e.complete && e.naturalWidth > 0)); await chup(p, 'pc-ma-qr'); await het(p);
+});
+test('nơi không dùng Zalo: chèn chữ và ảnh mã QR vào ô soạn, chưa gửi gì', { skip }, async () => {
+  const p = await mo(BOT); await p.locator('#draft').fill('Gửi bạn nhé'); await bang(p); assert.match(await p.locator('dialog h2').innerText(), /Chèn tài khoản/); await chup(p, 'pc-telegram'); const t = the().length; await p.evaluate(() => { for (const e of document.querySelectorAll('.bkr input:checked')) e.click(); }); assert.equal(await p.locator('#nkgui').isDisabled(), true); await p.locator('.bkr', { hasText: 'Vietcombank' }).locator('.chon').click(); await p.locator('#nkgui').click(); await doi(() => p.evaluate(() => !document.querySelector('dialog[open]')));
+  assert.equal(await p.locator('#draft').inputValue(), 'Gửi bạn nhé\nNgân hàng: Vietcombank\nSố tài khoản: 0071001234567\nChủ tài khoản: PHAM VAN THU'); await doi(() => p.evaluate(() => document.querySelectorAll('#kem .kt img').length === 1 && !document.querySelector('#kem .warn'))); assert.match(await p.locator('#kem').innerText(), /QR Vietcombank 0071001234567\.png/); await ngu(300); await chup(p, 'pc-telegram-da-chen'); assert.equal(the().length, t); await het(p);
+});
+test('lưu số trên thẻ người khác gửi vào danh sách', { skip }, async () => {
+  const p = await mo(AN); await p.locator('[data-a=nkluut]').first().click(); await p.waitForSelector('dialog.bkf1 form'); assert.equal(await p.locator('[name=so]').inputValue(), '123456789'); assert.equal(await p.locator('[name=ten]').inputValue(), 'NGUYEN THI AN'); assert.match(await p.locator('#nknhv').innerText(), /^ACB/); await chup(p, 'pc-luu-the'); await p.locator('dialog button.p').click(); await doi(() => p.evaluate(() => !document.querySelector('dialog[open]'))); assert.ok((await goi('nganhang')).j.tk.some(x => x.so === '123456789')); await het(p);
+});
+test('điện thoại 390: bảng, thêm, chọn ngân hàng đều vừa màn hình, sáng và tối', { skip }, async () => {
+  for (const toi of [false, true]) { const k = `dt-${toi ? 'toi' : 'sang'}`, p = await mo(AN, 390, toi); await bang(p); await doi(async () => (await dong(p)).length > 5); await gon(p); await chup(p, `${k}-danh-sach`); await p.locator('.bkr .chon').nth(1).click(); await p.locator('.bkr .chon').nth(2).click(); await gon(p); await chup(p, `${k}-chon-3`); await p.locator('[data-a=nkthem]').click(); await p.waitForSelector('form[data-f=nkluu]'); await gon(p); await chup(p, `${k}-them`); await p.locator('[data-a=nknh]').click(); await p.waitForSelector('#nknds button'); await gon(p); await chup(p, `${k}-ngan-hang`); await het(p); }
+});
+/** nganhang.js nhập chung.js nên không nạp thẳng ngoài trình duyệt được: lấy riêng hai hàm ra chạy */
+test('tách dòng dán vào: ngân hàng, số, tên chủ; không chắc thì bỏ trống', async () => {
+  const { NganHang } = await import('../lib/ngan-hang.mjs'), { Kho } = await import('../lib/kho.mjs'), kt = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-nh-kho-')), xoa = process.on('exit', () => fs.rmSync(kt, { recursive: true, force: true })), k = new Kho(kt), ds = new NganHang({ kho: k }).nganHang(), ma = fs.readFileSync(new URL('../public/nganhang.js', import.meta.url), 'utf8'), lay = (a, b) => ma.slice(ma.indexOf(a), ma.indexOf(b, ma.indexOf(a))), flat = /export const flat = (.*?);/.exec(fs.readFileSync(new URL('../public/chung.js', import.meta.url), 'utf8'))[1];
+  const tach = new Function('ds', `const flat = ${flat}; ${lay('const hoa = ', '\n')}\n${lay('export const tachDong', "\nD.addEventListener('paste'").replace('export ', '')}; return x => tachDong(x, ds);`)(ds), t = x => { const r = tach(x); return r && [ds.find(b => b.bin === r.bin)?.ten || '', r.so, r.ten]; };
+  assert.deepEqual(t('VCB 0071001234567 PHAM VAN A'), ['Vietcombank', '0071001234567', 'PHAM VAN A']);
+  assert.deepEqual(t('Vietcombank - 0071 0012 34567 - Phạm Văn Đỏ'), ['Vietcombank', '0071001234567', 'PHAM VAN DO']);
+  assert.deepEqual(t('STK: 19031234567890\nNgân hàng: Techcombank\nChủ tài khoản: Nguyễn Thị Bình'), ['Techcombank', '19031234567890', 'NGUYEN THI BINH']);
+  assert.deepEqual(t('0903123456 MB Bank Trần Văn C'), ['MB Bank', '0903123456', 'TRAN VAN C']);
+  assert.deepEqual(t('Số TK 101870001234 tại Vietinbank CN Tân Bình\nTên TK: Công ty TNHH Điện Lạnh A&B'), ['VietinBank', '101870001234', 'CONG TY TNHH DIEN LANH A&B']);
+  assert.deepEqual(t('Agribank 6200205123456'), ['Agribank', '6200205123456', '']); assert.equal(t('không có số nào'), null); assert.equal(t('12345'), null);
+  assert.deepEqual(t('0071001234567 LE VAN SO').slice(1), ['0071001234567', 'LE VAN SO']); k.dong?.();
+});

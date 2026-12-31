@@ -7,7 +7,9 @@ import { boNhan } from './nhan.js';
 import { chonNguoi, moPoll } from './nhom.js';
 import { coKho } from './tele.js';
 import { boCuoc, boTim } from './timmuc.js';
-import { roiCuoc } from './lui.js';
+import { BONG, roiCuoc } from './lui.js';
+import { GHIM } from './cuocnho.js';
+import { dongXem } from './cuaxem.js';
 
 const enc = encodeURIComponent, loi = '<p class="warn" role="alert" hidden></p>', tach = x => { const i = x.indexOf(' '); return [x.slice(0, i), x.slice(i + 1)]; };
 /** Zalo của cuộc trò chuyện này có cho app thao tác không */
@@ -45,17 +47,17 @@ export const mucBM = muc => {
 /* ---------- ẩn trò chuyện ---------- */
 const oMa = (ten, chu) => `<label class="f">${chu}<input name="${ten}" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" class="ma4"></label>`;
 const anDi = async (id, on, ma) => {
-  const r = await api('an', { id, on, ma }); if (r.canMa) { dlg('Đặt mã cho trò chuyện ẩn', `<form class="gap8" data-f="htanma" data-v="${esc(id)}"><p>Nick này chưa có mã. Đặt mã 4 số, sau này gõ mã đó vào ô tìm kiếm để xem các cuộc trò chuyện ẩn. Trên điện thoại cũng dùng mã này.</p>${oMa('ma', 'Mã 4 số')}${oMa('ma2', 'Gõ lại mã')}<p class="sm dim">Quên mã thì chỉ đặt lại được trên điện thoại, và Zalo sẽ xoá hết các cuộc trò chuyện đang ẩn.</p>${loi}<button class="b p">Đặt mã và ẩn</button></form>`); return $('input', D).focus(); }
-  if (on) { boCuoc(id); nhoCuoc([{ id, kin: 1 }]); } if (D.open) D.close(); toast(on ? 'Đã ẩn. Gõ mã 4 số vào ô tìm kiếm để xem lại.' : 'Đã bỏ ẩn.'); await veHT(id, !on);
+  const r = await api('an', { id, on, ma }); if (r.canMa) { dlg('Đặt mã cho trò chuyện ẩn', `<form class="gap8" data-f="htanma" data-v="${esc(id)}"><p>Nick này chưa có mã. Đặt mã 4 số, sau này gõ mã đó vào ô tìm kiếm${BONG ? ' của app Một mối' : ''} để xem các cuộc trò chuyện ẩn. Trên điện thoại cũng dùng mã này.</p>${oMa('ma', 'Mã 4 số')}${oMa('ma2', 'Gõ lại mã')}<p class="sm dim">Quên mã thì chỉ đặt lại được trên điện thoại, và Zalo sẽ xoá hết các cuộc trò chuyện đang ẩn.</p>${loi}<button class="b p">Đặt mã và ẩn</button></form>`); return $('input', D).focus(); }
+  if (on) { boCuoc(id); nhoCuoc([{ id, kin: 1 }]); } if (D.open) D.close(); toast(on ? `Đã ẩn. ${BONG ? 'Mở app Một mối, gõ' : 'Gõ'} mã 4 số vào ô tìm kiếm để xem lại.` : 'Đã bỏ ẩn.'); await veHT(id, !on);
 };
 /** Mở mục trò chuyện ẩn bằng mã. im: gõ thẳng vào ô tìm nên sai thì không báo gì */
 export const moKin = async (ma, im) => {
   let r; try { r = await api('kin/mo', { ma }); } catch (e) { if (im) return false; throw e; } if (!r.ok) { if (im) return false; throw new Error(r.chua ? 'Chưa có Zalo nào đặt mã ẩn.' : 'Mã không đúng.'); }
   S.q = ''; S.tl = {}; S.tim = false; boTim(); boNhan(); S.acc = ''; S.tab = 'kin'; if (D.open) D.close(); if ($('#q')) { $('#q').value = ''; $('#list').scrollTop = 0; await rows(); } else H.go('hopthu'); return true;
 };
-export const khoaKin = async () => { await api('kin/khoa', {}).catch(() => {}); if (S.tab === 'kin') S.tab = 'all'; if (S.c?.kin && S.conv === S.c.id) { S.tuMo = null; S.conv = null; S.c = null; roiCuoc('hopthu'); } await rows(); };
+export const khoaKin = async () => { dongXem(true); await api('kin/khoa', {}).catch(() => {}); if (S.tab === 'kin') S.tab = 'all'; if (S.c?.kin && S.conv === S.c.id) { S.tuMo = null; S.conv = null; S.c = null; roiCuoc('hopthu'); } await rows(); };
 // Để yên 10 phút thì tự khoá lại
-let dongTay = Date.now(); for (const k of ['pointerdown', 'keydown', 'wheel', 'touchmove']) document.addEventListener(k, () => { dongTay = Date.now(); }, { passive: true, capture: true });
+let dongTay = Date.now(); for (const k of ['pointerdown', 'keydown', 'wheel', 'touchmove']) document.addEventListener(k, () => { dongTay = Date.now(); }, { passive: true, capture: true }); H.cham = () => { dongTay = Date.now(); };
 setInterval(() => { if (ST && (S.tab === 'kin' || S.c?.kin) && Date.now() - dongTay > 6e5) lam(khoaKin)(); }, 3e4);
 export const dauKin = () => `<div class="nhac"><p>Các cuộc trò chuyện đang ẩn. Để yên 10 phút thì tự khoá lại.</p><button class="b" data-a="kinkhoa">${ic('khoa')}Khoá lại</button></div>`;
 
@@ -110,14 +112,12 @@ export const veGhim = () => {
   if (c.xoa) P.push(`<p class="gbt">Đã xoá trên Zalo ${tmf(c.xoa)}. Tin trước lúc đó chỉ còn trong app.</p>`); if (l.length) P.push(oGhim(l[0], 0, GH.mo ? 0 : l.length - 1), GH.mo ? l.slice(1).map((x, i) => oGhim(x, i + 1)).join('') : '');
   e.hidden = !P.length; e.innerHTML = P.join('');
 };
+/** Tin ghim lần trước của cuộc này, hiện cùng lúc với tin giữ sẵn */
+export const ghimSan = id => { GH = { id, ds: GHIM.get(id) || [], mo: false }; veGhim(); };
 export const napGhim = async (giu = false) => {
   const id = S.conv, c = S.c; if (!giu || GH.id !== id) GH = { id, ds: [], mo: false }; veGhim(); if (!c || !c.qr || c.tg || c.type > 1 || c.roi) return;
-  const r = await api(`ghimtin?id=${enc(id)}`).catch(() => null); if (S.conv !== id || !r) return; GH = { id, ds: r.ds, mo: GH.mo && r.ds.length > 1 }; veGhim();
+  const r = await api(`ghimtin?id=${enc(id)}`).catch(() => null); if (S.conv !== id || !r) return; GH = { id, ds: r.ds, mo: GH.mo && r.ds.length > 1 }; if (!c.kin) GHIM.set(id, r.ds); veGhim();
 };
-
-/* ---------- gửi tài khoản ngân hàng ---------- */
-const NHC = () => { try { return JSON.parse(localStorage['mm.nh'] || '{}'); } catch { return {}; } };
-const guiNH = async () => { anMenu(); const { ds } = await api('nganhang'), cu = NHC(); dlg('Gửi tài khoản ngân hàng', `<form class="gap8" data-f="guinh"><label class="f">Ngân hàng<select name="bin" required><option value="">Chọn ngân hàng</option>${ds.map(b => `<option value="${b.bin}"${String(b.bin) === cu.bin ? ' selected' : ''}>${esc(b.ten)}</option>`).join('')}</select></label><label class="f">Số tài khoản<input name="so" inputmode="numeric" maxlength="24" required autocomplete="off" value="${esc(cu.so || '')}"></label><label class="f">Tên chủ tài khoản<input name="ten" maxlength="60" autocomplete="off" value="${esc(cu.ten || '')}"></label><p class="sm dim">${esc(S.c.name)} nhận một thẻ có mã QR để chuyển khoản. Lần sau app điền sẵn, chỉ nhớ trên máy này.</p>${loi}<button class="b p">Gửi</button></form>`); };
 
 /* ---------- xử lý bấm ---------- */
 export const AHT = {
@@ -130,11 +130,11 @@ export const AHT = {
   kinma: x => { dlg('Đổi mã trò chuyện ẩn', `<form class="gap8" data-f="kinma" data-v="${x}">${oMa('cu', 'Mã đang dùng').replace(' required', '')}${oMa('moi', 'Mã mới')}${oMa('moi2', 'Gõ lại mã mới')}<p class="sm dim">Chưa có mã thì để trống ô đầu. Trên điện thoại cũng đổi theo.</p>${loi}<button class="b p">Đổi mã</button></form>`); $('input', D).focus(); },
   kenhbo: async x => { const c = await layC(x); dlg('Bỏ theo dõi kênh?', `<p>Tài khoản Telegram của bạn sẽ rời kênh <b>${esc(c.name)}</b> ở mọi máy và không nhận bài mới nữa. Bài cũ vẫn xem được trong mục Lưu trữ.</p><div class="row wrap"><button class="b do" data-a="kenhbo2" data-v="${esc(x)}">Bỏ theo dõi</button><button class="b" data-a="dong">Thôi</button></div>`); }, kenhbo2: async (x, e) => { e.disabled = true; try { await api('tele/bokenh', { id: x }); D.close(); toast('Đã bỏ theo dõi kênh.'); if (S.conv === x) roiCuoc('hopthu'); } finally { e.disabled = false; } },
   htroi: x => roi(x), htroi2: async (x, e) => { e.disabled = true; try { await roiDi(x); } finally { e.disabled = false; } }, htgiaitan: x => giaiTan(x), htgiaitan2: async (x, e) => { e.disabled = true; try { await api('nhom/giaitan', { id: x }); D.close(); toast('Đã giải tán nhóm. Cuộc trò chuyện chuyển vào Lưu trữ.'); await veHT(x); } finally { e.disabled = false; } },
-  htvaonhom: x => vaoNhom(x), htxoa: x => xoaHT(x), htbao: x => baoXau(x), guinh: () => guiNH(),
+  htvaonhom: x => vaoNhom(x), htxoa: x => xoaHT(x), htbao: x => baoXau(x),
   nhomcai: async () => { NC = S.conv; dlg('Cài đặt nhóm', '<p class="dim">Đang lấy từ Zalo</p>'); const r = await api(`nhom/cai?id=${enc(NC)}`); if (D.open) veCai(r); }, nhomchan: () => chanNhom(), nhombochan: async x => { await api('nhom/chan', { id: S.conv, uids: [x], on: false }); toast('Đã bỏ chặn.'); await chanNhom(); },
   nhomcong: () => dlg('Nâng cấp thành cộng đồng?', `<p><strong>${esc(S.c.name)}</strong> chuyển thành cộng đồng cho tất cả thành viên. <strong>Không đổi lại thành nhóm thường được.</strong></p><div class="row wrap"><button class="b p do" data-a="nhomcong2">Nâng cấp</button><button class="b" data-a="nhomcai">Quay lại</button></div>`), nhomcong2: async () => { await api('nhom/nangcong', { id: NC }); toast('Đã nâng cấp thành cộng đồng.'); return AHT.nhomcai(); },
   ghimmo: x => { const m = dsGhim()[Number(x)]; if (!m) return; if (m.poll) return moPoll(m.poll); if (m.r) return moTin(S.conv, m.r); if (m.t !== 2 && S.c.type === 1) return cot('bang'); return xemGhim(m); }, ghimgon: () => { GH.mo = !GH.mo; veGhim(); },
-  ghimt: async x => { anMenu(); await api('ghimtin', { r: Number(x) }); toast('Đã ghim lên đầu cuộc trò chuyện.'); await napGhim(true); }, ghimbo: async x => { anMenu(); await api('ghimtin/bo', { id: S.conv, m: x }); toast('Đã bỏ ghim.'); await napGhim(true); },
+  ghimt: async x => { anMenu(); await api('ghimtin', { r: Number(x) }); await napGhim(true); toast('Đã ghim lên đầu cuộc trò chuyện.'); }, ghimbo: async x => { anMenu(); await api('ghimtin/bo', { id: S.conv, m: x }); toast('Đã bỏ ghim.'); await napGhim(true); },
 };
 /** Công tắc trong Cài đặt nhóm */
 export const CHT = { ncai: async e => { const on = e.checked; e.disabled = true; try { veCai(await api('nhom/cai', { id: NC, k: e.dataset.v, on })); toast('Đã lưu.'); } catch (x) { e.checked = !on; e.disabled = false; throw x; } } };
@@ -145,7 +145,6 @@ export const formHT = async (k, d, f) => {
   if (k === 'kinma') { if (d.moi !== d.moi2) throw new Error('Hai lần gõ chưa giống nhau'); await api('kin/ma', { acc: id, cu: d.cu, moi: d.moi }); D.close(); toast('Đã đổi mã trò chuyện ẩn.'); return true; }
   if (k === 'htxoa') { const app = d.app === '1'; await api('xoachat', { id, app }); D.close(); toast(app ? 'Đã xoá trên Zalo và trong app.' : 'Đã xoá trên Zalo. Bản trong app nằm ở mục Lưu trữ.'); await veHT(id, !app); return true; }
   if (k === 'htbao') { await api('baoxau', { id, ly: Number(d.ly), chu: d.chu }); D.close(); toast('Đã gửi báo xấu tới Zalo.'); return true; }
-  if (k === 'guinh') { await api('nganhang', { id: S.conv, bin: Number(d.bin), so: d.so, ten: d.ten }); localStorage['mm.nh'] = JSON.stringify({ bin: d.bin, so: d.so, ten: d.ten }); D.close(); toast('Đã gửi tài khoản ngân hàng.'); return true; }
   if (k === 'doiten') { await api('conv', { id: id || S.conv, ten: d.ten }); D.close(); toast('Đã đổi tên gợi nhớ.'); await rows(true); if ((id || S.conv) === S.conv && S.c) { S.c.name = d.ten.trim(); veDau(); veCot(); } return true; }
   return false;
 };

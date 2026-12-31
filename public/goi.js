@@ -21,8 +21,8 @@ const canh = c => {
   if (!dangGoi()) return ''; if (T?.dut) return 'Mất kết nối tới máy chủ, đang nối lại tiếng.'; if (c.st === 'do') return c.video ? 'Họ gọi video. Nghe trong app thì chỉ có tiếng, không có hình.' : ''; if (c.st !== 'noi') return ''; if (c.roi) return cuaToi() ? 'Đang nối lại tiếng.' : 'Cửa sổ đang giữ cuộc gọi bị rớt tiếng.';
   if (c.im) return 'Không nhận được tiếng bên kia, mạng có thể đang yếu.'; if (T?.treo) return 'Trình duyệt đang tạm ngưng tiếng. Bấm vào bảng này để nói tiếp.'; if (T?.cam0 && !c.cam) return 'Micro không bắt được tiếng nào. Xem micro có đang tắt hay chưa cắm không.'; if (c.loiGhi) return esc(c.loiGhi); return c.kiaCam ? 'Bên kia đang tắt micro.' : '';
 };
-/** Điện thoại, đang thu nhỏ: bảng thành một thanh mỏng sát mép trên, cả trang lẫn khung xem ảnh, PDF lùi xuống dưới nó nên không nút nào bị che. Cao bao nhiêu thì đo, vì có lúc thêm một dòng cảnh báo. */
-const doThanh = () => { const h = document.documentElement, on = nho && !!C && C.st !== 'do'; h.classList.toggle('goinho', on); if (on) h.style.setProperty('--goi', `${P.offsetHeight}px`); else h.style.removeProperty('--goi'); };
+/** Bảng cuộc gọi luôn nằm ở mép trên, cả trang lẫn khung xem ảnh, PDF, soạn thư lùi xuống dưới nó (app.css, html.cogoi) nên không nút nào bị che, đang đổ chuông hay đang nói cũng vậy. Cao bao nhiêu thì đo, vì có lúc thêm một dòng cảnh báo. Hết cuộc gọi thì bung ra để câu lý do đủ chỗ. */
+const doThanh = () => { const h = document.documentElement, co = !!(C || xin); h.classList.toggle('cogoi', co); h.classList.toggle('goinho', nho && !!C && !['do', 'het'].includes(C.st)); if (co) h.style.setProperty('--goi', `${Math.ceil(P.getBoundingClientRect().bottom)}px`); else h.style.removeProperty('--goi'); };
 new ResizeObserver(doThanh).observe(P);
 const ve = () => {
   datCho(); if (!C && !xin) { P.innerHTML = cuHtml = ''; return doThanh(); } const c = C || { ...xin, st: 'xin' }, m = cuaToi(), het = c.st === 'het', loi = canh(c);

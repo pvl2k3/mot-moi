@@ -22,7 +22,7 @@ const conDo = (an, nang = false) => Date.now() - chonTep < 300_000 || giuO() || 
 addEventListener('hoiranh', e => { if (conDo(true, true)) e.preventDefault(); });
 const dangLam = () => {
   const an = document.hidden, e = document.activeElement; if (conDo(an) || $('#menu:popover-open')) return true; if (an) return false;
-  return Date.now() - cham < 20_000 || (e?.matches('input,textarea,[contenteditable]') && !!(e.value ?? e.textContent)?.trim()) || !!S.q.trim() || !!$('#inbox.tim #rows .tmk') || !getSelection().isCollapsed || MAIN.scrollTop > 300 || $('#list')?.scrollTop > 300;
+  return Date.now() - cham < 20_000 || (e?.matches('input,textarea,[contenteditable]') && !!(e.value ?? e.textContent)?.trim()) || !!S.bds /* danh sách trong khung bong bóng */ || !!S.q.trim() || !!$('#inbox.tim #rows .tmk') || !getSelection().isCollapsed || MAIN.scrollTop > 300 || $('#list')?.scrollTop > 300;
 };
 const taiLai = () => { sessionStorage[DA] = dich; sessionStorage[NHO] = JSON.stringify({ acc: S.acc, tab: S.tab === 'kin' ? 'all' : S.tab, the: S.the, la: S.la, vt: S.vt }); location.reload(); };
 const xet = () => {

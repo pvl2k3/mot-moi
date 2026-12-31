@@ -2,7 +2,7 @@
 import { $, D, H, S, esc, ic, lam, mb, nut, toast } from './chung.js';
 import { banKhi } from './banmoi.js';
 import { dayLen, thoi } from './tailen.js';
-import { chupManHinh, coChup, veAnh } from './ve.js';
+import { CHUP_HOI, chupVe, coChup } from './ve.js';
 import { hinhTep } from './loaitep.js';
 import { nutTep } from './taive.js';
 import { moTep } from './xem.js';
@@ -27,7 +27,7 @@ export const themKem = files => {
 /** Đợi các tệp lên hết rồi lấy ra để gửi. Có tệp hỏng thì giữ nguyên trong ô cho người dùng bấm tải lại. */
 export const layKem = async () => { while (KEM.some(t => t.dang)) await Promise.all(KEM.map(t => t.viec)); const h = KEM.find(t => t.hong); if (h) throw new Error(`${h.name}: ${h.hong}`); return KEM.splice(0).map(t => ({ k: t.id, name: t.name, size: t.size, loai: t.anh ? 'anh' : '', xem: t.xem })); };
 /** Nút đính kèm đứng đầu ô hỏi. gon: chỉ một nút, cho trang Hôm nay */
-export const nutKem = gon => `${gon ? '' : nut('hkanh', 'anh', 'Gửi ảnh cho trợ lý')}${nut('hktep', 'kep', gon ? 'Gửi ảnh, tệp cho trợ lý' : 'Gửi tệp cho trợ lý')}${!gon && coChup ? nut('hkchup', 'chup', 'Chụp màn hình rồi hỏi') : ''}`;
+export const nutKem = gon => `${gon ? '' : nut('hkanh', 'anh', 'Gửi ảnh cho trợ lý')}${nut('hktep', 'kep', gon ? 'Gửi ảnh, tệp cho trợ lý' : 'Gửi tệp cho trợ lý')}${!gon && coChup ? nut('hkchup', 'chup', CHUP_HOI) : ''}`;
 /** Những tệp nằm trong bong bóng câu hỏi */
 export const kemHoi = l => { const A = l.filter(t => t.loai === 'anh'), T = l.filter(t => t.loai !== 'anh'); return `${A.length ? `<div class="uanh n${Math.min(3, A.length)}">${A.map(t => `<button data-a="hkxem" data-v="${esc(t.k)}" aria-label="Xem ${esc(t.name)}"><img src="${esc(t.xem || `/${A.length > 1 ? 't' : 'v'}/k${t.k}`)}" alt="${esc(t.name)}"></button>`).join('')}</div>` : ''}${T.map(t => `<div class="file fm"><button class="fm1" data-a="hkxem" data-v="${esc(t.k)}">${hinhTep(t.name)}<span>${esc(t.name)}<small>${mb(t.size) || '1 KB'}</small></span></button>${nutTep(`k${t.k}/0`, t.name, 'mot')}</div>`).join('')}`; };
 /** Ảnh, tệp nằm trong các tin mà câu trả lời dẫn tới: hiện luôn dưới câu trả lời để bấm xem, khỏi phải mở từng tin */
@@ -38,10 +38,12 @@ export const kemDap = src => {
 const chon = nhan => { const f = document.createElement('input'); f.type = 'file'; f.multiple = true; if (nhan) f.accept = nhan; f.hidden = true; f.id = 'hkf'; $('#hkf')?.remove(); f.addEventListener('change', () => { themKem([...f.files]); f.remove(); }); document.body.append(f); f.click(); };
 const tenAnh = (d, duoi) => { const n = new Date(), h = x => String(x).padStart(2, '0'); return `${d}-${h(n.getHours())}${h(n.getMinutes())}${h(n.getSeconds())}.${duoi}`; };
 const timTin = r => { for (const m of S.chat || []) if (m.role === 'a') { const s = (m.src || []).find(s => s.r === Number(r)); if (s) return s; } return null; };
+/** Đưa ảnh vừa chụp vào câu hỏi */
+export const chupHoi = b => themKem([new File([b], tenAnh('chup-man-hinh', b.type === 'image/png' ? 'png' : 'jpg'), { type: b.type })]);
 export const AKH = {
   hkanh: () => chon('image/*'), hktep: () => chon(''),
   hkbo: x => { const i = KEM.findIndex(t => t.k === Number(x)); if (i < 0) return; const [t] = KEM.splice(i, 1); thoi(t); if (t.xem) URL.revokeObjectURL(t.xem); veKem(); oHoi()?.focus({ preventScroll: true }); }, hklai: x => { const t = KEM.find(t => t.k === Number(x)); if (t) { len(t); veKem(); } },
-  hkchup: async () => { const h = await chupManHinh(); if (!h) return; const b = await veAnh(h, { ten: 'Ảnh chụp màn hình' }); if (b) themKem([new File([b], tenAnh('chup-man-hinh', b.type === 'image/png' ? 'png' : 'jpg'), { type: b.type })]); },
+  hkchup: async x => { const b = await chupVe(x); if (b) chupHoi(b); },
   hkxem: x => moTep(`k${x}`, 0, { self: true, ts: (S.chat || []).find(m => m.role === 'u' && (m.src || []).some(t => t.k === x))?.ts || Date.now() }),
   hkanhtin: x => { const s = timTin(x); return moTep(x, 0, { who: s?.who === 'Bạn' ? '' : s?.who, self: s?.who === 'Bạn', cn: s?.ten, ts: s?.ts, conv: s?.conv }); }, hktin: x => { const [r, i] = x.split('/'), s = timTin(r); return moTep(r, i, { who: s?.who === 'Bạn' ? '' : s?.who, self: s?.who === 'Bạn', cn: s?.ten, ts: s?.ts, conv: s?.conv, thu: s?.t === 'mail' }); },
 };

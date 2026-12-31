@@ -10,7 +10,7 @@ import { laSdt, mucSo } from './nguoi.js';
 import { mucTen } from './bot.js';
 import { NHOM, dangTim, datKhoa, datNgoai, mucMenu, qsTim } from './suu.js';
 import { moTep } from './xem.js';
-import { khop } from './lui.js';
+import { BONG, khop } from './lui.js';
 import { moMenu } from './chuot.js';
 
 const MUC = [['tat', 'Tất cả'], ['nguoi', 'Người'], ['tin', 'Tin nhắn'], ['tep', 'Tệp'], ['chu', 'Trong tệp']], TEN = { nguoi: 'Người và nhóm', tin: 'Tin nhắn', tep: 'Tệp', chu: 'Chữ trong tệp và ảnh' }, HET = { nguoi: 'Xem hết người và nhóm', tin: 'Xem hết tin nhắn', tep: 'Xem hết tệp', chu: 'Xem hết chữ trong tệp' }, DV = { tin: 'tin', tep: 'tệp', chu: 'chỗ' };
@@ -180,7 +180,7 @@ export const moTim = () => { if (S.tim) return; S.tim = true; khungTim(); const 
 let vuaDong = 0; document.addEventListener('click', e => { if (Date.now() - vuaDong < (e.detail > 1 ? 700 : 350) && (e.target.closest('#list .top') || (e.detail > 1 && e.target.closest('#rows')))) { e.stopPropagation(); e.preventDefault(); } }, true); // bấm đúp nút Đóng hay một người vừa tìm: cú thứ hai không được rơi vào nút +, vào cuộc khác vừa hiện ra ngay chỗ đó
 export const dongTim = () => { if (!S.tim) return; S.tim = false; vuaDong = Date.now(); H1.sach(); khungTim(); $('#q')?.blur(); return H1.rows(); };
 /** Lớp của nút lùi. Điện thoại đang mở một cuộc thì trang tìm nằm khuất phía sau, không tính. S.tim là 'trang' khi đi từ chỗ khác tới (Mọi tin người này gửi): lùi thì về chỗ đó luôn, S.timE là bước của trang tìm. */
-export const lopTim = [() => (S.tim && (S.tim !== 'trang' || (history.state?.e ?? 0) < S.timE) && $('#inbox') && (innerWidth >= 900 || !S.conv) ? 1 : 0), () => { const p = dongTim(); lam(() => p)(); /* đóng xong ngay, không bắt nút lùi đợi mạng */ }];
+export const lopTim = [() => (S.tim && (S.tim !== 'trang' || (history.state?.e ?? 0) < S.timE) && $('#inbox') && (BONG ? S.bds === true : innerWidth >= 900 || !S.conv) ? 1 : 0), () => { const p = dongTim(); lam(() => p)(); /* đóng xong ngay, không bắt nút lùi đợi mạng */ }];
 const oGan = x => {
   const k = khoaG(x), c = typeof x === 'string' ? BIET?.get(x) : x, thu = c.type === 2, ten = thu ? c.khach || c.name : c.name || c.ten, a = c.acc;
   return `<div class="itw gan1"><button class="it" data-a="ganmo" data-v="${esc(k)}">${thu || c.dc ? avThu(ten) : av(c)}<span class="gnt"><h3>${esc(ten)}</h3>${thu ? `<span class="sm dim">${esc(c.name)}</span>` : ''}</span>${dauR(a)}</button>${nut('ganbo', 'x', `Bỏ ${ten} khỏi tìm gần đây`, k)}</div>`;

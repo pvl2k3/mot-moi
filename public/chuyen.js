@@ -10,7 +10,7 @@ import { chonHop, dungDc, hopGui, soanTep } from './thu.js';
 export const coChuyen = () => ST.set.gui && (guiDuoc().length > 0 || hopGui().length > 0);
 export const chuyenDuoc = m => coChuyen() && !m.del && !['poll', 'note', 'other', 'mail', 'call'].includes(m.kind);
 /** CT: bảng đang mở. moi: đồ chia sẻ từ app khác vào, chưa có trong app (public/vao.js); tep là các tệp của nó đã lên máy chủ. r: các món, acc: tài khoản đang lọc (null là tất cả), chon: Map nơi đã chọn, khoá là mã cuộc trò chuyện hoặc "mail:địa chỉ". ma: mã của lần chuyển này, rớt mạng rồi bấm Gửi lại thì nơi đã nhận không nhận lần hai */
-let CT = null, seq = 0; const laThu = k => k.startsWith('mail:'), enc = encodeURIComponent;
+let CT = null, seq = 0; export const boChuyen = () => { CT = null; }; const laThu = k => k.startsWith('mail:'), enc = encodeURIComponent;
 /** Tên tệp của một món nếu tin chứa nó đang nằm trên màn hình */
 const tenMon = k => { const [r, i = 0] = String(k).split('/'), m = S.tin?.find(m => m.r === Number(r)); return !m ? '' : m.kind === 'mail' ? m.x.files?.[i]?.name || '' : m.kind === 'file' ? m.x.name || '' : ''; };
 /** Hình nhỏ của các ảnh sắp chuyển, để thấy đủ hay thiếu tấm nào trước khi bấm Gửi */

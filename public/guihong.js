@@ -45,7 +45,7 @@ export const phut = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).pad
 export const baoHong = ({ conv, ten, kin, loi, the, da }) => {
   if (dangKhoa()) { if (choBao()) hienTB('Một mối', { body: 'Có tin chưa gửi được. Mở khoá để xem.', tag: 'guikhoa' }, 'hopthu'); return; }
   const t = kin ? 'Có tin chưa gửi được trong một trò chuyện đã ẩn.' : `Chưa gửi được tới ${ten}: ${loi}`;
-  if (!da && (S.conv !== conv || H.here() !== 'hopthu')) toast(t, null, 12_000, kin ? null : ['Mở', () => denBao(`tin-${conv}`)]);
+  if (!da && (S.bds || S.conv !== conv || H.here() !== 'hopthu')) toast(t, null, 12_000, kin ? null : ['Mở', () => denBao(`tin-${conv}`)]);
   if (choBao() && (document.hidden || !document.hasFocus())) hienTB(kin ? 'Có tin chưa gửi được' : `Chưa gửi được tới ${ten}`, { body: kin ? 'Tin nằm trong một trò chuyện đã ẩn.' : loi, tag: kin ? 'guian' : `gui${the}` }, kin ? 'hopthu' : `tin-${conv}`);
 };
 /** Người nhận của một cuộc, để câu báo gọi đúng tên. tl: thư đang trả lời, người nhận của nó có khi không phải người của thư cuối */

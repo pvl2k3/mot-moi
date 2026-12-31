@@ -40,7 +40,7 @@ export const duoiNhom = g => { const M = new Map(); for (const m of g) { const k
 /** Tin vừa lấy lại từ máy chủ thay cho bản đang hiện: chữ còn nguyên thì giữ bản dịch đã có, chữ đã đổi thì bỏ bản dịch của câu cũ */
 export const giuDich = (cu, moi) => { if (!cu || !moi || cu === moi) return moi; if (moi.dich !== undefined && S.dich.get(moi.r)?.loi) S.dich.delete(moi.r); if (chuDich(cu, S.conv) === chuDich(moi, S.conv)) { if (moi.dich === undefined && cu.dich !== undefined) moi.dich = cu.dich; } else if (!S.dich.get(moi.r)?.dang) S.dich.delete(moi.r); return moi; };
 /** Vẽ lại mà chỗ đang đọc đứng yên, đang ở cuối thì vẫn ở cuối */
-const veGiu = () => { const e = $('#cuon'); if (!e) return; if (S.day || S.neo) { veDS(); if (S.neo) neo(); else e.scrollTop = e.scrollHeight; } else giuCho(veDS); };
+export const veGiu = () => { const e = $('#cuon'); if (!e) return; if (S.day || S.neo) { veDS(); if (S.neo) neo(); else e.scrollTop = e.scrollHeight; } else giuCho(veDS); };
 /** hoi: chữ của từng tin lúc đem đi dịch. Trong lúc đợi mà tin bị sửa thì bản dịch này của câu cũ, bỏ. */
 const chuHoi = (L, id) => new Map(L.map(m => [m.r, chuDich(m, id)]));
 const ghiKq = (ds, hoi) => { const co = new Map(ds.map(x => [x.r, x])); for (const m of S.tin) { const x = co.get(m.r); if (!x || hoi.get(m.r) !== chuDich(m, S.conv)) continue; if (x.loi) S.dich.set(m.r, { loi: x.loi }); else m.dich = x.d; } };
@@ -64,7 +64,7 @@ export const dichTin = async rs => {
 let dang = '', nghi = 0, hTu = 0, daBao = 0;
 const canDich = m => m && !m.self && !m.del && m.dich === undefined && TUDICH.has(m.kind) && !S.dich.has(m.r) && !S.boDich?.has(m.r) && S.c.dich.ho?.includes(tiengO(chuDich(m, S.conv), S.c.dich.ho));
 /** Tin nằm trong khung nhìn, hơn ra mỗi phía một màn, từ dưới lên */
-const trongMan = () => { const e = $('#cuon'), u = $('.ms'); if (!e || !u) return []; const k = e.getBoundingClientRect(), L = []; for (let x = u.lastElementChild; x; x = x.previousElementSibling) { const b = x.getBoundingClientRect(); if (b.top > k.bottom + k.height) continue; if (b.bottom < k.top - k.height) break; if (x.dataset.r) L.push(...x.dataset.r.split(' ').reverse().map(Number)); } return L; };
+export const trongMan = () => { const e = $('#cuon'), u = $('.ms'); if (!e || !u) return []; const k = e.getBoundingClientRect(), L = []; if (!k.height) return L; /* khung chat đang giấu thì chỗ nào đo cũng ra 0, tưởng cả trăm tin đều nằm trên màn hình */ for (let x = u.lastElementChild; x; x = x.previousElementSibling) { const b = x.getBoundingClientRect(); if (b.top > k.bottom + k.height) continue; if (b.bottom < k.top - k.height) break; if (x.dataset.r) L.push(...x.dataset.r.split(' ').reverse().map(Number)); } return L; };
 const chay = async () => {
   const id = S.conv, n = S.c?.dich; if (dang === id || !n || n.tat || S.tai || S.c.id !== id || document.hidden || Date.now() < nghi) return; const may = quaMayChu(S.c), M = new Map(S.tin.map(m => [m.r, m])), L = trongMan().map(r => M.get(r)).filter(canDich).slice(0, 8); if (!L.length) return;
   dang = id; const hoi = chuHoi(L, id); for (const m of L) S.dich.set(m.r, { dang: true }); veGiu(); let loi = ''; const quen = () => { for (const m of L) if (S.dich.get(m.r)?.dang) S.dich.delete(m.r); };

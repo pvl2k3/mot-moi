@@ -1,6 +1,7 @@
 /* Việc và nhắc hẹn: màn hình Việc, hộp đặt nhắc từ một tin, thẻ báo khi tới giờ, tin hẹn giờ gửi, tin đánh dấu. */
 import { $, D, H, MAIN, NHAN, S, ST, THU, api, av, back, bieu, bieuH, chuaHuy, day0, dlg, dm, esc, flat, goi, hash, hm, ic, lam, napST, noi, nut, p2, so, tm, tmf, toast, hienTB } from './chung.js';
 import { docGio, docViec, theoGio } from './gio.js';
+import { BONG, sangChinh } from './lui.js';
 import { dauViec, trangViec } from './viec.js';
 
 export const LAP = { '': 'Không lặp', ngay: 'Hằng ngày', lamviec: 'Thứ Hai tới thứ Bảy', tuan: 'Hằng tuần', thang: 'Hằng tháng' };
@@ -78,7 +79,7 @@ const traLai = async v => { CHO.clear(); try { await api('nv/lai', { v }); } cat
 export const ANV = menu => ({
   nvxong: async x => { if (CHO.has(x)) return; CHO.add(x); const [id, on] = x.split(' '), r = await api('nv/xong', { id: Number(id), on: on !== '0', reo: L.some(v => v.id === Number(id)) }).finally(() => setTimeout(() => CHO.delete(x), 400)); boBao(id); if (on === '0') return; toast(r.ke ? `Xong. Lần tới nhắc lúc ${hen(r.ke)}.` : 'Đã xong.', () => traLai(r.v)); },
   nvsua: x => { const v = [...(V?.ds || []), ...(V?.xong || []), ...(S.nv || []), ...(S.nvm || [])].find(v => v.id === Number(x)); if (v) moNhac({ ...v, tin: v.tin, ten: v.ten }); }, nvxoa: async x => { const { v } = await api('nv/xoa', { id: Number(x) }); D.close(); boBao(x); toast('Đã xoá việc.', () => traLai(v)); },
-  nhachen: () => { S.vt = 'nhac'; H.go('viec'); }, bvdong: x => { const v = L.find(v => v.id === Number(x)); if (v) sessionStorage['mm.bv'] = JSON.stringify([...JSON.parse(sessionStorage['mm.bv'] || '[]'), `${v.id}:${v.at}`].slice(-100)); boBao(x); }, bvsau: (x, e) => menu([['10 phút nữa', phut(Date.now() + 6e5)], ...GIO()].map(([t, at]) => ['bvsau2', 'gio', t, `${x} ${at}`]), e.getBoundingClientRect().left, e.getBoundingClientRect().bottom + 6), bvsau2: x => gioNhac(x),
+  nhachen: () => { if (BONG) return sangChinh('nhachen', '', 'viec'); S.vt = 'nhac'; H.go('viec'); }, bvdong: x => { const v = L.find(v => v.id === Number(x)); if (v) sessionStorage['mm.bv'] = JSON.stringify([...JSON.parse(sessionStorage['mm.bv'] || '[]'), `${v.id}:${v.at}`].slice(-100)); boBao(x); }, bvsau: (x, e) => menu([['10 phút nữa', phut(Date.now() + 6e5)], ...GIO()].map(([t, at]) => ['bvsau2', 'gio', t, `${x} ${at}`]), e.getBoundingClientRect().left, e.getBoundingClientRect().bottom + 6), bvsau2: x => gioNhac(x),
   chongio: (x, e) => { const f = e.closest('form'); datGio(f, Number(x)); if (D.nhac) D.nhac.tay = true; f.querySelectorAll('.cgn .b').forEach(b => b.setAttribute('aria-pressed', b === e)); },
   themnhac: () => moNhac({ conv: S.conv, ten: S.c.name, tin: 'Nhắc về cuộc trò chuyện này', chu: `Nhắn lại ${S.c.name}`, at: GIO()[1][1] }),
   hendoi: x => { const [id, at] = x.split(' ').map(Number); dlg('Đổi giờ gửi', `<form class="gap8" data-f="hendoi" data-v="${id}">${oGio(at, true)}<p class="warn" role="alert" hidden></p><div class="row"><button class="b p">Lưu</button><button type="button" class="b" data-a="dong">Thôi</button></div></form>`); D.nhac = null; },

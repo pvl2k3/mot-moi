@@ -1,5 +1,6 @@
 /* Vẽ lên ảnh trước khi gửi: cắt, bút, mũi tên, khung, chữ, làm mờ. Kèm chụp màn hình của máy tính. Ảnh gốc không bị đụng tới, xong thì trả về một ảnh mới. */
-import { $, D, DD, dlg, esc, ic, toast } from './chung.js';
+import { $, D, DD, H, dlg, esc, ic, toast } from './chung.js';
+import { chuotPhai, menu } from './chuot.js';
 
 /** Trình duyệt trên điện thoại không cho chụp màn hình từ trang web */
 export const coChup = !!navigator.mediaDevices?.getDisplayMedia && !matchMedia('(pointer:coarse)').matches;
@@ -24,7 +25,7 @@ const net = (c, o) => {
   else if (o.k === 'vuong') { c.strokeRect(l, t, w, h); } else if (o.k === 'tron') { c.ellipse(l + w / 2, t + h / 2, w / 2, h / 2, 0, 0, 7); c.stroke(); }
   else if (o.k === 'chu') { c.font = `600 ${o.w}px "Be Vietnam Pro",system-ui,sans-serif`; c.textBaseline = 'top'; c.lineWidth = o.w * .18; c.strokeStyle = o.mau === '#ffffff' ? '#111111' : '#ffffff'; dongChu(c, o.chu, o.rong).forEach((s, i) => { c.strokeText(s, x, y + i * o.w * 1.3); c.fillText(s, x, y + i * o.w * 1.3); }); }
   else if (o.k === 'mo') { // lấy đúng hình đang có ở vùng đó, thu nhỏ rồi phóng lại thành ô vuông nên không đọc ngược ra được
-    const k = c.canvas, m = c.getTransform(), X = Math.max(0, Math.floor(l + m.e)), Y = Math.max(0, Math.floor(t + m.f)), W = Math.min(k.width, Math.ceil(l + w + m.e)) - X, H = Math.min(k.height, Math.ceil(t + h + m.f)) - Y; if (W < 2 || H < 2) return; const o2 = Math.max(o.w * 2.4, Math.min(W, H) / 7), s = bangMoi(Math.ceil(W / o2), Math.ceil(H / o2)); s.getContext('2d').drawImage(k, X, Y, W, H, 0, 0, s.width, s.height); c.save(); c.resetTransform(); c.imageSmoothingEnabled = false; c.drawImage(s, 0, 0, s.width, s.height, X, Y, W, H); c.restore();
+    const k = c.canvas, m = c.getTransform(), X = Math.max(0, Math.floor(l + m.e)), Y = Math.max(0, Math.floor(t + m.f)), W = Math.min(k.width, Math.ceil(l + w + m.e)) - X, H = Math.min(k.height, Math.ceil(t + h + m.f)) - Y; if (W < 2 || H < 2) return; const o2 = Math.max(o.w * 2.4, Math.min(W, H) / 4), s = bangMoi(Math.ceil(W / o2), Math.ceil(H / o2)), g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; /* trung bình cả ô, không thì ra vài ô lạc màu */ g.drawImage(k, X, Y, W, H, 0, 0, s.width, s.height); c.save(); c.resetTransform(); c.imageSmoothingEnabled = false; c.drawImage(s, 0, 0, s.width, s.height, X, Y, W, H); c.restore();
   }
 };
 /** Vùng đang giữ: lần cắt sau cùng, không thì cả ảnh */
@@ -54,7 +55,7 @@ export const veAnh = async (nguon, { ten = '' } = {}) => {
 /** Điểm trên ảnh gốc ứng với chỗ con trỏ */
 const diem = e => { const r = V.c.getBoundingClientRect(), [x, y] = vung(); V.ti = V.c.width / r.width; return [(e.clientX - r.left) * V.ti + x, (e.clientY - r.top) * V.ti + y]; };
 const nhan = e => {
-  if (e.button || V.net || (e.pointerType === 'touch' && !e.isPrimary)) return; V.boBam = xongChu(); if (V.boBam || V.cu === 'chu') return; const p = diem(e); V.c.setPointerCapture(e.pointerId); V.net = { k: V.cu, mau: V.mau, w: DAY[V.day] * V.ti, P: [p] }; veSau();
+  if (e.button || V.net || (e.pointerType === 'touch' && !e.isPrimary)) return; V.boBam = xongChu(); if (V.boBam || V.cu === 'chu') return; const p = diem(e); V.c.setPointerCapture(e.pointerId); V.net = { k: V.cu, mau: V.mau, w: (V.cu === 'mo' ? Math.max(7, DAY[V.day]) : DAY[V.day]) * V.ti, /* ô mờ luôn phải to, kẻo số lớn vẫn đọc ra */ P: [p] }; veSau();
 };
 /** Ô viết chữ mở lúc nhấc tay chứ không phải lúc chạm, vì điện thoại chỉ cho bật bàn phím vào lúc đó */
 const bamChu = e => { if (V?.cu === 'chu' && !V.boBam) moChu(e); };
@@ -84,8 +85,23 @@ document.addEventListener('keydown', e => { if (!V || !D.open || D.className !==
 
 /* ---------- chụp màn hình ---------- */
 /** Trình duyệt hỏi muốn chụp cửa sổ nào. Lấy đúng một khung hình rồi ngắt ngay. Bấm Huỷ thì trả null. */
-export const chupManHinh = async () => {
+const chupManHinh = async () => {
   let s; const dk = 'CaptureController' in self ? new self.CaptureController() : null; try { s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: 7680 }, height: { ideal: 4320 }, cursor: 'never' }, audio: false, selfBrowserSurface: 'include', monitorTypeSurfaces: 'include', ...(dk ? { controller: dk } : {}) }); } catch (e) { if (e.name === 'NotAllowedError' || e.name === 'AbortError') return null; throw new Error('Trình duyệt không cho chụp màn hình. Bấm Windows + Shift + S để chụp rồi dán vào ô soạn.'); }
   try { dk?.setFocusBehavior('no-focus-change'); } catch { /* chụp cả màn hình thì không có việc này */ }
   try { const v = document.createElement('video'); v.muted = true; v.srcObject = s; await v.play(); await new Promise(r => setTimeout(r, 350)); /* bảng hỏi của trình duyệt mờ đi hết */ const c = bangMoi(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0); return c; } finally { for (const t of s.getTracks()) t.stop(); }
 };
+/* App máy tính từ bản 1.0.10 tự lo phần chụp, như Zalo: Một mối tạm ẩn, màn hình tối đi, kéo chọn vùng, vẽ khung, mũi tên, chữ, làm mờ ngay tại chỗ rồi bấm xong.
+   vung({ kem }) → { lam: 'soan', tep, kieu } là đưa ảnh vào ô soạn, { lam: 'chep' | 'luu' } là chủ máy chép hay lưu ra máy (app tự báo chỗ lưu), { loi }, hoặc null khi thôi. kem: để nguyên cửa sổ Một mối trong ảnh. */
+const CHUP = window.MotMoiPC?.chup;
+export const TEN_CHUP = CHUP ? 'Chụp vùng màn hình. Chuột phải để chụp cả cửa sổ Một mối' : 'Chụp màn hình, vẽ rồi gửi';
+export const CHUP_HOI = CHUP ? 'Chụp vùng màn hình rồi hỏi. Chuột phải để chụp cả cửa sổ Một mối' : 'Chụp màn hình rồi hỏi';
+/** Chụp và vẽ xong thì trả về Blob, thôi thì null. Trình duyệt và app bản cũ thì hỏi chụp màn hình nào rồi mở bảng vẽ. */
+export const chupVe = async kem => {
+  if (!CHUP) { const h = await chupManHinh(); return h && veAnh(h, { ten: 'Ảnh chụp màn hình' }); }
+  const r = await CHUP.vung({ kem: kem === 'kem' }); if (r?.loi) throw new Error(`Chưa chụp được màn hình. ${r.loi}`); if (r?.lam === 'chep') toast('Đã chép ảnh chụp, nhấn Ctrl+V để dán.'); return r?.lam === 'soan' ? new Blob([r.tep], { type: r.kieu }) : null;
+};
+/** Ảnh chụp bằng phím tắt lúc đang ở phần mềm khác, chủ máy bấm đưa vào ô soạn */
+export const nhanChup = f => CHUP?.nghe(r => f(new Blob([r.tep], { type: r.kieu })));
+/** Bộ nhớ tạm chỉ nhận ảnh PNG */
+export const chepHinh = async b => { if (b.type !== 'image/png') { const i = await createImageBitmap(b), c = bangMoi(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); b = await new Promise(ok => c.toBlob(ok, 'image/png')); } await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); };
+if (CHUP) chuotPhai('[data-a=chupmh],[data-a=hkchup]', (b, { x, y }) => menu([[() => H.lenh(b.dataset.a, '', b), 'chup', 'Chụp vùng màn hình'], [() => H.lenh(b.dataset.a, 'kem', b), 'khung', 'Chụp cả cửa sổ Một mối']], x, y));

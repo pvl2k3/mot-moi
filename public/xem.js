@@ -5,6 +5,7 @@ import { xemAnh } from './anh.js';
 import { coChuyen } from './chuyen.js';
 import { BAO_LOAT, CHIA, MO, batDau, chiaMay, coMay, daGiao, hoiCho, moLoat, moMay, nutTep, roiLoat, taiChia, taiMo, tenCua, thoiTai } from './taive.js';
 import { banKhi } from './banmoi.js';
+import { daVe, giaoPdf } from './cuaxem.js';
 
 const NGU = ms => new Promise(s => setTimeout(s, ms)), TO = 1900 * 1048576; let lan = 0;
 const phan = j => (j.tong > 0 ? ` ${Math.min(99, Math.floor(j.n / j.tong * 100))}% của ${mb(j.tong)}` : j.n > 0 ? ` ${mb(j.n)}` : '');
@@ -83,7 +84,7 @@ const khung = (r, i, j) => `<div><div class="pd"><span class="grow"><b id="dlgh"
 VELAI.pdf = () => { const v = V, trang = v?.xem?.pdfDocument ? v.xem.currentPageNumber : 1; return v && { ten: v.j.ten, ve: () => xemPdf(v.r, v.i, v.j, trang) }; };
 /** chuTim: cụm chữ cần tô sẵn khi mở từ ô tìm, trang: trang có cụm chữ đó */
 export const xemPdf = async (r, i, j, trang = 1, chuTim = '') => {
-  dep(); moBang('pdf', khung(r, i, j)); const v = V = { r, i, j, ac: new AbortController() }, signal = v.ac.signal; const k = $('.pv', D), cham = matchMedia('(pointer:coarse)').matches; k.focus();
+  if (giaoPdf(r, i, j, trang, chuTim, () => xemPdf(r, i, j, trang, chuTim))) return; /* app máy tính mở ở cửa sổ rời */ dep(); moBang('pdf', khung(r, i, j)); daVe(j.ten); const v = V = { r, i, j, ac: new AbortController() }, signal = v.ac.signal; const k = $('.pv', D), cham = matchMedia('(pointer:coarse)').matches; k.focus();
   try {
     const { L, W } = await napTV(); if (V !== v) return; const bus = v.bus = new W.EventBus(), noi = new W.PDFLinkService({ eventBus: bus, externalLinkTarget: W.LinkTarget.BLANK, externalLinkRel: 'noopener noreferrer' }), tim = new W.PDFFindController({ eventBus: bus, linkService: noi });
     const x = v.xem = new W.PDFViewer({ container: k, viewer: $('.pdfViewer', k), eventBus: bus, linkService: noi, findController: tim, annotationMode: L.AnnotationMode.ENABLE, annotationEditorMode: L.AnnotationEditorType.DISABLE, abortSignal: signal, ...(cham ? { maxCanvasPixels: 6 * 1048576 } : {}) }); noi.setViewer(x);

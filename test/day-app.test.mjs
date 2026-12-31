@@ -1,0 +1,74 @@
+// Đánh thức app Android đã đóng: máy nhận giả có khoá thật, dịch vụ đẩy của Google là giả. Cuộc gọi đi qua Zalo giả như goi.test.mjs.
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { vua } from '../lib/day-app.mjs';
+import { dung } from '../server.mjs';
+import { vaoGia, zaloGia } from './gia-zalo.mjs';
+import { moTieng, tongDai } from './goi/tong-dai.mjs';
+
+const ngu = ms => new Promise(r => setTimeout(r, ms)), hk = (m, g, t, n) => Buffer.from(crypto.hkdfSync('sha256', g, m, t, n)), AN = 'z2:0:40001'; let A, U, z, T, tam, ck, nk = [], gui = [], st = 201;
+const doi = async (f, ms = 6000) => { const t = Date.now(); for (;;) { const r = await f(); if (r) return r; if (Date.now() - t > ms) throw new Error('đợi quá lâu: ' + f); await ngu(15); } };
+const goi = async (k, b, c = ck) => { const r = await fetch(`${U}/api/${k}`, { method: b === undefined ? 'GET' : 'POST', headers: { cookie: c, ...(b === undefined ? {} : { 'content-type': 'application/json', 'x-mm': '1' }) }, body: b === undefined ? undefined : JSON.stringify(b) }); return { st: r.status, j: await r.json().catch(() => null), r }; };
+const vao = async () => (await goi('vao', { mk: 'mat-khau-thu' }, '')).r.headers.get('set-cookie').split(';')[0];
+const may = n => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); const auth = crypto.randomBytes(16); return { n, sub: { endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: e.getPublicKey('base64url'), auth: auth.toString('base64url') } }, mo(b) { const muoi = b.subarray(0, 16), kia = b.subarray(21, 86), goc = hk(auth, e.computeSecret(kia), Buffer.concat([Buffer.from('WebPush: info\0'), e.getPublicKey(), kia]), 32), d = crypto.createDecipheriv('aes-128-gcm', hk(muoi, goc, 'Content-Encoding: aes128gcm\0', 16), hk(muoi, goc, 'Content-Encoding: nonce\0', 12)); d.setAuthTag(b.subarray(-16)); return JSON.parse(Buffer.concat([d.update(b.subarray(86, -16)), d.final()]).subarray(0, -1)); } }; };
+/** Những tin một máy đã nhận */
+const nhan = m => gui.filter(([u]) => u.endsWith(`/${m.n}`)).map(([, o]) => ({ ...m.mo(o.body), gap: o.headers.urgency, song: Number(o.headers.ttl) }));
+const cuoc = async () => (await goi('cuocgoi')).j.c, xong = async () => { await doi(() => !A.cuoc.c || A.cuoc.c.z.xong); A.cuoc.c = null; };
+let m1;
+
+before(async () => {
+  tam = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-dayapp-')); z = await zaloGia({ nguoi: { 40001: 'An Vật Tư', 40002: 'Bình Kho' }, nhom: {} });
+  A = await dung({ data: tam, bot: '', port: 0, tele: null, claude: { co: false }, log: m => nk.push(m), hoan: 0, nhip: 40, cuoc: { moTieng, moc: { vao: 700, lai: 700, im: 400, dong: 300, cau: 100, xet: 120 }, mocZalo: { doChuong: 700, chuong: 1500, tiengTruoc: 150, doiAck: 200 } }, zalo: vaoGia(z), dayApp: { nghi: [20, 20], choThu: 60 }, day: { nghi: [20, 20], goi: async (u, o) => { gui.push([u, o]); const s = typeof st === 'function' ? st(u) : st; return { ok: s < 300, status: s }; } } }); U = `http://127.0.0.1:${A.port}`;
+  ck = await vao(); const n = A.nick.z2; n.nghiNhom = n.nghiAnh = 5; await goi('set', { gui: true }); await goi('zalo/qr', { acc: 'z2', hieu: true }); await doi(() => n.tt.st === 'ok'); await doi(() => A.kho.conv(AN)); T = await tongDai(z);
+});
+beforeEach(() => { gui = []; st = 201; }); after(async () => { T?.dong(); await A.tat(); fs.rmSync(tam, { recursive: true, force: true }); });
+
+test('đăng ký: gửi một tin thử, một máy chỉ giữ một địa chỉ, nhận rồi thì hết đếm hụt', async () => {
+  const a = may('cu'), sai = await goi('day', { may: { ...a.sub, endpoint: 'https://evil.com/x' }, app: 'het' }); assert.equal(sai.st, 400); assert.equal((await goi('day', { may: a.sub, app: 'lạ' })).st, 400); assert.equal((await goi('day/tt')).j.co, false); assert.equal((await goi('day', { may: a.sub, app: 'het' }, '')).st, 401);
+  assert.deepEqual((await goi('day', { may: a.sub, app: 'goi' })).j, { co: true, gui: 0, nhan: 0, hut: 0 }); await doi(() => nhan(a).length); assert.equal(nhan(a)[0].k, 'thu'); assert.equal(nhan(a)[0].gap, 'high'); await doi(async () => (await goi('day/tt')).j.hut === 1); await goi('day/nhan', {}); const t = (await goi('day/tt')).j; assert.equal(t.hut, 0); assert.ok(t.nhan > 0);
+  gui = []; m1 = may('moi'); await goi('day', { may: m1.sub, app: 'goi' }); await doi(() => nhan(m1).length); assert.equal(nhan(a).length, 0); assert.deepEqual(A.kho.q('SELECT ep,app FROM day').all().map(d => [d.ep.split('/').at(-1), d.app]), [['moi', 'goi']]);
+  gui = []; await goi('day', { may: m1.sub, app: 'goi' }); await ngu(150); assert.equal(gui.length, 0, 'đăng ký lại y như cũ thì khỏi thử lại'); await goi('day', { may: m1.sub, app: 'goi', thu: 0.1 }); await doi(() => gui.length === 1); await goi('day', { may: m1.sub, app: 'goi', thu: true }); await doi(() => gui.length === 2); await goi('day/nhan', {});
+});
+test('có người gọi: luôn đánh thức, kể cả khi đường nghe và trang trông như đang nối; gọi xong thì báo tiếp', async () => {
+  const dong = new AbortController(); for (const d of ['nghe', 'nghe?nen=1&b=1']) fetch(`${U}/api/${d}`, { headers: { cookie: ck }, signal: dong.signal }).catch(() => {}); await ngu(80);
+  T.goiToi(1600000001); await doi(async () => (await cuoc())?.st === 'do'); await doi(() => nhan(m1).length === 1); let [x] = nhan(m1); assert.deepEqual([x.k, x.c.so, x.c.st, x.c.ten, x.c.conv, x.gap, x.song], ['cuocgoi', 1600000001, 'do', 'An Vật Tư', AN, 'high', 30]); assert.ok(!gui[0][1].body.includes('An Vật'));
+  assert.equal((await goi('cuocgoi/reo', { so: 1600000001, duong: 'day' })).j.c.st, 'do'); assert.equal((await goi('day/tt')).j.hut, 0); assert.ok(nk.some(l => /điện thoại đã đổ chuông cuộc 1600000001, sau \d+\.\d giây, nhờ Google đánh thức/.test(l))); await goi('cuocgoi/reo', { so: 1600000001, duong: 'nen', tt: 'im' }); assert.ok(nk.some(l => /máy đang để im lặng cuộc 1600000001, .*qua đường nghe/.test(l)));
+  T.kia(1600000001, 'cancel'); await xong(); await doi(() => nhan(m1).length === 2); x = nhan(m1)[1]; assert.deepEqual([x.c.st, x.c.ly, x.song], ['het', 'Cuộc gọi nhỡ', 86400]); assert.ok(nk.some(l => /có cuộc gọi tới z2, cuộc 1600000001, báo tới 1 trang, 1 đường chạy nền, 1 điện thoại/.test(l)), nk.filter(l => /gọi tới/.test(l)).join('\n')); dong.abort();
+  gui = []; T.goiToi(1600000002); await doi(() => nhan(m1).length === 1); await goi('cuocgoi/tat', { so: 1600000002 }); await xong(); await doi(() => nhan(m1).length === 2); assert.deepEqual([nhan(m1)[1].c.ly, nhan(m1)[1].song, nhan(m1)[1].gap], ['Đã từ chối', 60, 'normal'], 'không hiện gì thêm thì không gọi gấp');
+});
+test('cuộc nhỡ lúc điện thoại mất nối: hỏi lại thì có, đã biết rồi thì thôi, bị ẩn thì không lộ tên', async () => {
+  const l = (await goi('cuocgoi?tu=1')).j; assert.equal(l.c, null); assert.deepEqual(l.nho.map(x => [x.so, x.ten, x.conv]), [[1600000001, 'An Vật Tư', AN]]); assert.ok(l.gio >= l.nho[0].luc); assert.deepEqual((await goi(`cuocgoi?tu=${l.gio}`)).j.nho, []); assert.equal((await goi('cuocgoi')).j.nho, undefined, 'app cũ hỏi thì trả như cũ'); assert.ok(l.nho[0].het > l.nho[0].luc); assert.equal((await goi(`cuocgoi?tu=${l.nho[0].luc}`)).j.nho.length, 1, 'hỏi giữa hồi chuông rồi bị dọn, hỏi lại vẫn có');
+  A.kho.q('UPDATE conv SET kin=1 WHERE id=?').run(AN); assert.deepEqual((await goi('cuocgoi?tu=1')).j.nho.map(x => [x.ten, x.conv]), [['Người trong mục ẩn', '']]); A.kho.q('UPDATE conv SET kin=0 WHERE id=?').run(AN);
+});
+test('tin nhắn: theo đúng lựa chọn của máy, app khoá thì không kèm nội dung', async () => {
+  const them = (conv, chu, k = {}) => A.kho.add({ id: `t${Math.random()}`, conv, ts: Date.now(), uid: '40001', self: 0, who: 'An Vật Tư', kind: 'text', text: chu, x: {}, ...k }, true); const nho = A.kho.setConv({ acc: 'z2', zid: '88', type: 1, name: 'Nhóm Kho' });
+  them(AN, 'chỉ gọi thôi'); await ngu(250); assert.equal(gui.length, 0, 'máy chỉ nhận cuộc gọi'); await goi('day', { may: m1.sub, app: 'rieng' }); them(nho, 'tin nhóm'); await ngu(250); assert.equal(gui.length, 0, 'máy chỉ nhận chat riêng');
+  them(AN, 'hỏi giá cáp'); await doi(() => nhan(m1).length); assert.deepEqual([nhan(m1)[0].k, nhan(m1)[0].conv, nhan(m1)[0].chu], ['bong', AN, 'hỏi giá cáp']); assert.equal(nhan(m1)[0].gap, 'normal', 'chỉ bong bóng thì không đánh thức gấp'); await goi('conv', { id: AN, doc: true }); await doi(() => nhan(m1).some(x => x.k === 'bongdoc')); assert.equal(nhan(m1).at(-1).gap, 'normal');
+  gui = []; await goi('day', { may: m1.sub, app: 'het', keu: true }); await goi('khoaman', { phut: 5 }); await goi('khoaman/khoa', {}); them(AN, 'chuyện kín'); await doi(() => nhan(m1).length); assert.deepEqual([nhan(m1)[0].chu, nhan(m1)[0].conv], ['Có tin mới', '']); assert.equal(nhan(m1)[0].gap, 'high'); assert.equal((await goi('day/nhan', {})).st, 200, 'đang khoá vẫn báo nhận được'); await goi('khoaman/mo', { mk: 'mat-khau-thu' }); await goi('khoaman', { phut: 0 });
+});
+test('tới giờ nhắc việc thì điện thoại đã đóng app cũng nhận; tin dài thì cắt chứ không bỏ', async () => {
+  await goi('nv', { chu: 'Gọi Nam Sao', ghi: 'Hỏi giá cáp', at: Date.now() + 80 }); await doi(() => nhan(m1).length); assert.deepEqual([nhan(m1)[0].k, nhan(m1)[0].ds[0].chu], ['nhacviec', 'Gọi Nam Sao']);
+  const viec = () => nhan(m1).filter(x => x.k === 'nhacviec'), nghe = [], dong = new AbortController(), g = await fetch(`${U}/api/nghe?nen=1`, { headers: { cookie: ck }, signal: dong.signal }); (async () => { for await (const b of g.body) nghe.push(Buffer.from(b).toString()); })().catch(() => {});
+  A.kho.add({ id: 'kin1', conv: AN, ts: Date.now(), uid: '40001', self: 0, who: 'An Vật Tư', kind: 'text', text: 'chuyện bí mật', x: {} }, true); const r = A.kho.q("SELECT r FROM msg WHERE id='kin1'").get().r; for (let i = 0; i < 12; i++) await goi('nv', { chu: `Việc ${i} ${'ệ'.repeat(150)}`, ghi: 'ghi chú '.repeat(20), at: Date.now() + 400, ...(i ? {} : { conv: AN, r }) }); gui = []; A.kho.q('UPDATE conv SET kin=1 WHERE id=?').run(AN); await doi(() => viec().length >= 12); assert.deepEqual(viec().filter(x => x.ds.length !== 1), [], 'mỗi việc một tin, nhiều việc một lúc cũng không mất'); await doi(() => /nhacviec/.test(nghe.join('')));
+  for (const l of [JSON.stringify(viec()), nghe.join('')]) { assert.ok(!/bí mật|An Vật Tư|40001/.test(l), l.slice(0, 600)); assert.match(l, /trò chuyện đã ẩn/); } dong.abort(); A.kho.q('UPDATE conv SET kin=0 WHERE id=?').run(AN);
+  const d = vua({ ds: Array.from({ length: 6 }, (x, i) => ({ id: i, chu: 'ệ'.repeat(900) })) }); assert.equal(d.ds.length, 6); assert.ok(Buffer.byteLength(JSON.stringify(d)) <= 3800); assert.equal(vua({ ds: Array.from({ length: 900 }, () => ({ chu: 'a'.repeat(50) })) }), null);
+});
+test('thử chuông: chỉ máy xin mới kêu, tới qua cả hai đường', async () => {
+  const c2 = await vao(), m2 = may('khac'); await goi('day', { may: m2.sub, app: 'goi' }, c2); await doi(() => nhan(m2).length); gui = []; const r = (await goi('day/thugoi', {})).j; assert.ok(r.so < 0); await doi(() => nhan(m1).length); assert.deepEqual([nhan(m1)[0].k, nhan(m1)[0].c.so, nhan(m1)[0].c.st], ['cuocgoi', r.so, 'do']); assert.equal(nhan(m2).length, 0); assert.equal((await goi('cuocgoi/reo', { so: r.so, duong: 'day' })).st, 200); assert.ok(nk.some(l => /đã đổ chuông, cuộc thử/.test(l)));
+  await goi('ra', {}, c2); gui = []; await A.dayApp.gui('thu', {}); assert.equal(nhan(m2).length, 0, 'đăng xuất rồi thì thôi');
+});
+test('điện thoại không trả lời cuộc nhỡ nào thì báo chủ máy bằng đường khác, mỗi ngày một lần', async () => {
+  const nghe = [], dong = new AbortController(), g = await fetch(`${U}/api/nghe`, { headers: { cookie: ck }, signal: dong.signal }); (async () => { for await (const b of g.body) nghe.push(Buffer.from(b).toString()); })().catch(() => {}); const im = () => (nghe.join('').match(/không nhận được cuộc gọi vừa rồi/g) || []).length, goi1 = async (so, giua) => { gui = []; T.goiToi(so); await doi(async () => (await cuoc())?.so === so); await giua?.(); T.kia(so, 'cancel'); await xong(); await ngu(400); }; A.kho.set('goi.baoIm', 0); await ngu(20);
+  await goi1(1600000021, () => goi('cuocgoi/reo', { so: 1600000021, duong: 'nen' })); assert.equal(im(), 0, 'đổ chuông qua đường nghe cũng là đã nhận'); await goi1(1600000022, () => goi('day/nhan', {})); assert.equal(im(), 0); await goi1(1600000023, () => { A.kho.q('UPDATE phien SET last=?').run(Date.now() - 8 * 864e5); }); assert.equal(im(), 0, 'máy bỏ xó thì thôi'); A.kho.q('UPDATE phien SET last=?').run(Date.now());
+  await goi1(1600000024); assert.equal(im(), 1); assert.match(nghe.join(''), /Lúc \d\d:\d\d có người gọi Zalo/); assert.ok(!/An Vật Tư/.test(nghe.join('').split('event: cua')[1].split('\n\n')[0])); await goi1(1600000025); assert.equal(im(), 1, 'mỗi ngày một lần'); assert.ok(nk.some(l => /1 điện thoại không trả lời gì về cuộc 1600000025/.test(l))); gui = []; T.goiToi(1600000026); await doi(async () => (await cuoc())?.st === 'do'); A.kho.set('goi.baoIm', 0); await goi('cuocgoi/tat', { so: 1600000026 }); await xong(); await ngu(300); assert.equal(im(), 1, 'từ chối thì không phải cuộc nhỡ'); dong.abort(); await goi('day/nhan', {});
+});
+test('Google báo máy đã gỡ thì bỏ, mạng chập chờn thì thử lại, lâu không có tin thì tự thử', async () => {
+  st = () => (gui.length < 3 ? 503 : 201); assert.equal(await A.dayApp.gui('thu', {}), 1); assert.equal(gui.length, 3); st = 201; gui = []; await A.dayApp.nhip(); assert.equal(gui.length, 0); const hut = () => A.kho.q('SELECT hut FROM day').get().hut, truoc = hut(); A.kho.q('UPDATE day SET gui=1,nhan=1').run(); await A.dayApp.nhip(); assert.deepEqual([nhan(m1)[0].k, nhan(m1)[0].gap, hut()], ['thu', 'normal', truoc], 'tin không gấp thì không tính là hụt');
+  for (const x of [403, 503]) { st = x; const h = hut(); assert.equal(await A.dayApp.gui('thu', {}), 0); assert.equal(hut(), h + 1, 'máy chủ không đưa được tới Google cũng là hụt'); } st = 503; { const h = hut(); await A.dayApp.gui('thu', {}, { gap: () => false }); assert.equal(hut(), h); let n = 0; await A.dayApp.gui('thu', {}, { con: () => !n++ }); assert.equal(hut(), h + 1, 'hết cuộc giữa lúc đang thử lại'); await A.dayApp.gui('thu', {}, { con: () => false }); assert.equal(hut(), h + 1); } st = 201; await goi('day/nhan', {});
+  await goi('khoaman', { phut: 5 }); await goi('khoaman/khoa', {}); gui = []; assert.equal(await A.dayApp.gui('thu', {}), 1, 'app đang khoá vẫn thử được đường đánh thức'); await goi('khoaman/mo', { mk: 'mat-khau-thu' }); await goi('khoaman', { phut: 0 }); await goi('day/nhan', {});
+  st = 410; await A.dayApp.gui('thu', {}); assert.equal((await goi('day/tt')).j.co, false); st = 201; gui = []; T.goiToi(1600000009); await doi(async () => (await cuoc())?.st === 'do'); T.kia(1600000009, 'cancel'); await xong(); await ngu(60); assert.equal(gui.length, 0);
+});

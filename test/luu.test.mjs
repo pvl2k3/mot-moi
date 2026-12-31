@@ -70,6 +70,12 @@ test('tệp to của Zalo: tải nền bỏ qua, rồi tải riêng từng tệp
   let dut = 0; zalo = async () => { dut++; throw new Error('đứt mạng'); }; const e = tin('file', { name: 'e.bin', size: 9, href: 'https://z/e' }), k = await lay(`/f/${e}`); assert.equal(k.status, 503); assert.match((await k.json()).loi, /mạng trục trặc/); assert.equal(dong(e).st, 'loi'); assert.equal(dut, 1); zalo = async () => new Response('', { status: 404 });
 });
 
+test('tên máy chủ giữ ảnh không còn: tin cũ thì nói link đã hết hạn, tin mới hay mạng đứt thì vẫn để thử lại', async () => {
+  let ma = 'ENOTFOUND'; zalo = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo'), { code: ma }) }); }; const cu = Date.now() - 60 * 864e5, moi = tin('photo', { href: 'https://z/m1' }), a = tin('photo', { href: 'https://z/c1' }, null, { ts: cu }), b = tin('photo', { href: 'https://z/c2' }, null, { ts: cu });
+  const l = await lay(`/f/${a}`); assert.equal(l.status, 404); assert.match((await l.json()).loi, /Link của Zalo đã hết hạn/); assert.equal(dong(a).st, 'het'); assert.equal((await lay(`/f/${moi}`)).status, 503); assert.equal(dong(moi).st, 'loi');
+  ma = 'EAI_AGAIN'; assert.equal((await lay(`/f/${b}`)).status, 503); assert.equal(dong(b).st, 'loi'); zalo = async () => new Response('', { status: 404 });
+});
+
 test('ảnh cỡ vừa cho khung chat; tin tự xoá thì không cất; thư nói đúng nguồn', async () => {
   const { createCanvas } = await import('@napi-rs/canvas'), k = createCanvas(2000, 1000); k.getContext('2d').fillRect(0, 0, 900, 900); const anh = await k.encode('png'), r = tin('photo', { name: 'a.png' }, anh), v = await lay(`/v/${r}`); assert.equal(v.headers.get('content-type'), 'image/jpeg'); const { loadImage } = await import('@napi-rs/canvas'), im = await loadImage(Buffer.from(await v.arrayBuffer())); assert.deepEqual([im.width, im.height], [720, 360]);
   const t = tin('photo', { name: 'b.png' }, PNG); kho.q('INSERT INTO tan(r,at) VALUES(?,?)').run(t, Date.now() + 1e7); await chay(); assert.ok(cat(r)); assert.equal(cat(t), undefined);

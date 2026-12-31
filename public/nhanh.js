@@ -5,6 +5,7 @@ import { nguoiNhan, phut } from './guihong.js';
 import { zaloDung } from './nhom.js';
 import { banKhi } from './banmoi.js';
 import { chuaKhoa } from './khoaman.js';
+import { datGoi } from './neche.js';
 
 const loi = '<p class="warn" role="alert" hidden></p>';
 
@@ -15,7 +16,7 @@ export const xoaNhanh = () => { MAU = null; CN.clear(); lanGhi++; dungGhi(false)
 const dien = s => { const n = new Date(), p = x => String(x).padStart(2, '0'); return s.replace(/\{(ten|tên|ngay|ngày|gio|giờ)\}/gi, (a, k) => ({ ten: S.c?.name || '', ngay: `${p(n.getDate())}/${p(n.getMonth() + 1)}/${n.getFullYear()}`, gio: `${p(n.getHours())}:${p(n.getMinutes())}` }[flat(k)])); };
 /** Đang gõ "/tắt" ở đầu tin hoặc sau khoảng trắng thì gợi ý. Trả true khi bảng gợi ý đang mở. */
 export const goiMau = async x => { const t = x.value.slice(0, x.selectionStart), m = /(?:^|\s)\/([^\s/]{0,20})$/.exec(t); if (!m) return anMau(); const l = await napMau(); if ($('#draft') !== x || x.value.slice(0, x.selectionStart) !== t) return; const k = flat(m[1]), bot = t.trim() === `/${m[1]}` && S.c?.bot?.lenh || [], L = [...bot.filter(([a]) => a.startsWith(k)).slice(0, 30).map(([tat, chu]) => ({ tat, chu, lenh: 1 })), ...l.filter(q => !k || q.tat.startsWith(k) || flat(q.chu).includes(k)).slice(0, 7)]; G = { L, i: 0, tu: t.length - m[1].length - 1, den: t.length, x }; veMau(); };
-const veMau = () => { const e = $('#goiten'); if (!e) return; const cb = G.L.some(q => q.lenh); e.innerHTML = G.L.map((q, i) => `<button type="button" data-a="mauchon" data-v="${i}"${i === G.i ? ' aria-current="true"' : ''}><b>/${esc(q.tat)}</b><span class="mot dim">${esc(q.chu)}</span></button>`).join('') + (cb ? '' : `<button type="button" data-a="qlmau" class="dim">${ic('but')}<span>${G.L.length ? 'Sửa tin nhắn nhanh' : 'Chưa có tin nhanh nào khớp, bấm để thêm'}</span></button>`); e.hidden = false; $('[aria-current]', e)?.scrollIntoView({ block: 'nearest' }); };
+const veMau = () => { const e = $('#goiten'); if (!e) return; const cb = G.L.some(q => q.lenh); e.innerHTML = G.L.map((q, i) => `<button type="button" data-a="mauchon" data-v="${i}"${i === G.i ? ' aria-current="true"' : ''}><b>/${esc(q.tat)}</b><span class="mot dim">${esc(q.chu)}</span></button>`).join('') + (cb ? '' : `<button type="button" data-a="qlmau" class="dim">${ic('but')}<span>${G.L.length ? 'Sửa tin nhắn nhanh' : 'Chưa có tin nhanh nào khớp, bấm để thêm'}</span></button>`); e.hidden = false; datGoi(); $('[aria-current]', e)?.scrollIntoView({ block: 'nearest' }); };
 export const anMau = () => { if (G) { G = null; const e = $('#goiten'); if (e) e.hidden = true; } };
 const chonMau = i => { const q = G?.L[i]; if (!q) return; const { x, tu, den } = G; anMau(); if (q.lenh) { x.value = ''; x.dispatchEvent(new Event('input', { bubbles: true })); return H.lenh('botlenh', `/${q.tat}`); } x.setRangeText(dien(q.chu), tu, den, 'end'); x.dispatchEvent(new Event('input', { bubbles: true })); x.focus(); api('mau/dung', { id: q.id }).catch(() => {}); };
 /** Phím trong lúc bảng gợi ý mở, trả true nếu đã dùng phím này */
