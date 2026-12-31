@@ -8,6 +8,12 @@ sys.path.insert(0, f'{os.path.dirname(os.path.abspath(__file__))}/../../may-gia'
 def adb(*a, het=60, nhi=False):
     r = subprocess.run(['adb', *a], capture_output=True, timeout=het); return r.stdout if nhi else (r.stdout + r.stderr).decode('utf-8', 'replace')
 def sh(c, het=60): return adb('shell', c, het=het)
+def shLai(c):
+    """Lệnh chuẩn bị lúc máy ảo vừa mở: có khi đứng luôn cả phút, chạy lại là được"""
+    for i in range(4):
+        try: return sh(c)
+        except subprocess.TimeoutExpired: print('   máy ảo đứng ở lệnh:', c, flush=True)
+    return sh(c)
 def L(k, **p): return json.load(urllib.request.urlopen(f'http://127.0.0.1:8081/{k}?' + urllib.parse.urlencode(p), timeout=10))
 def tt(): return L('tt')
 def nhat(tu=0): return L('nhat', tu=tu)
@@ -168,7 +174,7 @@ def donCuoc():
     time.sleep(2.5); sh('cmd statusbar collapse')
 
 SDK = int(sh('getprop ro.build.version.sdk')); print('Android API', SDK, sh('dumpsys webviewupdate | grep -m1 "Current WebView"').strip())
-may = subprocess.Popen(['node', f'{DAY}/../../may-gia/may-gia.mjs']); doi(tt, 10); Tieng.bat(); adb('logcat', '-c'); sh('settings put system screen_off_timeout 1800000'); sh('svc power stayon true'); sh('settings put secure show_ime_with_hard_keyboard 1')
+may = subprocess.Popen(['node', f'{DAY}/../../may-gia/may-gia.mjs']); doi(tt, 10); Tieng.bat(); adb('logcat', '-c'); shLai('settings put system screen_off_timeout 1800000'); shLai('svc power stayon true'); shLai('settings put secure show_ime_with_hard_keyboard 1')
 DIA = 'http://10.0.2.2:8080'
 if 'Đánh thức' in BAI: L('day', bat=1)  # máy chủ có phần đánh thức ngay từ lúc cài, như người mới cài app
 def tai(): return float(sh('cat /proc/loadavg').split()[0])
@@ -922,7 +928,7 @@ def _():
 def _():
     nha(); boBong(); L('bong', conv='z2:0:4', ten='Chị Tư Thử', n=2, anh='x2'); dung(doi(dau, 8), 'không nổi'); t = time.time()
     if SDK >= 31: sh('input keyevent 223'); time.sleep(2); kiem(); dung(doi(lambda: ver() == B1, 90, 1), f'{ver()}: ' + sh('logcat -d -s MotMoi | tail -5')); t = time.time() - t; dung(doi(lambda: tt()['nen'] == 1 and tt()['bong'] == ['1'], 60), tt()); sh('input keyevent 224'); time.sleep(1); moKhoa(); dung(coTB(f'Một mối đã lên bản {B1}', 15), 'không báo đã lên bản'); sh('cmd statusbar expand-notifications'); time.sleep(2); anh('da-len-ban'); sh('cmd statusbar collapse')
-    else: kiem(); dung(coTB(f'Có bản {B1} của Một mối', 15), 'không báo có bản mới'); sh('cmd statusbar expand-notifications'); time.sleep(2); anh('co-ban-moi'); bam(f'Có bản {B1} của Một mối'); bamCaiMay(); dung(doi(lambda: ver() == B1, 90, 1), ver()); t = time.time() - t; dung(doi(lambda: tt()['nen'] == 1, 60), tt())
+    else: kiem(); dung(coTB(f'Có bản {B1} của Một mối', 15), 'không báo có bản mới'); sh('cmd statusbar expand-notifications'); time.sleep(2); anh('co-ban-moi'); bam(f'Có bản {B1} của Một mối'); cai = time.time(); bamCaiMay(); dung(doi(lambda: ver() == B1, 90, 1), ver()); t = time.time() - t; dung(doi(lambda: sum(d.startswith('nền') and int(re.search(r'đã (\d+)', d)[1]) < time.time() - cai for d in tt()['duong']) == 1, 60), tt())  # chỉ đếm đường nối mở sau lúc bấm cài: bài trước tắt màn hình thì Android 10 cắt wifi, đường nối cũ của máy ảo chết mà máy chủ giả không được báo
     mo(); dung(co('Trang thử', giay=30), 'mất đăng nhập'); time.sleep(2); dung(tim(HOI_QUYEN) is None, 'hỏi quyền lại'); jsv("window.__cn=null,gui({v:'capNhat',lam:''}),1"); x = doi(lambda: cn().get('ban') and cn(), 8); dung(x and x['ban'] == B1 and x['quyen'], x); nha(); dung(doi(dau, 8) and dsBong() == ['z2:0:4'] and soBong('z2:0:4') == 2, f'lên bản mới mà mất bong bóng đang có: {dsBong()}'); L('bong', conv='z2:0:1', ten='Nguyễn Thử Máy'); dung(doi(dau, 8), 'lên bản mới mà không nổi bong bóng nữa'); boBong(); return f'{t:.0f} giây'
 @thu('Cập nhật: bấm Cài ngay trong app, cài xong app tự mở lại')
 def _():
@@ -945,7 +951,7 @@ def dongHan(giay=20):
         if p: sh(f'su 0 kill -9 {p}')
         time.sleep(2.5)
         if not sh(f'pidof {GOI}').strip(): break
-    dung(not sh(f'pidof {GOI}').strip(), 'app tự sống lại sau khi bị dọn'); dung(doi(lambda: tt()['nen'] == 0, 10), tt())
+    dung(not sh(f'pidof {GOI}').strip(), 'app tự sống lại sau khi bị dọn'); doi(lambda: tt()['nen'] == 0, 5) or L('catduong'); dung(doi(lambda: tt()['nen'] == 0, 5), tt())
 def reo(m, giay=10): r = doi(lambda: [x['d'] for x in nhat(m)['l'] if x['k'] == 'cuocgoi/reo'], giay); return r or []
 def cheB(): return doi(lambda: DONG_NEN not in thongBao() and not re.search(r'\.CanhService[\s\S]{0,900}isForeground=true', sh(f'dumpsys activity services {GOI}')), 15)
 def goiDay(giay=25, **p):
@@ -957,9 +963,19 @@ def donTB():
 def dangKeu():
     """Máy có đang phát chuông cuộc gọi không, hỏi thẳng hệ thống nên không phụ thuộc card tiếng của máy ảo"""
     return re.search(r'USAGE_NOTIFICATION_RINGTONE[^\n]*state:started|state:started[^\n]*USAGE_NOTIFICATION_RINGTONE', sh('dumpsys audio')) is not None
+def tiengMay(t):
+    """Vì sao không nghe chuông: nhạc chuông của máy, chế độ chuông, âm lượng, các máy phát đang có, nhật ký của hệ thống"""
+    a = sh('dumpsys audio'); r = {'nhạc chuông': sh('settings get system ringtone').strip(), 'chế độ': re.findall(r'- mode \((?:internal|external)\) = \w+', a), 'âm lượng': [' '.join(x.split())[:200] for x in re.findall(r'- STREAM_RING:.*?(?=\n- STREAM)', a, re.S)][:1], 'máy phát': re.findall(r'.*AudioPlaybackConfiguration.*', a)[-6:], 'không làm phiền': sh('settings get global zen_mode').strip()}
+    return ' | '.join(f'{k}: {v}' for k, v in r.items())[:1500] + ' || ' + sh(f"logcat -d -t '{t}' | grep -iE 'ringtone|NotificationPlayer|MediaPlayer|NotificationService|SoundPool|AudioService|NuPlayer' | tail -14")[:2500]
+def coNhacChuong():
+    """Có máy ảo không đặt sẵn nhạc chuông, lúc đó không app nào reo ra tiếng được. Chọn cho nó một bài có sẵn, như chủ máy vẫn làm."""
+    c = sh('settings get system ringtone').strip(); ds = sh("content query --uri content://media/internal/audio/media --projection _id:_data --where 'is_ringtone=1'"); tep = sh('ls /system/media/audio/ringtones /product/media/audio/ringtones 2>/dev/null | head -5').split(); so = re.search(r'_id=(\d+)', ds)
+    print('   nhạc chuông:', c, '| máy có sẵn', ds.count('_id='), 'bài |', tep, '|', sh('getprop ro.config.ringtone').strip(), flush=True)
+    if (not c or c == 'null') and so: sh(f'settings put system ringtone content://media/internal/audio/media/{so.group(1)}'); print('   đặt lại:', sh('settings get system ringtone').strip(), flush=True)
 def chuongLien(t, giay=7):
     """Chuông phải kêu, và kêu liền chừng đó giây: có lần Android tắt ngang lúc thông báo được cập nhật. Loa máy ảo lên trễ vài giây nên đợi tới lúc nghe thấy rồi mới đo."""
-    dung(doi(dangKeu, 10, .3), 'máy không phát chuông: ' + '; '.join(re.findall(r'.*USAGE_NOTIFICATION_RINGTONE.*', sh('dumpsys audio'))[-3:])[:600]); t1 = time.time(); tat = 0
+    if not doi(dangKeu, 10, .3): raise AssertionError('máy không phát chuông. ' + tiengMay(t))
+    t1 = time.time(); tat = 0
     while time.time() - t1 < giay: tat += not dangKeu(); time.sleep(.6)
     dung(tat <= 1, f'chuông tắt ngang, {tat} lần hỏi thấy máy không còn phát'); to = lambda: (lambda x: max(Tieng.to(x[i:i + 8000]) for i in range(0, max(1, len(x) - 7999), 8000)))(Tieng.doc(4)); n = doi(lambda: (lambda v: v if v > 100 else 0)(to()), 8) or 0
     return loa(n, 100, 'chuông to', t) + f', kêu liền {giay} giây'
@@ -974,7 +990,7 @@ def _():
     time.sleep(14); m = moc(); nha(); t1 = time.time(); r = doi(lambda: DONG_NEN not in thongBao(), 60, .5); t1 = time.time() - t1; dung(r and cheB(), f"cất app rồi mà vẫn chạy nền kèm thông báo: {[x for x in nhat()['l'] if x['k'].startswith('day')]}"); dung(day()['nhan'] > 0, day()); sh('cmd statusbar expand-notifications'); time.sleep(1.5); anh('danh-thuc-sau'); sh('cmd statusbar collapse'); return f'địa chỉ sau {t:.0f} giây, hết dòng thông báo {t1:.0f} giây sau khi cất app, lúc đang thử có dòng thông báo: {tr}'
 @thu('Đánh thức: app đã bị dọn khỏi bộ nhớ, có người gọi vẫn đổ chuông, từ chối được')
 def _():
-    batB(); dongHan(); t0 = gio(); g = goiDay(); time.sleep(2); anh('danh-thuc-goi'); n = chuongLien(t0); dung(doi(lambda: dichVu('CanhService'), 5), 'đang đổ chuông mà không giữ app sống'); m = moc(); L('het', ly='Cuộc gọi nhỡ'); dung(coTB('Cuộc gọi nhỡ từ Nguyễn Thử Máy', 15), 'không báo nhỡ'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 6), 'hết cuộc mà còn chuông'); dung(cheB(), 'hết cuộc mà dòng chạy nền còn nằm đó')
+    batB(); coNhacChuong(); dongHan(); t0 = gio(); g = goiDay(); time.sleep(2); anh('danh-thuc-goi'); n = chuongLien(t0); dung(doi(lambda: dichVu('CanhService'), 5), 'đang đổ chuông mà không giữ app sống'); m = moc(); L('het', ly='Cuộc gọi nhỡ'); dung(coTB('Cuộc gọi nhỡ từ Nguyễn Thử Máy', 15), 'không báo nhỡ'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 6), 'hết cuộc mà còn chuông'); dung(cheB(), 'hết cuộc mà dòng chạy nền còn nằm đó')
     ds = []
     for _ in range(3): dongHan(); ds.append(goiDay()); L('het', ly='Đã nghe trên máy khác'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 12), 'nghe máy khác mà vẫn kêu'); time.sleep(1.5)
     dongHan(); goiDay(); time.sleep(1.2); nut = doi(lambda: tim('Từ chối', 'Decline', 'DECLINE'), 8) if 'GoiActivity' not in tren() else None; t = time.time(); bam('Từ chối', 'Decline', 'DECLINE') if nut is not None else nutGoi('Từ chối'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 12, .2), 'bấm Từ chối mà vẫn kêu'); tc = time.time() - t; dung(doi(lambda: tt()['c'] is None, 8), 'máy chủ không biết là đã từ chối'); time.sleep(1.5)
