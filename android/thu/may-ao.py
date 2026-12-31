@@ -711,7 +711,7 @@ def nhoMan():
     daNho = True; w, h = coMan(); d = int(re.findall(r'\d+', sh('wm density'))[-1]); sh(f'wm size {w // 4 * 2}x{h // 4 * 2}; wm density {d // 2}'); time.sleep(6); print(f'   màn hình {coMan()}, mật độ {d // 2}', flush=True)
 def hieu(k): sh('; '.join(f'settings put global {x} {k}' for x in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'))); time.sleep(.5)
 def nenGia(): coGia(); sh(f'am start -n {APG}/.Nhan'); dung(doi(lambda: APG in tren(), 8), tren()); time.sleep(1.2)
-def sachLop(giay=9):
+def sachLop(giay=14):
     """Lớp hình bay phải tự gỡ. Lúc mở xong, nó giao nền tối cho khung thật từng nhịp, mỗi nhịp đợi hình trước lên màn hình: máy thật nửa giây, máy ảo hai tới bốn giây. Trong lúc đó nó khoét thủng chỗ khung chat và chạm xuyên qua được, nên không vướng gì."""
     dung(doi(lambda: not cuaSo('hình bay'), giay, .2), f"lớp hình bay còn nằm lại {cuaSo('hình bay')}")
 def dungThu(cuoc=None, giay=8):
