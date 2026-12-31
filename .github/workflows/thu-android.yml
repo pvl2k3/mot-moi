@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ api: 29, phan: thuc, lan: 1 }, { api: 30, phan: thuc, lan: 1 }, { api: 31, phan: thuc, lan: 1 }, { api: 33, phan: thuc, lan: 1 }, { api: 34, phan: thuc, lan: 1 }, { api: 35, phan: thuc, lan: 1 }, { api: 36, phan: thuc, lan: 1 }, { api: 29, phan: moi, lan: 1 }, { api: 34, phan: moi, lan: 1 }, { api: 29, phan: cu, lan: 1 }, { api: 34, phan: cu, lan: 1 }, { api: 30, phan: len, lan: 1 }, { api: 36, phan: len, lan: 1 }]
+        include: [{ api: 30, phan: thuc, lan: 1 }, { api: 33, phan: thuc, lan: 1 }, { api: 36, phan: thuc, lan: 1 }, { api: 29, phan: moi, lan: 1 }, { api: 30, phan: moi, lan: 1 }, { api: 34, phan: moi, lan: 1 }, { api: 36, phan: moi, lan: 1 }, { api: 30, phan: cu, lan: 1 }, { api: 36, phan: cu, lan: 1 }, { api: 30, phan: len, lan: 1 }, { api: 34, phan: len, lan: 1 }, { api: 36, phan: len, lan: 1 }]
     env:
       BAI: ${{ matrix.phan == 'gon' && '^Bong bóng:.(đang ở app khác|kéo riêng|nhấn giữ|chọn được|máy chủ bản cũ chưa|máy đang ghi)' || matrix.phan == 'moi' && '^(Bong bóng|Chia sẻ|Trang|Cập nhật):' || matrix.phan == 'len' && '^Cập nhật:' || matrix.phan == 'thuc' && '^Đánh thức:' || matrix.phan == 'xua' && '^Bong bóng:' || matrix.phan == 'muot' && '^Bong bóng( mượt)?:' || '' }}
       BOQUA: ${{ matrix.phan == 'cu' && '^(Bong bóng|Bong bóng mượt|Chia sẻ|Trang|Cập nhật|Đánh thức):' || '' }}

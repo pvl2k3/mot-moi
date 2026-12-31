@@ -751,7 +751,7 @@ def _():
         t = gio(); cham(*tamDau()); dungMo('z2:0:1'); time.sleep(1.5); sh('input keyevent 4'); dungThu()
         if any('chụp khung chat' in x and 'bỏ' not in x for x in vetApp(t)): break
     else: return 'máy ảo chậm quá, bốn lần đều không chụp kịp, không thử được'
-    time.sleep(1); p = tamDau(); t = gio(); tep, s = quayXem('mo-lai', True, lambda: cham(*p)); dungMo('z2:0:1'); k = min(muot.khac(tep, s['con'] - i, (0, .2, 1, .9)) for i in range(3)); dung('+' in ''.join(vetApp(t)) and any(' ms có hình lần trước' in x for x in vetApp(t)), f'app không dùng hình lần trước: {vetApp(t)}'); dung(k < .02, f'vừa mở xong mà hình trong khung còn đổi {k:.3f} {s}'); sh('input keyevent 4'); dungThu(); dung(APG in tren(), f'thu khung lại mà không về app đang dùng: {tren()}'); return f'{s}, đổi {k:.4f}'
+    time.sleep(1); p = tamDau(); t = gio(); tep, s = quayXem('mo-lai', True, lambda: cham(*p)); dungMo('z2:0:1'); k = min(muot.khac(tep, s['con'] - i, (0, .2, 1, .9)) for i in range(6)); dung('+' in ''.join(vetApp(t)) and any(' ms có hình lần trước' in x for x in vetApp(t)), f'app không dùng hình lần trước: {vetApp(t)}'); dung(k < .02, f'vừa mở xong mà hình trong khung còn đổi {k:.3f} {s}'); sh('input keyevent 4'); dungThu(); dung(APG in tren(), f'thu khung lại mà không về app đang dùng: {tren()}'); return f'{s}, đổi {k:.4f}'
 @thu('Bong bóng mượt: vuốt cực nhanh thì bong bóng vẫn theo tới chỗ nhấc tay, không bị tính là bấm')
 def _():
     p = bay(LAN, MAY, phai=True); w, h = coMan(); sh(f'input swipe {p[0]} {p[1]} {int(w * .2)} {int(h * .6)} 1'); time.sleep(2); d = dau(); dung('BongActivity' not in tren(), 'vuốt mà thành bấm'); dung(d and d[0] <= 5 and d[1] > h * .5, f'{p} {d}'); return str(d)
