@@ -719,7 +719,8 @@ def dungThu(cuoc=None, giay=8):
 def dungMo(cuoc, giay=25): dung(doi(lambda: 'BongActivity' in tren(), 10), tren()); dung(coBong(cuoc, giay), [t for t, _ in ui() if t][:20]); sachLop(); dung(not dau(), 'bong bóng nằm chồng lên khung chat')
 def quayXem(ten, mo, lam, giay=4, lech=34):
     import muot
-    tep = f'{RA}/quay-{ten}.mp4'; t = gio(); muot.quay(tep, giay, lam); s, hong = muot.xet(muot.doc(tep, lech=lech), mo); v = vetApp(t); s['app'] = [x for x in v if 'khung, hở' in x]; print(f'   quay {ten}: {s} {hong}\n      vết: {v}', flush=True); dung(not hong, f'{ten}: {hong} {s}'); return tep, s
+    tep = f'{RA}/quay-{ten}.mp4'; t = gio(); muot.quay(tep, giay + (2 if SDK <= 29 else 0), lam)  # lệnh chạm của máy ảo Android 10 có khi hơn 2 giây mới tới
+    s, hong = muot.xet(muot.doc(tep, lech=lech), mo); v = vetApp(t); s['app'] = [x for x in v if 'khung, hở' in x]; print(f'   quay {ten}: {s} {hong}\n      vết: {v}', flush=True); dung(not hong, f'{ten}: {hong} {s}'); return tep, s
 def bay(*l, phai=None):
     """Dựng lại từ đầu các bong bóng này trên app giả, cái cuối nằm trên cùng, đợi câu xem trước tự mất. phai: đưa sang mép phải hay mép trái"""
     nhoMan(); sach(); boBong(); nenGia()
@@ -743,7 +744,10 @@ def _():
         t = gio(); cham(*tamDau()); dungMo('z2:0:1'); time.sleep(1.5); sh('input keyevent 4'); dungThu()
         if any('chụp khung chat' in x and 'bỏ' not in x for x in vetApp(t)): break
     else: return 'máy ảo chậm quá, bốn lần đều không chụp kịp, không thử được'
-    time.sleep(1); p = tamDau(); t = gio(); tep, s = quayXem('mo-lai', True, lambda: cham(*p)); dungMo('z2:0:1'); k = min(muot.khac(tep, s['con'] - i, (0, .2, 1, .9)) for i in range(3)); dung('+' in ''.join(vetApp(t)) and any(x.endswith(' có hình lần trước') for x in vetApp(t)), f'app không dùng hình lần trước: {vetApp(t)}'); dung(k < .02, f'vừa mở xong mà hình trong khung còn đổi {k:.3f} {s}'); return f'{s}, đổi {k:.4f}'
+    time.sleep(1); p = tamDau(); t = gio(); tep, s = quayXem('mo-lai', True, lambda: cham(*p)); dungMo('z2:0:1'); k = min(muot.khac(tep, s['con'] - i, (0, .2, 1, .9)) for i in range(3)); dung('+' in ''.join(vetApp(t)) and any(' ms có hình lần trước' in x for x in vetApp(t)), f'app không dùng hình lần trước: {vetApp(t)}'); dung(k < .02, f'vừa mở xong mà hình trong khung còn đổi {k:.3f} {s}'); sh('input keyevent 4'); dungThu(); dung(APG in tren(), f'thu khung lại mà không về app đang dùng: {tren()}'); return f'{s}, đổi {k:.4f}'
+@thu('Bong bóng mượt: vuốt cực nhanh thì bong bóng vẫn theo tới chỗ nhấc tay, không bị tính là bấm')
+def _():
+    p = bay(LAN, MAY, phai=True); w, h = coMan(); sh(f'input swipe {p[0]} {p[1]} {int(w * .2)} {int(h * .6)} 1'); time.sleep(2); d = dau(); dung('BongActivity' not in tren(), 'vuốt mà thành bấm'); dung(d and d[0] <= 5 and d[1] > h * .5, f'{p} {d}'); return str(d)
 @thu('Bong bóng mượt: vừa bấm nút Home mà bấm bong bóng ngay thì vẫn mở, không hiện rồi tắt rồi mới hiện lại')
 def _():
     import muot; kq = []  # Android 11 trở xuống giữ lệnh mở màn hình của app tới 5 giây sau khi bấm Home
@@ -751,7 +755,7 @@ def _():
         if lan == 'khung chưa có': sh(f'am force-stop {GOI}'); time.sleep(1); mo(); dung(co('Trang thử', giay=40)); dung(doi(lambda: tt()['bong'] == ['1'], 30), tt()['bong'])
         p = bay(LAN, MAY)
         if lan == 'khung còn sẵn': cham(*p); dungMo('z2:0:1'); time.sleep(1.5); sh('input keyevent 4'); dungThu(); time.sleep(1)
-        nha(); time.sleep(1); p = tamDau(); t = gio(); muot.quay(f"{RA}/quay-home-{'san' if 'còn' in lan else 'chua'}.mp4", 9, lambda: cham(*p), cho=.8); v = vetApp(t); print(f'   {lan}: {v}', flush=True)
+        nha(); time.sleep(.5); p = tamDau(); t = gio(); muot.quay(f"{RA}/quay-home-{'san' if 'còn' in lan else 'chua'}.mp4", 9, lambda: cham(*p), cho=.3); v = vetApp(t); print(f'   {lan}: {v}', flush=True)
         dung(not any('không cho mở' in x for x in v) and sum('lộ khung thật' in x for x in v) == 1, f'{lan}: {v}'); m = next(int(x[1:].split()[0]) for x in v if 'lộ khung thật' in x); kq.append(f'{lan} {m} ms'); dungMo('z2:0:1'); dung('chưa' in lan or m < 3500, kq); sh('input keyevent 4'); dungThu()
     return ', '.join(kq)
 @thu('Bong bóng mượt: bấm đúp hay bấm vội vào khung đang nở thì không trúng app phía dưới')
@@ -930,5 +934,6 @@ def _(): mo(); dung(co('Trang thử', giay=30)); moTay('z2:0:8', 'Chị Mai Th�
 
 s = open(f'{RA}/logcat.txt').read() if os.path.exists(f'{RA}/logcat.txt') else ''; s += log(); loi = re.findall(r'FATAL EXCEPTION[\s\S]{0,1500}', s) + re.findall(r'.*ANR in ' + GOI + '.*', s); loi = [x for x in loi if GOI in x]
 KQ.append((not loi, 'App không sập lần nào', loi[0][:900] if loi else '')); treo(); open(f'{RA}/nhat-ky-app.txt', 'w').write('\n'.join(x for x in s.split('\n') if re.search('MotMoi|chromium|QueuedWork|SharedPreferencesImpl', x)))
-json.dump(nhat()['l'], open(f'{RA}/may-chu.json', 'w'), ensure_ascii=False, indent=0); may.kill(); Tieng.p.kill()
+catDai = lambda v: v[:300] if isinstance(v, str) else {k: catDai(w) for k, w in v.items()} if isinstance(v, dict) else [catDai(w) for w in v[:200]] if isinstance(v, list) else v
+json.dump([catDai(x) for x in nhat()['l']], open(f'{RA}/may-chu.json', 'w'), ensure_ascii=False, indent=0); may.kill(); Tieng.p.kill()  # cắt chuỗi dài (tiếng thu, tệp), không thì phần cần xem bị đẩy mất
 dat = sum(k for k, _, _ in KQ); im = sum('KHÔNG ĐO' in str(b) for k, _, b in KQ if k); t = '\n'.join(f"{'ĐẠT  ' if k else 'HỎNG '} {a}{' | ' + str(b) if b else ''}" for k, a, b in KQ); open(f'{RA}/ket-qua.txt', 'w').write(f'Android API {SDK}: {dat}/{len(KQ)}, trong đó {im} bài không đo được tiếng\n{t}\n'); print(f'\n===== {dat}/{len(KQ)} =====\n{t}'); sys.exit(0 if dat == len(KQ) else 1)

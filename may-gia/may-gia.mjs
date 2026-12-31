@@ -74,7 +74,7 @@ const may = http.createServer(async (q, s) => {
   if (u.pathname === '/api/vao') { phien = Math.random().toString(36).slice(2); s.setHeader('set-cookie', `mm=${phien}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`); return j({ ok: 1 }); }
   if (!co) return j({ loi: 'Chưa đăng nhập', tu: tuVao }, 401); const k = u.pathname;
   if (k === '/api/toi') { if (bongTre && /[?&]bong=1/.test(q.headers.referer || '')) await new Promise(r => setTimeout(r, bongTre)); return j({ ok: 1 }); }
-  if (k === '/api/nghe') { const n = u.searchParams.get('nen') === '1', o = n ? nen : nghe; s.trang = u.searchParams.get('trang') || ''; s.bong = u.searchParams.get('bong') || ''; s.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); s.write('retry: 3000\n\n'); o.add(s); ghi('nghe', { nen: n, bong: s.bong, trang: s.trang }); const h = setInterval(() => s.write(': \n\n'), n ? 120_000 : 25_000); s.on('close', () => { clearInterval(h); o.delete(s); }); return; }
+  if (k === '/api/nghe') { const n = u.searchParams.get('nen') === '1', o = n ? nen : nghe; s.trang = u.searchParams.get('trang') || ''; s.bong = u.searchParams.get('bong') || ''; s.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); s.write('retry: 3000\n\n'); s.cong = q.socket.remotePort; s.luc = Date.now(); o.add(s); ghi('nghe', { nen: n, bong: s.bong, trang: s.trang, cong: s.cong }); const h = setInterval(() => s.write(': \n\n'), n ? 120_000 : 25_000); s.on('close', () => { clearInterval(h); o.delete(s); ghi('het nghe', { nen: n, cong: s.cong, giay: Math.round((Date.now() - s.luc) / 1000) }); }); return; }
   if (k === '/api/bong') { ghi('hoi bong', { q: u.search }); if (bongCu) return j({ loi: 'Không có đường này' }, 404); const co = (u.searchParams.get('co') || '').split(','); if (bongKhoa) return j({ t: Date.now(), ds: [], doc: [], bo: [], khoa: true, con: bongCon }); return j({ t: Date.now(), ds: +u.searchParams.get('tu') > 0 ? lo : [], doc: doc.filter(c => co.includes(c)), bo: bo.filter(c => co.includes(c)) }); }
   if (k.startsWith('/a/')) { const b = anhGia(k); s.writeHead(200, { 'content-type': 'image/png', 'content-length': b.length }); return s.end(b); }
   if (k === '/api/cuocgoi') return j({ c: tt() });
@@ -107,7 +107,7 @@ may.on('upgrade', (q, s, h) => {
 may.listen(8080, '0.0.0.0');
 
 const L = {
-  tt: () => ({ c: tt(), nghe: [...nghe].filter(r => !r.trang).length, trangBong: [...nghe].filter(r => r.trang).length, nen: nen.size, bong: [...nen].map(r => r.bong), tieng: S?.readyState === 1, dem: { ...DEM, lon: undefined, dinh: Math.max(0, ...DEM.lon.slice(-100)), so0: DEM.lon.slice(-100).filter(x => x === 0).length, not: { 425: not(425), 440: not(440), 1000: not(1000) } } }),
+  tt: () => ({ c: tt(), nghe: [...nghe].filter(r => !r.trang).length, trangBong: [...nghe].filter(r => r.trang).length, nen: nen.size, bong: [...nen].map(r => r.bong), duong: [...nen, ...nghe].map(r => `${nen.has(r) ? 'nền' : 'trang'} cổng ${r.cong} đã ${Math.round((Date.now() - r.luc) / 1000)} giây`), tieng: S?.readyState === 1, dem: { ...DEM, lon: undefined, dinh: Math.max(0, ...DEM.lon.slice(-100)), so0: DEM.lon.slice(-100).filter(x => x === 0).length, not: { 425: not(425), 440: not(440), 1000: not(1000) } } }),
   nhat: p => ({ l: nhat.slice(+(p.tu || 0)), n: nhat.length }),
   du: () => ({ l: DU }), tep: p => ({ n: ruot(p.d).length, md5: md5(ruot(p.d)) }),
   chuong: () => { doi({ st: 'chuong' }); }, noi: () => noi(), het: p => het(p.ly || 'Bên kia đã cúp máy'),
