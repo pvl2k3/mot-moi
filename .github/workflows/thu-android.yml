@@ -13,7 +13,7 @@ jobs:
       matrix:
         include: [{ api: 29, phan: chuong, lan: 1 }, { api: 30, phan: chuong, lan: 1 }, { api: 31, phan: chuong, lan: 1 }]
     env:
-      BAI: ${{ matrix.phan == 'gon' && '^Bong bóng:.(đang ở app khác|kéo riêng|nhấn giữ|chọn được|máy chủ bản cũ chưa|máy đang ghi)' || matrix.phan == 'moi' && '^(Bong bóng|Chia sẻ|Trang|Cập nhật):' || matrix.phan == 'len' && '^Cập nhật:' || matrix.phan == 'thuc' && '^Đánh thức:' || matrix.phan == 'chuong' && '^Đánh thức:.(Google cho|app đã|người gọi)' || matrix.phan == 'xua' && '^Bong bóng:' || matrix.phan == 'muot' && '^Bong bóng( mượt)?:' || '' }}
+      BAI: ${{ matrix.phan == 'gon' && '^Bong bóng:.(đang ở app khác|kéo riêng|nhấn giữ|chọn được|máy chủ bản cũ chưa|máy đang ghi)' || matrix.phan == 'moi' && '^(Bong bóng|Chia sẻ|Trang|Cập nhật):' || matrix.phan == 'len' && '^Cập nhật:' || matrix.phan == 'thuc' && '^Đánh thức:' || matrix.phan == 'chuong' && '^(Đánh thức:.(Google cho|app đã|người gọi)|Dò chuông)' || matrix.phan == 'xua' && '^Bong bóng:' || matrix.phan == 'muot' && '^Bong bóng( mượt)?:' || '' }}
       BOQUA: ${{ matrix.phan == 'cu' && '^(Bong bóng|Bong bóng mượt|Chia sẻ|Trang|Cập nhật|Đánh thức):' || '' }}
       HIEU: ${{ (matrix.phan == 'muot' || matrix.phan == 'xua') && '1' || '0' }}
       NHO: ${{ matrix.phan == 'muot' && matrix.api != 30 && matrix.api != 34 && '1' || '0' }}

@@ -988,12 +988,28 @@ def batB():
 def _():
     day(bat=1); mo(); t = time.time(); r = doi(lambda: day()['may'], 420, 2); dung(r, 'Google không cho địa chỉ: ' + sh('logcat -d -s MotMoi | tail -8')); t = time.time() - t; d = day(); dung(d['ep'].startswith('https://fcm.googleapis.com/fcm/send/'), d); tr = DONG_NEN in thongBao(); anh('danh-thuc-truoc')
     time.sleep(14); m = moc(); nha(); t1 = time.time(); r = doi(lambda: DONG_NEN not in thongBao(), 60, .5); t1 = time.time() - t1; dung(r and cheB(), f"cất app rồi mà vẫn chạy nền kèm thông báo: {[x for x in nhat()['l'] if x['k'].startswith('day')]}"); dung(day()['nhan'] > 0, day()); sh('cmd statusbar expand-notifications'); time.sleep(1.5); anh('danh-thuc-sau'); sh('cmd statusbar collapse'); return f'địa chỉ sau {t:.0f} giây, hết dòng thông báo {t1:.0f} giây sau khi cất app, lúc đang thử có dòng thông báo: {tr}'
+@thu('Dò chuông: vì sao có máy hiện cuộc gọi mà không ra tiếng')
+def _():
+    def xem(ten):
+        t = gio(); L('goitoi'); dung(coTB('Đang gọi Zalo tới', 15), 'không hiện'); k = []; t1 = time.time()
+        while time.time() - t1 < 7: k.append(f'{time.time() - t1:.1f}:{"kêu" if dangKeu() else "im"}'); time.sleep(.3)
+        a, n = sh('dumpsys audio'), sh('dumpsys notification --noredact'); print(f'### {ten}: {" ".join(k)} | to {Tieng.to(Tieng.doc(2)):.0f}', flush=True)
+        print('   focus:', ' / '.join(x.strip() for x in re.findall(r'Audio Focus stack entries.*?(?=\n\s*\n\s*\n|\n\s*No external|\n Notify)', a, re.S)[:1])[:1500].replace('\n', ' ; '), flush=True)
+        print('   thông báo:', [x.strip() for x in n.split('\n') if re.search(r'mSoundNotificationKey|mVibrateNotificationKey|mDisableNotificationEffects|mCallState|mListenerHints|ListenerHints|mInCall|mUseAttention|mNotificationPulse|disable_effects|RateLimit', x)][:30], flush=True)
+        i = n.find('Zen Log'); print('   zen:', n[i:i + 200].replace('\n', ' ; '), [x.strip() for x in n.split('\n') if 'disable_effects' in x][-4:], flush=True)
+        r = n[n.find('Đang gọi Zalo tới') - 2500:][:4000]; print('   bản ghi:', [x.strip()[:160] for x in r.split('\n') if re.search(r'flags=|mImportance|importance|sound|Sound|mIntercept|mHidden|mSuppressed|groupKey|mAttributes|mPostSilently|mIsInterruptive|mAudiblyAlerted|tickerText', x)][:40], flush=True)
+        print('   nhật ký:', sh(f"logcat -d -v time -t '{t}' | grep -vE 'chromium|cr_|GC|art ' | grep -iE 'notif|ringtone|audio|media|vibrat|focus|interrupt|MotMoi' | tail -60"), flush=True); donCuoc(); time.sleep(2)
+    print('   trước mọi cuộc, focus:', re.findall(r'Audio Focus stack entries.*?(?=\n\s*\n\s*\n)', sh('dumpsys audio'), re.S)[:1], flush=True)
+    sh("cmd notification post -t Thu tag1 xinchao"); k = [bool(re.search('state:started', sh('dumpsys audio'))) for _ in range(6)]; print('### lệnh thông báo thường của hệ thống:', k, flush=True)
+    day(bat=0); kiem(); doi(lambda: tt()['nen'] == 1, 40); nha(); time.sleep(2); xem('app chạy nền, màn hình đang mở'); L('goitoi'); time.sleep(3); donCuoc()
+    batB(); dongHan(); xem('app đã đóng, màn hình đang mở'); dongHan(); sh('input keyevent 223'); time.sleep(3); xem('app đã đóng, màn hình tắt'); sh('input keyevent 224'); sh('wm dismiss-keyguard'); time.sleep(1); dongHan(); mo(); time.sleep(4); xem('đang mở app')
 @thu('Đánh thức: app đã bị dọn khỏi bộ nhớ, có người gọi vẫn đổ chuông, từ chối được')
 def _():
     batB(); coNhacChuong(); dongHan(); t0 = gio(); g = goiDay(); time.sleep(2); anh('danh-thuc-goi'); n = chuongLien(t0); dung(doi(lambda: dichVu('CanhService'), 5), 'đang đổ chuông mà không giữ app sống'); m = moc(); L('het', ly='Cuộc gọi nhỡ'); dung(coTB('Cuộc gọi nhỡ từ Nguyễn Thử Máy', 15), 'không báo nhỡ'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 6), 'hết cuộc mà còn chuông'); dung(cheB(), 'hết cuộc mà dòng chạy nền còn nằm đó')
     ds = []
     for _ in range(3): dongHan(); ds.append(goiDay()); L('het', ly='Đã nghe trên máy khác'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 12), 'nghe máy khác mà vẫn kêu'); time.sleep(1.5)
-    dongHan(); goiDay(); time.sleep(1.2); nut = doi(lambda: tim('Từ chối', 'Decline', 'DECLINE'), 8) if 'GoiActivity' not in tren() else None; t = time.time(); bam('Từ chối', 'Decline', 'DECLINE') if nut is not None else nutGoi('Từ chối'); dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 12, .2), 'bấm Từ chối mà vẫn kêu'); tc = time.time() - t; dung(doi(lambda: tt()['c'] is None, 8), 'máy chủ không biết là đã từ chối'); time.sleep(1.5)
+    dongHan(); goiDay(); time.sleep(1.2); t = time.time(); W, H = coMan(); nutGoi('Từ chối') if 'GoiActivity' in tren() else cham(int(W * .3), int(H * (.159 if SDK == 29 else .192))); # thông báo nổi không phải cửa sổ đang nhận phím nên uiautomator không thấy nút của nó, phải bấm theo chỗ
+    dung(doi(lambda: 'Đang gọi Zalo tới' not in thongBao(), 12, .2), 'bấm Từ chối mà vẫn kêu'); tc = time.time() - t; dung(doi(lambda: tt()['c'] is None, 8), 'máy chủ không biết là đã từ chối'); time.sleep(1.5)
     dung(thongBao().count('Cuộc gọi nhỡ từ Nguyễn Thử Máy') < 6, 'báo nhỡ thừa'); return f'đổ chuông sau {g:.1f} giây, ba lần sau {", ".join(f"{x:.1f}" for x in ds)}, {n}, bấm Từ chối {tc:.1f} giây sau thì im'
 @thu('Đánh thức: người gọi có ảnh đại diện: chuông không tắt ngang, lần sau có ảnh ngay')
 def _():
