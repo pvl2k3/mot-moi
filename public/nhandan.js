@@ -3,6 +3,7 @@
 import { $, S, ST, acc, api, esc, ic, lam } from './chung.js';
 import { anMenu, bang } from './chuot.js';
 import { day, duocGui, xoaChu } from './chat.js';
+import { napGan } from './soanthem.js';
 
 /* ---------- hình ---------- */
 /** Hình động đã tải xong trong lần mở trang này, vẽ lại tin thì hiện luôn, khỏi nháy từ hình đứng sang hình động */
@@ -84,7 +85,7 @@ const lay = async (f, ten = '', ve = B.k === 'tg' ? nutT : nutZ) => { const s = 
 const theoBo = (v, ten, h) => `<button type="button" data-a="danbo" data-v="${esc(v)}" aria-pressed="${v === B.bo}" aria-label="${esc(ten)}" title="${esc(ten)}">${h}</button>`, hinhBo = u => `<img src="${u}" width="36" height="36" loading="lazy" decoding="async" alt="">`;
 const chuyenZ = q => { const k = `${S.c.acc} ${q}`; nhoZ[k] ??= api(`dan?acc=${S.c.acc}&q=${encodeURIComponent(q)}`).then(r => r.ds, e => { delete nhoZ[k]; throw e; }); return nhoZ[k]; };
 const moZ = async (q = '') => {
-  moBang('dan'); let g = ganZ(); const s = B.s; $('#danq').value = q; if (q) timDan(q); else if (g.length) { B.bo = 'gan'; ve1(g.map(nutZ).join(''), 'Vừa dùng'); } else { dauChu(CHU[0]); lay(() => chuyenZ(CHU[0])); }
+  moBang('dan'); napGan(); let g = ganZ(); const s = B.s; $('#danq').value = q; if (q) timDan(q); else if (g.length) { B.bo = 'gan'; ve1(g.map(nutZ).join(''), 'Vừa dùng'); } else { dauChu(CHU[0]); lay(() => chuyenZ(CHU[0])); }
   const l = await layBoZ(), e = $('#danbo'); if (B.k !== 'dan' || !e || s > B.s) return; const n = g.length; g = ganZ(); if (B.bo === 'gan' && g.length !== n) moBo(g.length ? 'gan' : ''); e.innerHTML = (g.length ? theoBo('gan', 'Vừa dùng', ic('gio')) : '') + l.map(b => theoBo(String(b.id), b.ten || 'Bộ nhãn dán', hinhBo(`/n/z${b.id}`))).join(''); dauBo(B.bo);
 };
 const moT = async (q = '') => {

@@ -1,5 +1,5 @@
 /* Bản ghi âm cuộc gọi: nghe lại và đọc chữ ngay ở dòng cuộc gọi, mục Ghi âm trong Cài đặt, danh sách bản ghi chưa ghép. */
-import { $, D, ST, acc, api, chep, dlg, esc, ic, napST, sw, tmf, toast } from './chung.js';
+import { $, D, S, ST, acc, api, chep, dlg, esc, ic, napST, sw, tmf, toast } from './chung.js';
 import { anMenu, themMoi } from './chat.js';
 import { mayPhat, nutToc } from './phat.js';
 import { coKho } from './tele.js';
@@ -13,7 +13,7 @@ const loi = (chu, r) => {
 };
 /** Dòng cuộc gọi trong khung tin */
 export const veGoi = (m, gio) => {
-  const dau = `${ic('goi')}<span>${esc(m.text)}</span>`, k = `bub cgoi${m.x.nho ? ' nho' : ''}`; if (!m.ghi) return `<div class="${k}">${dau}${gio}</div>`; const G = m.ghi, con = G.filter(g => !g.het), cho = con.some(g => g.doc === 'can' || (!g.doc && ST.ghi?.chu)), coTieng = ST.soi?.coTieng;
+  const dau = `${ic('goi')}<span>${esc(m.text)}</span>${S.c?.type === 0 && ST.set.gui && acc(S.c.acc).goi && S.c.gui ? `<button type="button" class="lk" data-a="goidien" data-v="${esc(S.c.id)}">Gọi lại</button>` : ''}`, k = `bub cgoi${m.x.nho ? ' nho' : ''}`; if (!m.ghi) return `<div class="${k}">${dau}${gio}</div>`; const G = m.ghi, con = G.filter(g => !g.het), cho = con.some(g => g.doc === 'can' || (!g.doc && ST.ghi?.chu)), coTieng = ST.soi?.coTieng;
   return `<div class="${k} coghi"><div class="row">${dau}</div>${con.map(g => `<div class="row">${mayPhat(`/f/${m.r}/${g.i}`, { r: m.r, i: g.i, dur: g.dur })}${nutToc()}</div>`).join('')}${con.length ? '' : '<p class="sm dim">Tiếng đã xoá vì hết hạn giữ, chữ vẫn còn.</p>'}${m.chu ? loi(m.chu, m.r) : ''}${!coTieng || !con.length ? '' : cho ? '<p class="sm dim">Máy chủ đang chuyển thành chữ, cuộc gọi dài thì lâu.</p>' : con.some(g => g.doc === 'loi' || !g.doc) ? `<p class="sm dim">${con.some(g => g.doc === 'loi') ? 'Chưa chuyển được thành chữ.' : ''}</p><button class="lk" data-a="ghichu1" data-v="${m.r}">${con.some(g => g.doc === 'loi') ? 'Thử lại' : 'Chuyển thành chữ'}</button>` : m.chu ? '' : '<p class="sm dim">Không nghe ra lời nói.</p>'}${gio}</div>`;
 };
 /** Các mục thêm vào thực đơn của một dòng cuộc gọi có bản ghi */

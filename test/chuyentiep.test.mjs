@@ -56,8 +56,8 @@ test('video: Zalo 2 gửi lại đúng video kèm lời ghi; nick do bot giữ c
   const id = A.kho.q('SELECT id FROM msg WHERE r=?').get(m.r).id.split(':')[1]; z2.tin('70000', { title: 'Thử máy phát', href: x.href, thumb: HINH, params: JSON.stringify({ duration: 1000, fileSize: MP4.length }) }, { nhom: '88001', k: 'chat.video.msg', id }); await doi(() => !cuoi('z2:1:88001').x.tam); m = cuoi('z2:1:88001'); assert.equal(m.kind, 'video');
   // bot đời cũ chưa mở việc gửi video cho app thì đi dạng tệp; bot đời mới thì như Zalo 2
   k = dinh(); n = z1.lenh.length; const co = A.nick.z1.viecCo.has('sendVideo'); await goi('chuyen', { r: [goc], toi: ['z1:1:901'] }); await xong(k, 1); assert.deepEqual(tiep(z1, n).map(l => [l.loai, l.videoUrl]), co ? [[5, `${PH}?1`]] : []); assert.equal(z1.lenh.slice(n).some(l => /asyncfile\/msg$/.test(l[0])), !co); assert.equal(cuoi('z1:1:901').kind, co ? 'video' : 'file');
-  // ảnh xem trước không còn thì cũng đi dạng tệp, không mất video
-  const mat = them('z2:0:40001', { kind: 'video', x: { href: `${PH}?2`, size: MP4.length, dur: 1000 } }); k = dinh(); await goi('chuyen', { r: [mat], toi: ['z2:1:88001'] }); await xong(k, 1); assert.equal(cuoi('z2:1:88001').kind, 'file');
+  // ảnh xem trước không còn thì app tải video lên lại kèm ảnh xem trước mới, bên nhận vẫn thấy là video
+  const mat = them('z2:0:40001', { kind: 'video', x: { href: `${PH}?2`, size: MP4.length, dur: 1000 } }); k = dinh(); await goi('chuyen', { r: [mat], toi: ['z2:1:88001'] }); await xong(k, 1); assert.equal(cuoi('z2:1:88001').kind, 'video');
 });
 test('danh thiếp giữ dạng danh thiếp trong cùng nick, sang nick khác thì đi bằng tên và số; chữ đậm nghiêng còn nguyên', async () => {
   const the = them('z2:0:40001', { kind: 'card', text: 'Chị Kho', x: { uid: '40001', phone: '0900000001' } }); let k = dinh(), n = z2.lenh.length; await goi('chuyen', { r: [the], toi: ['z2:1:88001'] }); await xong(k, 1); assert.deepEqual(tiep(z2, n).map(l => [l.loai, l.contactUid, l.phone]), [[6, '40001', '0900000001']]);

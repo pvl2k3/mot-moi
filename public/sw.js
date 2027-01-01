@@ -3,7 +3,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch { /* tin lạ thì vẫn hiện, vì trình duyệt bắt phải hiện */ }
-  e.waitUntil(self.registration.showNotification(d.t || 'Một mối', { body: d.b || '', tag: d.k || 'mm', renotify: true, icon: 'icon-192.png', data: { u: d.u || '', nv: d.nv }, requireInteraction: !!d.nv, actions: d.nv ? [{ action: 'xong', title: 'Xong' }, { action: 'hoan', title: '10 phút nữa' }] : [] }));
+  e.waitUntil(self.registration.showNotification(d.t || 'Một mối', { body: d.b || '', tag: d.k || 'mm', renotify: !d.im, silent: !!d.im, icon: 'icon-192.png', data: { u: d.u || '', nv: d.nv }, requireInteraction: !!d.nv, actions: d.nv ? [{ action: 'xong', title: 'Xong' }, { action: 'hoan', title: '10 phút nữa' }] : [] }));
 });
 const mo = async u => {
   /* Chỉ nhắm cửa sổ đang mở app. Tab đang xem một tệp hay một bức thư cũng thuộc trang này nhưng không biết mở cuộc trò chuyện. */

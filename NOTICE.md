@@ -34,6 +34,10 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## Đọc mã QR
+
+`public/jsqr.js` là jsQR 1.4.0, https://github.com/cozmo/jsQR, giấy phép Apache-2.0 (http://www.apache.org/licenses/LICENSE-2.0). Chép nguyên bản dựng sẵn từ gói npm `jsqr`, chỉ thêm một dòng ghi chú ở đầu.
+
 ## Bộ mã tiếng Opus
 
 Gói npm `libopus-wasm` (MIT, Copyright (c) 2026 openclaw), bên trong là libopus của Xiph.Org (BSD). Nguyên văn giấy phép nằm trong `node_modules/libopus-wasm/LICENSE` và `THIRD_PARTY_NOTICES.md`.

@@ -66,7 +66,7 @@ test('điện thoại 390: bảng, thêm, chọn ngân hàng đều vừa màn h
 });
 /** nganhang.js nhập chung.js nên không nạp thẳng ngoài trình duyệt được: lấy riêng hai hàm ra chạy */
 test('tách dòng dán vào: ngân hàng, số, tên chủ; không chắc thì bỏ trống', async () => {
-  const { NganHang } = await import('../lib/ngan-hang.mjs'), { Kho } = await import('../lib/kho.mjs'), kt = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-nh-kho-')), xoa = process.on('exit', () => fs.rmSync(kt, { recursive: true, force: true })), k = new Kho(kt), ds = new NganHang({ kho: k }).nganHang(), ma = fs.readFileSync(new URL('../public/nganhang.js', import.meta.url), 'utf8'), lay = (a, b) => ma.slice(ma.indexOf(a), ma.indexOf(b, ma.indexOf(a))), flat = /export const flat = (.*?);/.exec(fs.readFileSync(new URL('../public/chung.js', import.meta.url), 'utf8'))[1];
+  const { NganHang } = await import('../lib/ngan-hang.mjs'), { Kho } = await import('../lib/kho.mjs'), thu = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-')), k = new Kho(thu), ds = new NganHang({ kho: k }).nganHang(), ma = fs.readFileSync(new URL('../public/nganhang.js', import.meta.url), 'utf8'), lay = (a, b) => ma.slice(ma.indexOf(a), ma.indexOf(b, ma.indexOf(a))), flat = /export const flat = (.*?);/.exec(fs.readFileSync(new URL('../public/chung.js', import.meta.url), 'utf8'))[1];
   const tach = new Function('ds', `const flat = ${flat}; ${lay('const hoa = ', '\n')}\n${lay('export const tachDong', "\nD.addEventListener('paste'").replace('export ', '')}; return x => tachDong(x, ds);`)(ds), t = x => { const r = tach(x); return r && [ds.find(b => b.bin === r.bin)?.ten || '', r.so, r.ten]; };
   assert.deepEqual(t('VCB 0071001234567 PHAM VAN A'), ['Vietcombank', '0071001234567', 'PHAM VAN A']);
   assert.deepEqual(t('Vietcombank - 0071 0012 34567 - Phạm Văn Đỏ'), ['Vietcombank', '0071001234567', 'PHAM VAN DO']);
@@ -74,5 +74,5 @@ test('tách dòng dán vào: ngân hàng, số, tên chủ; không chắc thì b
   assert.deepEqual(t('0903123456 MB Bank Trần Văn C'), ['MB Bank', '0903123456', 'TRAN VAN C']);
   assert.deepEqual(t('Số TK 101870001234 tại Vietinbank CN Tân Bình\nTên TK: Công ty TNHH Điện Lạnh A&B'), ['VietinBank', '101870001234', 'CONG TY TNHH DIEN LANH A&B']);
   assert.deepEqual(t('Agribank 6200205123456'), ['Agribank', '6200205123456', '']); assert.equal(t('không có số nào'), null); assert.equal(t('12345'), null);
-  assert.deepEqual(t('0071001234567 LE VAN SO').slice(1), ['0071001234567', 'LE VAN SO']); k.dong?.();
+  assert.deepEqual(t('0071001234567 LE VAN SO').slice(1), ['0071001234567', 'LE VAN SO']); k.close(); fs.rmSync(thu, { recursive: true, force: true });
 });

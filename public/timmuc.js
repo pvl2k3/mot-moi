@@ -1,12 +1,13 @@
 /* Ô tìm của Hộp thư, chia mục như Zalo: Người và nhóm, Tin nhắn, Tệp theo tên, Chữ nằm trong tệp và trong ảnh.
    Mục Tất cả hiện vài kết quả đầu của từng mục, bấm Xem hết thì sang riêng mục đó và cuộn tới đâu lấy tới đó.
    Chưa gõ gì thì là trang tìm như Zalo: người và nhóm vừa tìm, hai nút lọc tin nhắn. */
-import { $, D, NHAN, S, ST, acc, api, av, avThu, bieu, bieuH, dam, dauTk, dlg, esc, flat, ic, lam, mb, nut, so, tm } from './chung.js';
+import { $, D, NHAN, S, ST, acc, api, av, avThu, bieu, bieuH, dam, dauTk, dlg, esc, flat, ic, lam, mb, nut, so, tm, toast } from './chung.js';
 import { anMenu, canh, nhoCuoc } from './chat.js';
 import { xemAnh } from './anh.js';
 import { chamHD } from './truycap.js';
 import { hinhTep } from './loaitep.js';
 import { laSdt, mucSo } from './nguoi.js';
+import { mucTenZ } from './timnguoi.js';
 import { mucTen } from './bot.js';
 import { NHOM, dangTim, datKhoa, datNgoai, mucMenu, qsTim } from './suu.js';
 import { moTep } from './xem.js';
@@ -122,10 +123,10 @@ const trong1 = () => {
 };
 const CHO = '<p class="dim top0 tmcho" role="status">Đang tìm<span class="dots"></span></p>';
 /** Ô nối tới số điện thoại, tên Telegram: phải hỏi ra ngoài nên đợi gõ xong mới hỏi */
-const dauSo = () => !locNg() && ['tat', 'nguoi'].includes(T.muc) && (laSdt(chu()) || mucTen(chu()));
+const dauSo = () => !locNg() && ['tat', 'nguoi'].includes(T.muc) && (laSdt(chu()) || mucTen(chu()) || mucTenZ(chu(), S.acc));
 /** Nội dung danh sách khi đang tìm */
 export const trangTim = () => {
-  const k = chu(), d = T.d; if (!k) return dangLoc() ? trangLoc() : trangGan(); if (!d) return CHO; const sdt = !locNg() && laSdt(k), dauN = !yen || d.q !== k || d.choN || locNg() || !['tat', 'nguoi'].includes(T.muc) ? '' : `${mucTen(k)}${sdt ? mucSo(k, { id: S.acc, bo: new Set(S.ds.filter(c => c.sdt === sdt && !c.giu).map(c => c.acc)), co: new Set(S.ds.filter(c => c.sdt === sdt).map(c => c.id)), ve: () => { if (chu() === k) veTim(); } }) : ''}`;
+  const k = chu(), d = T.d; if (!k) return dangLoc() ? trangLoc() : trangGan(); if (!d) return CHO; const sdt = !locNg() && laSdt(k), dauN = !yen || d.q !== k || d.choN || locNg() || !['tat', 'nguoi'].includes(T.muc) ? '' : `${mucTen(k)}${mucTenZ(k, S.acc)}${sdt ? mucSo(k, { id: S.acc, bo: new Set(S.ds.filter(c => c.sdt === sdt && !c.giu).map(c => c.acc)), co: new Set(S.ds.filter(c => c.sdt === sdt).map(c => c.id)), ve: () => { if (chu() === k) veTim(); } }) : ''}`;
   if (T.muc === 'tat') {
     const L = ['nguoi', 'tin', 'tep', 'chu'].filter(m => d[m].ds.length), dang = m => (m === 'nguoi' ? d.choN : d.cho || !!d.hong); // dang: máy chủ chưa trả lời thì chưa biết có bao nhiêu
     const them = d.mot ? '<p class="sm dim giua1">Gõ thêm chữ để tìm trong tin nhắn và tệp</p>' : d.hong ? '<p class="sm dim giua1">Chưa tìm được trong tin nhắn và tệp. <button class="lk" data-a="timlai">Tìm lại</button></p>' : d.cho ? CHO : ''; if (!L.length) return dauN + (sdt && !d.cho ? (yen && !d.choN ? '' : CHO) : them || (d.choN || d.chua ? CHO : trong1()));
@@ -189,7 +190,7 @@ const chipLoc = () => (S.acc && acc(S.acc).kind === 'mail' ? '' : `<div class="l
 const hopG = x => x.accs || [x.acc]; // người viết mail: mọi hộp thư có thư của người đó
 const trangGan = () => {
   const c = chipLoc(), cho = !BIET && gan().some(x => typeof x === 'string'), L = gan().filter(x => (typeof x === 'string' ? BIET?.has(x) : ST.accs.some(a => hopG(x).includes(a.id))) && (!S.acc || (typeof x === 'string' ? BIET.get(x).acc === S.acc : hopG(x).includes(S.acc)))).slice(0, HIEN_GAN);
-  return `<section class="gns"><h2 class="gnh">Tìm gần đây</h2>${L.map(oGan).join('')}${cho ? `<p class="sm dim gn0">${hongG ? 'Chưa tải được danh sách này, mạng đang chập chờn.' : 'Đang tải<span class="dots"></span>'}</p>` : L.length ? '' : '<p class="sm dim gn0">Người và nhóm mở từ ô tìm sẽ nằm ở đây.</p>'}</section>${c ? `<section class="gns"><h2 class="gnh">Lọc tin nhắn</h2>${c}</section>` : ''}`;
+  return `<section class="gns"><h2 class="gnh gnx"><span class="grow">Tìm gần đây</span>${L.length ? '<button type="button" class="b q" data-a="ganhet">Xoá hết</button>' : ''}</h2>${L.map(oGan).join('')}${cho ? `<p class="sm dim gn0">${hongG ? 'Chưa tải được danh sách này, mạng đang chập chờn.' : 'Đang tải<span class="dots"></span>'}</p>` : L.length ? '' : '<p class="sm dim gn0">Người và nhóm mở từ ô tìm sẽ nằm ở đây.</p>'}</section>${c ? `<section class="gns"><h2 class="gnh">Lọc tin nhắn</h2>${c}</section>` : ''}`;
 };
 const trangLoc = () => {
   const d = T.d, dau = `<section class="gns">${chipLoc()}</section>`; if (!d) return dau + CHO; if (d.ds.length) return `${dau}<section class="tmk">${d.ds.map(oTin).join('')}${d.het ? '' : '<p class="sm dim giua1">Đang lấy thêm</p>'}</section>`;
@@ -218,6 +219,7 @@ export const ATM = {
   /** Mọi tin, thư của một người ở mọi nơi. x: mã tài khoản hoặc địa chỉ mail, tên nằm ở data-n hoặc sau dấu cách đầu tiên */
   timng: (x, e) => { anMenu(); if (D.open) D.close(); const i = x.indexOf(' '), k = i > 0 ? x.slice(0, i) : x, ten = (i > 0 ? x.slice(i + 1) : e?.dataset?.n) || k; datKhoa(k, ten); T.muc = 'tin'; T.roi = false; T.d = null; S.tl = { nguoi: k }; return H1.tim(ten); },
   tmtep: k => { const m = timM(k)[0]; if (m) return moTep(m.r, m.i || 0, { ...m, thu: m.ct === 2 }); }, tmchu: k => moChu(k), tmmenu: (k, e) => mucMenu(k, ...canh(e)),
+  ganhet: () => { const cu = gan(), hopA = x => !S.acc || (typeof x === 'string' ? x.split(':')[0] === S.acc : hopG(x).includes(S.acc)); datGan(cu.filter(x => !hopA(x))); veTim(); toast('Đã xoá danh sách tìm gần đây.', () => { const co = gan(), k = new Set(co.map(khoaG)); datGan([...co, ...cu.filter(x => !k.has(khoaG(x)))]); BIET = null; napGan().catch(() => {}); veTim(); }); },
   dongtim: () => dongTim(), ganbo: k => { datGan(gan().filter(x => khoaG(x) !== k)); veTim(); }, timloc: x => { T.muc = T.muc === x ? 'tat' : x; T.d = null; T.khoa = ''; T.ban = false; luot++; $('#rows').classList.remove('cho1'); $('#list').scrollTop = 0; veTim(); return H1.rows(); },
   /** Mở lại một người vừa tìm: lên đầu danh sách, trang tìm đóng lại */
   ganmo: k => { const x = gan().find(x => khoaG(x) === k); if (!x) return; nhoGan(x); if (typeof x !== 'string') return ATM.timng(x.dc, { dataset: { n: x.ten } }); dongTim(); return H1.mo(x); },

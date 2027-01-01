@@ -6,9 +6,9 @@ import { coNguon } from './suu.js';
 import { chuaCo } from './xem.js';
 
 let K = null, seq = 0; const khoa = m => (m.kind === 'mail' ? `${m.r}/${m.i || 0}` : `${m.r}`), TAB = [['tep', 'Tệp'], ['anh', 'Ảnh, video']];
-/** acc: tài khoản sẽ gửi, để báo tệp quá nặng. con: còn đính kèm thêm được mấy món. xong(tep): nhận các tệp đã nằm sẵn trên máy chủ */
+/** acc: tài khoản sẽ gửi, để báo tệp quá nặng. con: còn đính kèm thêm được mấy món (0 là đủ rồi). xong(tep): nhận các tệp đã nằm sẵn trên máy chủ */
 export const layKho = ({ acc: a, con = 20, xong }) => {
-  anMenu(); if (con < 1) return toast('Mỗi lần gửi tối đa 20 tệp.'); const N = coNguon(); K = { a, con, xong, loai: 'tep', ng: '', q: '', chon: new Map(), ds: [], off: 0 };
+  anMenu(); if (con < 1) return toast('Đã đủ số tệp cho một lần gửi. Gửi rồi lấy tiếp.'); const N = coNguon(); K = { a, con, xong, loai: 'tep', ng: '', q: '', chon: new Map(), ds: [], off: 0 };
   dlg('Lấy tệp từ Kho', `<div class="find">${ic('tim')}<input id="lkq" type="search" autocomplete="off" placeholder="Tìm tên tệp, nội dung, người gửi" aria-label="Tìm trong Kho"></div><div class="lk0"><div class="tabs">${TAB.map(([k, t]) => `<button data-a="lkloai" data-v="${k}" aria-pressed="${k === 'tep'}">${t}</button>`).join('')}</div>${N.length > 1 ? `<div class="scroll">${[['', 'Tất cả'], ...N].map(([k, t, i]) => `<button class="b" data-a="lknguon" data-v="${k}" aria-pressed="${!k}">${i ? ic(i) : ''}${t}</button>`).join('')}</div>` : ''}</div><div id="lkds" tabindex="-1"></div><div class="row"><span class="grow sm dim" id="lkn" role="status"></span><button class="b p" data-a="lkxong" disabled>Đính kèm</button></div>`, 'ctd');
   DD.hoi = () => K?.chon.size > 0 && 'Tệp đã chọn chưa đính kèm.'; DD.dong = () => { K = null; }; $('#lkds').addEventListener('scroll', e => { const x = e.target; if (x.scrollTop + x.clientHeight > x.scrollHeight - 400) nap(true); }, { passive: true }); if (matchMedia('(pointer:fine)').matches) $('#lkq').focus(); nap();
 };
@@ -31,6 +31,6 @@ const doi = o => { Object.assign(K, o, { ds: [] }); if (K.ng === 'm') K.loai = '
 document.addEventListener('input', e => { if (e.target.id !== 'lkq' || !K) return; clearTimeout(K.t); K.t = setTimeout(() => { if (K) { K.q = e.target.value.trim(); nap(); } }, 260); });
 export const ALK = {
   lkloai: x => doi({ loai: x }), lknguon: x => doi({ ng: x }),
-  lkxong: async () => { const k = K, b = $('[data-a=lkxong]'), n = $('#lkn'), h = setTimeout(() => { if (K === k) n.textContent = 'Đang lấy tệp, đợi chút'; }, 900); b.disabled = true; try { const { tep } = await api('keptu', { acc: k.a, r: [...k.chon.keys()] }); if (K !== k) return; D.close(); k.xong(tep); } finally { clearTimeout(h); if (K === k) cap(); } },
+  lkxong: async () => { const k = K, b = $('[data-a=lkxong]'), n = $('#lkn'), h = setTimeout(() => { if (K === k) n.textContent = 'Đang lấy tệp, đợi chút'; }, 900); b.disabled = true; try { const tep = [], r = [...k.chon.keys()]; for (let i = 0; i < r.length; i += 20) { tep.push(...(await api('keptu', { acc: k.a, r: r.slice(i, i + 20) })).tep); if (K !== k) return; } D.close(); k.xong(tep); } finally { clearTimeout(h); if (K === k) cap(); } },
 };
 export const CLK = { lkchon: e => { const k = e.dataset.v, m = K.ds.find(m => khoa(m) === k); if (e.checked && m) { if (K.chon.size >= K.con) { e.checked = false; return toast(`Chọn thêm được tối đa ${K.con} món.`); } K.chon.set(k, m); } else K.chon.delete(k); cap(); } };

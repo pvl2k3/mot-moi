@@ -40,7 +40,7 @@ for (const [acc, , ten] of NGUON) test(`${ten}: tin đã lâu và tin vừa tớ
   }
 });
 test('tin tới cuộc không mở: máy chủ tự nghe, danh sách hiện luôn lời nói, mở ra là có chữ, trang không phải xin', { skip }, async () => {
-  const a = 'z2:0:711', b = 'z2:0:712'; tin(a, { text: 'chào' }); tin(b, { text: 'chào' }); const p = await mo(`tin-${a}`); CHAM.set(so + 1, 0); const r = thoai(b, 'Mai anh ghé kho lấy hàng nhé.'); await doi(() => K.q('SELECT 1 FROM chu WHERE r=?').get(r)); await p.locator('#rows [data-v="z2:0:712"] .s', { hasText: '[Tin thoại] Mai anh ghé kho lấy hàng nhé.' }).waitFor();
+  const a = 'z2:0:711', b = 'z2:0:712'; tin(a, { text: 'chào' }); tin(b, { text: 'chào' }); const p = await mo(`tin-${a}`); CHAM.set(so + 1, 0); const r = thoai(b, 'Mai anh ghé kho lấy hàng nhé.'); await doi(() => K.q('SELECT 1 FROM chu WHERE r=?').get(r)); await p.locator('#rows [data-v="z2:0:712"] .s', { hasText: 'Mai anh ghé kho lấy hàng nhé.' }).locator('[aria-label="Tin thoại"]').waitFor();
   await p.locator('#rows [data-v="z2:0:712"]').first().click(); await coChu(p, r, 'Mai anh ghé kho lấy hàng nhé.'); assert.deepEqual(p.xin, []); assert.equal(await p.evaluate(() => window.nut), 0); await het(p);
 });
 test('khung bong bóng trên Android cũng tự có chữ', { skip }, async () => {

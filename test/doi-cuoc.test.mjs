@@ -1,5 +1,6 @@
 // Đổi sang người khác: chữ gõ liền sau đó phải vào đúng người vừa chọn, dù máy chủ trả lời chậm hay mất mạng. Chạy app bằng trình duyệt thật trên dữ liệu giả, máy không có playwright thì bỏ qua.
 import { test, before, after } from 'node:test';
+import { createCanvas } from '@napi-rs/canvas';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -88,12 +89,12 @@ test('bảng hẹn giờ mở từ một người mà phía sau đã sang ngư�
 test('việc làm ở nhóm này không rơi sang nhóm khác: nút trong bảng, đổi ảnh nhóm, nhắc tên', { skip }, async () => {
   const N1 = 'z2:1:907', N2 = 'z2:1:908', goi = []; tin(N1, 'Nhóm Thợ Sơn', 'Đủ sơn', 9.6e5); tin(N2, 'Nhóm Thợ Hồ', 'Đủ cát', 9.7e5); const p = await mo(), lenh = (a, v = '') => p.evaluate(async ([a, v]) => { const { H } = await import('/chung.js'); H.lenh(a, v); }, [a, v]);
   await p.route('**/api/tt?*', async r => { await ngu(600); await r.fallback(); }); await vao(p, N1); await lenh('tvtag', '900'); await vao(p, N2); await ngu(900); assert.equal((await hien(p)).o, '', 'tên người của nhóm kia không vào ô soạn này'); await p.unroute('**/api/tt?*');
-  await p.route('**/api/nhom/**', r => { const q = r.request(); if (q.method() === 'POST') goi.push([new URL(q.url()).pathname.slice(5), q.postDataJSON().id]); return r.fulfill({ json: { bat: true, link: 'https://vidu.vn/g/thu', ds: [{ uid: '71', name: 'Người Xin Vào' }] } }); });
+  await p.route('**/api/nhom/**', r => { const q = r.request(); if (q.method() === 'POST') goi.push([new URL(q.url()).pathname.slice(5), q.postDataJSON().id]); return r.fulfill({ json: { bat: true, vai: 2, link: 'https://vidu.vn/g/thu', ds: [{ uid: '71', name: 'Người Xin Vào' }] } }); });
   for (const [mo, nut] of [['nhomlink', 'nhomlink'], ['nhomcho', 'nhomduyet']]) {
     await vao(p, N1); await lenh(mo); const b = p.locator(`dialog [data-a=${nut}]`).first(); await b.waitFor(); await vao(p, N2); await b.click(); await doi(async () => /cuộc trò chuyện khác/.test(await p.locator('#toast').innerText())); assert.deepEqual(goi, [], nut);
     await p.evaluate(async () => { (await import('/chung.js')).D.close(); }); await vao(p, N1); await lenh(mo); await b.waitFor(); await b.click(); await doi(() => goi.length); assert.equal(goi.pop()[1], N1); await p.evaluate(async () => { const { D, toast } = await import('/chung.js'); D.close(); toast(' '); }); await vao(p, N2);
   }
-  await vao(p, N1); await p.route('**/api/tailen?*', async r => { await ngu(400); await r.fulfill({ json: { id: 'thu' } }); }); const [f] = await Promise.all([p.waitForEvent('filechooser'), lenh('nhomanh')]); await f.setFiles({ name: 'son.png', mimeType: 'image/png', buffer: Buffer.from('x') }); await vao(p, N2); await doi(() => goi.length); assert.deepEqual(goi, [['nhom/anh', N1]], 'ảnh tải lên xong khi đã mở nhóm khác'); await het(p);
+  await vao(p, N1); await p.route('**/api/tailen?*', async r => { await ngu(400); await r.fulfill({ json: { id: 'thu' } }); }); const [f] = await Promise.all([p.waitForEvent('filechooser'), lenh('nhomanh')]); await f.setFiles({ name: 'son.png', mimeType: 'image/png', buffer: createCanvas(200, 160).toBuffer('image/png') }); await p.locator('#cat [data-k=luu]').click(); await vao(p, N2); await doi(() => goi.length); assert.deepEqual(goi, [['nhom/anh', N1]], 'ảnh tải lên xong khi đã mở nhóm khác'); await het(p);
 });
 test('sửa tin xong gõ liền câu kế tiếp, hay bấm sửa luôn tin khác: máy chủ trả lời muộn không xoá mất', { skip }, async () => {
   const [r1, r2] = [1, 2].map(i => { K.add({ id: `z2:sua${i}`, conv: LAN, ts: Date.now() - 6e7 + i, uid: '1', self: 1, kind: 'text', text: `Tin mình ${i}` }); return K.q('SELECT r FROM msg WHERE id=?').get(`z2:sua${i}`).r; }), p = await mo(), L = [], sua = r => p.evaluate(async r => { (await import('/chung.js')).H.lenh('suatin', String(r)); }, r); await p.route('**/api/suatin', async r => { await ngu(400); L.push(r.request().postDataJSON().text); await r.fulfill({ json: { ok: true } }); });

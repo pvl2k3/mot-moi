@@ -41,7 +41,7 @@ test('đang khoá: cửa sổ khác của cùng máy khoá theo, báo tin không
 });
 test('thông báo đẩy tới máy đang khoá thì bớt nội dung, khoá cũng đóng luôn trò chuyện ẩn, mở app lại vẫn khoá', async () => {
   const ck = await vao(), sid = A.kho.q('SELECT id FROM phien ORDER BY ts DESC,rowid DESC LIMIT 1').get().id, t = { t: 'Tới giờ: Gọi Nam Sao', b: 'Hỏi giá', u: 'viec', k: 'nv3', nv: 3 }; assert.equal(A.khoaMan.che(sid, t), t); await goi('khoaman/khoa', {}, ck);
-  const x = A.khoaMan.che(sid, t); assert.ok(!JSON.stringify(x).includes('Sam')); assert.equal(x.nv, 3); assert.equal(x.u, 'viec'); const c = { t: 'Chú Tám đang gọi Zalo', k: 'cuocgoi' }; assert.equal(A.khoaMan.che(sid, c), c); assert.equal(A.khoaMan.dang(sid), true); assert.equal(A.kho.q('SELECT kluc>0 k FROM phien WHERE id=?').get(sid).k, 1);
+  const x = A.khoaMan.che(sid, t); assert.ok(!JSON.stringify(x).includes('Sam')); assert.equal(x.im, undefined); assert.equal(A.khoaMan.che(sid, { ...t, im: 1 }).im, 1, 'đang khoá thì vẫn theo mục tắt tiếng'); assert.equal(x.nv, 3); assert.equal(x.u, 'viec'); const c = { t: 'Chú Tám đang gọi Zalo', k: 'cuocgoi' }; assert.equal(A.khoaMan.che(sid, c), c); assert.equal(A.khoaMan.dang(sid), true); assert.equal(A.kho.q('SELECT kluc>0 k FROM phien WHERE id=?').get(sid).k, 1);
 });
 test('đang khoá: dời giờ nhắc, bấm Xong được nhưng không trả nội dung việc, tin bị thu hồi thì chỉ báo số tin', async () => {
   const ck = await vao(), r = tin('Số tài khoản để chuyển tiền'), v = (await goi('nv', { chu: 'Gọi Nam Sao hỏi giá', at: nay + 60 * PHUT, r }, ck)).j; await goi('khoaman/khoa', {}, ck); const a = await nghe(ck), at = Date.now() + 90 * PHUT;

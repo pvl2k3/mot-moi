@@ -6,6 +6,7 @@ import { ngayThat } from './gio.js';
 import { hen, moNhac } from './nhac.js';
 import { baoKho } from './tele.js';
 import { nutKem } from './kemhoi.js';
+import { homSN } from './sinhnhat.js';
 import { chiTiet, chuCho, chuHan, chuNgay as chuDoi, dongNgo, nhomV, noiV, nutViec, tre } from './viec.js';
 
 /** Mỗi phần hiện sẵn bấy nhiêu dòng */
@@ -90,7 +91,7 @@ const lichHtml = () => {
   const n = Date.now(), L = [...HOME.nv.filter(v => v.at && v.at < day0(n) + 864e5).map(v => ({ ...v, k: 'nv' })), ...HOME.hen.map(h => ({ ...h, k: 'hen' }))].sort((a, b) => a.at - b.at), B = HOME.nhac?.biet || [], b = X.mo.has('biet') ? B : B.slice(0, VUA.biet);
   const luc = v => (v.at < day0(n) ? hen(v.at).replace(/^(\S+) /, '$1<br>') : hm(v.at)), dong = v => `<li class="${v.k === 'nv' && v.at < n ? 'qua' : ''}"><span class="hngio">${luc(v)}</span>${v.k === 'nv' ? `<button class="tron" data-a="nvxong" data-v="${v.id}" aria-label="Đánh dấu xong: ${esc(v.chu)}" title="Xong">${ic('an')}</button><button class="grow" data-a="hnsua" data-v="${v.id}"><b>${esc(v.chu)}</b>${v.at < n ? '<span class="sm han">Quá giờ</span>' : ''}</button>` : `<span class="tron tinh">${ic('gui')}</span><button class="grow" data-a="mo" data-v="${esc(v.conv)}"><b>${esc(v.text || 'Tệp đính kèm')}</b><span class="sm dim">Tự gửi cho ${esc(v.ten)}</span></button>`}</li>`;
   const bay = `<li class="hnbay" aria-hidden="true"><span class="hngio">${hm(n)}</span><i></i></li>`, i = L.findIndex(v => v.at > n);
-  return `<section><div class="hngh"><h2>Lịch hôm nay</h2><button class="b q" data-a="nhachen">Nhắc hẹn</button></div>${L.length ? `<ul class="hnlich">${(i < 0 ? [...L.map(dong), bay] : [...L.slice(0, i).map(dong), bay, ...L.slice(i).map(dong)]).join('')}</ul>` : '<p class="sm dim">Hôm nay chưa hẹn giờ việc nào.</p>'}</section>
+  return `<section><div class="hngh"><h2>Lịch hôm nay</h2><button class="b q" data-a="nhachen">Nhắc hẹn</button></div>${L.length ? `<ul class="hnlich">${(i < 0 ? [...L.map(dong), bay] : [...L.slice(0, i).map(dong), bay, ...L.slice(i).map(dong)]).join('')}</ul>` : '<p class="sm dim">Hôm nay chưa hẹn giờ việc nào.</p>'}</section>${homSN(HOME.sinh)}
   ${B.length ? `<section><div class="hngh"><h2>Nên biết</h2></div><ul class="hnbiet">${b.map(b => `<li><p>${esc(b.y)}</p>${[...new Map((b.src || []).map(s => [s.conv, s])).values()].slice(0, 1).map(s => `<button class="src nho" data-a="mo" data-v="${esc(s.conv)}" data-r="${s.r}">${dauTk(acc(s.acc))}<span>${esc(s.ten)}, ${tm(s.ts)}</span></button>`).join('')}</li>`).join('')}</ul>${B.length > VUA.biet ? them('biet', B.length - VUA.biet, `Xem thêm ${so(B.length - VUA.biet)} tin`) : ''}</section>` : ''}`;
 };
 

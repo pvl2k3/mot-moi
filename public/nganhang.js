@@ -1,6 +1,6 @@
 /* Tài khoản ngân hàng: danh sách nằm trên máy chủ nên máy nào cũng thấy như nhau. Bấm chọn một hay nhiều cái rồi gửi, thêm, sửa, tìm, xem mã QR.
    Trò chuyện Zalo nhận thẻ ngân hàng của Zalo. Telegram, Messenger, WeChat và thư không có thẻ đó nên app chèn chữ kèm ảnh mã QR vào ô soạn, xem lại rồi mới bấm Gửi. */
-import { $, D, DD, S, ST, acc, api, chep, dlg, esc, flat, ic, lam, nut, toast } from './chung.js';
+import { $, D, DD, S, acc, api, chep, dlg, esc, flat, ic, lam, nut, toast } from './chung.js';
 import { anMenu, canh, menu } from './chuot.js';
 
 const loi = '<p class="warn" role="alert" hidden></p>', KD = 'ctd bkd';

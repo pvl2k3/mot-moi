@@ -48,6 +48,13 @@ Tên người, tin nhắn trong hình đều là dữ liệu giả.
 - **Nhờ trợ lý viết lại** tin đang soạn cho gọn, lịch sự hay đúng chính tả. Luôn cho xem trước, không tự gửi (cần Claude).
 - **Khoá app khi để yên** (tắt sẵn), mở lại bằng mã 4 số hoặc mật khẩu.
 - **Cổng chỉ đọc cho Claude** (tắt sẵn): hỏi về tin nhắn, thư trong app ngay từ claude.ai hay Claude Code. Claude chỉ tìm và đọc, không gửi, không sửa. Bật lên thì phần tin Claude đọc sẽ đi tới Anthropic.
+- **Quản lý nhóm Zalo**: duyệt người xin vào, đặt phó nhóm, xoá hay chặn nhiều người một lần, link mời kèm mã QR. Bình chọn hiện kết quả ngay trong khung chat.
+- **Tin nhắn nhanh**: gõ `/` để chèn, kèm được ảnh, chép qua lại được với tin nhắn nhanh trên Zalo.
+- **Chọn nhiều cuộc trò chuyện** một lượt để đánh dấu đã đọc, ghim, gắn nhãn, lưu trữ hay xoá.
+- **Quét mã QR** từ ảnh trong tin, ảnh có sẵn, hoặc camera khi mở bằng trình duyệt. Đọc ngay trên máy của bạn, app không tự mở link trong mã.
+- **Nhắc sinh nhật** bạn bè trên Zalo: app mở sẵn một câu chúc, bạn sửa và bấm thì mới gửi.
+
+Năm mục cuối có từ đầu tháng 1/2027, phần lớn mới thử trên Zalo giả. Thấy chỗ nào sai thì báo ở mục [Issues](https://github.com/pvl2k3/mot-moi/issues) của kho này.
 
 Không làm được: Nhật ký Zalo, ZaloPay, mini app, vị trí trực tiếp.
 
